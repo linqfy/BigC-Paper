@@ -16,7 +16,7 @@ public record AuctionHouseSettings(
     public static final String SECTION = "auction-house";
 
     public AuctionHouseSettings {
-        // "Mis subastas" shows every listing of a player on one page of 45 slots.
+        // "Mis publicaciones" shows every listing of a player on one page of 45 slots.
         maxListingsPerPlayer = Math.clamp(maxListingsPerPlayer, 1, 45);
         minPrice = Math.max(1, minPrice);
         maxPrice = Math.max(minPrice, maxPrice);
