@@ -31,16 +31,16 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
         }
         if (sub.equals("revisar")) return resolve(sender, label, args);
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cSolo jugadores pueden usar la casa de subastas.");
+            sender.sendMessage("§cSolo jugadores pueden usar el mercado de jugadores.");
             return true;
         }
         if (!player.hasPermission(USE_PERMISSION)) {
-            player.sendMessage("§cNo tenés permiso para usar la casa de subastas.");
+            player.sendMessage("§cNo tenés permiso para usar el mercado de jugadores.");
             return true;
         }
         controller.service().expire();
         switch (sub) {
-            case "" -> controller.menus().openBrowse(player, 0);
+            case "" -> controller.openBrowse(player);
             case "vender", "sell" -> {
                 if (args.length < 2) {
                     player.sendMessage("§eUso: §f/" + label + " vender <precio> §7(con el item en la mano)");
@@ -55,7 +55,7 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
                 }
                 controller.sell(player, price);
             }
-            case "mis", "mine" -> controller.menus().openMine(player);
+            case "mis", "mine" -> controller.openMine(player);
             case "reclamar", "claim" -> controller.claim(player);
             default -> help(player, label);
         }
@@ -64,7 +64,7 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
 
     private boolean remove(CommandSender sender, String label, String[] args) {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
-            sender.sendMessage("§cNo tenés permiso para quitar subastas.");
+            sender.sendMessage("§cNo tenés permiso para quitar publicaciones.");
             return true;
         }
         if (args.length < 2) {
@@ -79,9 +79,9 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         controller.service().remove(id).ifPresentOrElse(
-            listing -> sender.sendMessage("§aSubasta #" + id + " de " + listing.sellerName()
+            listing -> sender.sendMessage("§aPublicación #" + id + " de " + listing.sellerName()
                 + " quitada; el item quedó para que la reclame."),
-            () -> sender.sendMessage("§cNo existe la subasta #" + id + "."));
+            () -> sender.sendMessage("§cNo existe la publicación #" + id + "."));
         return true;
     }
 
@@ -134,10 +134,10 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
     }
 
     private static void help(Player player, String label) {
-        player.sendMessage("§6Casa de subastas");
-        player.sendMessage("§f/" + label + " §7- ver las subastas");
+        player.sendMessage("§6Mercado de jugadores");
+        player.sendMessage("§f/" + label + " §7- ver lo que venden los jugadores");
         player.sendMessage("§f/" + label + " vender <precio> §7- vender el item de tu mano");
-        player.sendMessage("§f/" + label + " mis §7- ver y retirar tus subastas");
+        player.sendMessage("§f/" + label + " mis §7- ver y retirar tus publicaciones");
         player.sendMessage("§f/" + label + " reclamar §7- recibir items vencidos o pendientes");
     }
 
