@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.pveboss;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
@@ -237,6 +238,9 @@ public final class PaperAbyssGuardianRuntime implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBossDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         UUID id = readBossId(event.getEntity()).orElse(null);
         Instance instance = id == null ? null : instances.get(id);
         if (instance == null || event.getFinalDamage() <= 0.0) {

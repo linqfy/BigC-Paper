@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import kr.toxicity.model.api.BetterModel;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -85,8 +86,8 @@ final class MutangoCombat implements Listener {
         if (shrine.isPart(event.getEntity())) {
             // al santuario no se lo lastima; pegarle al cubo tambien lo mueve
             event.setCancelled(true);
-            if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Player player
-                && shrine.isCube(event.getEntity())) {
+            if (!(event instanceof HarmProbeEvent) && event instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof Player player && shrine.isCube(event.getEntity())) {
                 shrine.click(player, event.getEntity());
             }
             return;
@@ -98,6 +99,14 @@ final class MutangoCombat implements Listener {
         }
         Entity mutango = event.getEntity();
         MutangoFight fight = fights.fightOf(mutango);
+        if (event instanceof HarmProbeEvent) {
+            // The same refusals as a real hit, without joining the fight or playing anything.
+            if (fight.phaseThree.owns(mutango.getUniqueId()) ? fight.phaseThree.isProtected(mutango.getUniqueId())
+                : fight.battle.isProtected(mutango.getUniqueId())) {
+                event.setCancelled(true);
+            }
+            return;
+        }
         if (event instanceof EntityDamageByEntityEvent byEntity && attacker(byEntity.getDamager()) instanceof Player hitter) {
             if (fight.fighters.add(hitter.getUniqueId())) {
                 fights.saveFighters(fight);
@@ -170,6 +179,9 @@ final class MutangoCombat implements Listener {
     /** Anota el dano que los jugadores le hacen de verdad a la pelea (los golpes cancelados no cuentan). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamageDealt(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(attacker(event.getDamager()) instanceof Player hitter) || event.getFinalDamage() <= 0
             || isSummoned(event.getEntity()) || !isMutango(event.getEntity()) || shrine.isPart(event.getEntity())) {
             return;
@@ -367,6 +379,9 @@ final class MutangoCombat implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onThorns(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Entity mutango = event.getEntity();
         if (!(isMutango(mutango) && !shrine.isPart(mutango)) && !isSummoned(mutango)) {
             return;

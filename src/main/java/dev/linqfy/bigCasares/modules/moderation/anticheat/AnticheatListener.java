@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.moderation.anticheat;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
@@ -383,6 +384,9 @@ public final class AnticheatListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }

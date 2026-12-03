@@ -36,4 +36,11 @@ class MissionTargetsTest {
         assertTrue(MissionTargets.isHelmet(Material.TURTLE_HELMET));
         assertFalse(MissionTargets.isHelmet(Material.CARVED_PUMPKIN));
     }
+
+    @Test
+    void namespacedTargetsOnlyMatchTheTagItself() {
+        assertTrue(MissionTargets.matches("alexscaves:underzealot", java.util.List.of("alexscaves:underzealot")));
+        assertFalse(MissionTargets.matches("alexscaves:underzealot", java.util.List.of("Alexscaves Underzealot")));
+        assertFalse(MissionTargets.matches("alexscaves:deep_one", java.util.List.of("alexscavesdeepone")));
+    }
 }

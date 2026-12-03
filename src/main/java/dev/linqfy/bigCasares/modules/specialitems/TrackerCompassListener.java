@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.specialitems;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -34,6 +35,9 @@ public final class TrackerCompassListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerHit(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getDamager() instanceof Player attacker) || !(event.getEntity() instanceof Player target)
             || !item.matches(attacker.getInventory().getItemInMainHand())) {
             return;

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.nexus;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -75,6 +76,11 @@ public final class NexusListener implements Listener {
             return;
         }
 
+        if (event instanceof HarmProbeEvent) {
+            // A Nexus is only hurt by real hits: nothing else may take it as a target.
+            event.setCancelled(true);
+            return;
+        }
         NexusDamageRequest request = damageResolver.resolve(nexusId.orElseThrow(), event);
         event.setCancelled(true);
         NexusDamageResult result = service.applyDamage(request);

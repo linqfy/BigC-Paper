@@ -7,6 +7,7 @@ import org.geysermc.event.PostOrder;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.block.custom.CustomBlockData;
 import org.geysermc.geyser.api.block.custom.component.CustomBlockComponents;
+import org.geysermc.geyser.api.block.custom.component.GeometryComponent;
 import org.geysermc.geyser.api.block.custom.component.MaterialInstance;
 import org.geysermc.geyser.api.block.custom.component.TransformationComponent;
 import org.geysermc.geyser.api.event.EventRegistrar;
@@ -207,7 +208,9 @@ public final class GeyserRuntimeBridge implements GeyserApiFacade, EventRegistra
     public void onDefineCustomBlocks(GeyserDefineCustomBlocksEvent event) {
         for (GeyserCustomBlockDefinition definition : customBlocks) {
             CustomBlockComponents.Builder components = CustomBlockComponents.builder()
-                .displayName(definition.displayName());
+                .displayName(definition.displayName())
+                // Without an explicit geometry Bedrock 26.6x draws these cubes as dirt.
+                .geometry(GeometryComponent.builder().identifier("minecraft:geometry.full_block").build());
             definition.faces().forEach((face, texture) -> components.materialInstance(face, MaterialInstance.builder()
                 .texture(texture)
                 .renderMethod(definition.renderMethod())

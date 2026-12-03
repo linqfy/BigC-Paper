@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.trimabilities;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -24,6 +25,9 @@ final class TrimAbilityListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }

@@ -28,6 +28,8 @@ public final class NetheriteQuestModule implements PluginModule {
     static final NamespacedKey VANILLA_INGOT_RECIPE = NamespacedKey.minecraft("netherite_ingot");
 
     private final BigCasares plugin;
+    /** Soul looks of other modules' bosses, kept across reloads of this module. */
+    private final Map<String, BossSoulItem.Appearance> soulAppearances = new java.util.concurrent.ConcurrentHashMap<>();
     private RuntimeRegistrationScope compatibilityScope;
     private NetheriteQuestRuntime runtime;
 
@@ -64,7 +66,7 @@ public final class NetheriteQuestModule implements PluginModule {
             throw new IllegalStateException("No se pudieron cargar las misiones de netherita", failure);
         }
         NetheriteQuestRuntime created = new NetheriteQuestRuntime(plugin.getServer(), plugin.getLogger(), book,
-            store, new BossSoulItem(new NamespacedKey(plugin, "boss_soul")), System::currentTimeMillis,
+            store, new BossSoulItem(new NamespacedKey(plugin, "boss_soul"), soulAppearances), System::currentTimeMillis,
             new NamespacedKey(plugin, "netherite_armor_receipt"), new NamespacedKey(plugin, "netherite_activation_receipt"),
             new NamespacedKey(plugin, "netherite_soul_receipt"));
 
@@ -137,6 +139,16 @@ public final class NetheriteQuestModule implements PluginModule {
 
     public boolean isEnabled() {
         return runtime != null;
+    }
+
+    /**
+     * Gives the souls of a boss their own look (another module's boss: its item model and object). Kept across
+     * reloads of this module; a later call for the same boss replaces it.
+     */
+    public void registerSoulAppearance(String bossId, BossSoulItem.Appearance appearance) {
+        if (bossId != null && !bossId.isBlank() && appearance != null) {
+            soulAppearances.put(bossId, appearance);
+        }
     }
 
     /** Gives a soul of this boss to the three players that dealt it the most damage. */

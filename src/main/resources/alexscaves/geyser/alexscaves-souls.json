@@ -1,0 +1,43 @@
+{
+  "format_version": 2,
+  "items": {
+    "minecraft:echo_shard": [
+      {
+        "type": "definition",
+        "model": "alexscaves:soul_luxtructosaurus",
+        "bedrock_identifier": "alexscaves:soul_luxtructosaurus",
+        "display_name": "Alma de Luxtruyesaurio",
+        "bedrock_options": {
+          "icon": "alexscaves_soul_luxtructosaurus"
+        }
+      },
+      {
+        "type": "definition",
+        "model": "alexscaves:soul_tremorzilla",
+        "bedrock_identifier": "alexscaves:soul_tremorzilla",
+        "display_name": "Alma de Temblorzilla",
+        "bedrock_options": {
+          "icon": "alexscaves_soul_tremorzilla"
+        }
+      },
+      {
+        "type": "definition",
+        "model": "alexscaves:soul_hullbreaker",
+        "bedrock_identifier": "alexscaves:soul_hullbreaker",
+        "display_name": "Alma de Rompecascos",
+        "bedrock_options": {
+          "icon": "alexscaves_soul_hullbreaker"
+        }
+      },
+      {
+        "type": "definition",
+        "model": "alexscaves:soul_forsaken",
+        "bedrock_identifier": "alexscaves:soul_forsaken",
+        "display_name": "Alma de Olvidademonio",
+        "bedrock_options": {
+          "icon": "alexscaves_soul_forsaken"
+        }
+      }
+    ]
+  }
+}

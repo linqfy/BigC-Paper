@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.jeremy;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -37,6 +38,9 @@ final class JeremyListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamageApplied(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (event.getEntity() instanceof Player target && event.getFinalDamage() > 0.0) {
             runtime.recordJeremyDamage(event.getDamager(), target);
         }

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.moderation;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.communication.CredentialCommandSanitizer;
 
 import dev.linqfy.bigCasares.BigCasares;
@@ -141,6 +142,9 @@ public final class ModerationListener implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player target)) {
             return;
         }

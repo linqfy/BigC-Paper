@@ -1,0 +1,16 @@
+{
+  "texture_data": {
+    "alexscaves_soul_luxtructosaurus": {
+      "textures": "textures/alexscaves/item/soul_luxtructosaurus"
+    },
+    "alexscaves_soul_tremorzilla": {
+      "textures": "textures/alexscaves/item/soul_tremorzilla"
+    },
+    "alexscaves_soul_hullbreaker": {
+      "textures": "textures/alexscaves/item/soul_hullbreaker"
+    },
+    "alexscaves_soul_forsaken": {
+      "textures": "textures/alexscaves/item/soul_forsaken"
+    }
+  }
+}
