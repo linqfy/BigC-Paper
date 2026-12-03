@@ -62,6 +62,8 @@ public final class ItemCatalogLoader {
         ItemFoodDefinition food = parseFood(yaml.getConfigurationSection("components.food"), source);
         ItemRecipeDefinition recipe = parseRecipe(yaml.getConfigurationSection("recipe"), source);
         ItemCombatDefinition combat = parseCombat(yaml.getConfigurationSection("components.combat"), source);
+        ItemEquippableDefinition equippable =
+            parseEquippable(yaml.getConfigurationSection("components.equippable"), source);
         ConfigurationSection appearance = requiredSection(yaml, "appearance", source);
         ItemAppearanceDefinition appearanceDefinition = new ItemAppearanceDefinition(
             requiredString(appearance, "java-item-definition", source),
@@ -70,7 +72,20 @@ public final class ItemCatalogLoader {
         return new CustomItemDefinition(
             id, mechanic, material, itemModel, modelData, displayDefinition, maxStackSize, maxDamage, food, recipe,
             combat,
-            appearanceDefinition
+            appearanceDefinition,
+            equippable
+        );
+    }
+
+    private static ItemEquippableDefinition parseEquippable(ConfigurationSection equippable, Path source) {
+        if (equippable == null) {
+            return null;
+        }
+        if (!equippable.isString("slot") || !equippable.isString("model")) {
+            throw new IllegalArgumentException("equippable component needs slot and model in " + source);
+        }
+        return new ItemEquippableDefinition(
+            equippable.getString("slot"), equippable.getString("model"), equippable.getString("camera-overlay")
         );
     }
 

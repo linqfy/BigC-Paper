@@ -37,7 +37,11 @@ public final class ItemCatalogValidator {
         Map.entry("glider_tier_4", "glider"),
         Map.entry("glider_tier_5", "glider"),
         Map.entry("glider_tier_6", "glider"),
-        Map.entry("keep_inventory_totem", "keep-inventory-totem")
+        Map.entry("keep_inventory_totem", "keep-inventory-totem"),
+        Map.entry("acid_umbrella", "acid-umbrella"),
+        Map.entry("gas_mask", "acid-gear"),
+        Map.entry("acid_suit", "acid-gear"),
+        Map.entry("antacid", "antacid")
     );
 
     private final ItemMaterialValidator materials;
@@ -90,6 +94,22 @@ public final class ItemCatalogValidator {
                 }
             });
             validateAppearance(packRoot, definition.appearance());
+            definition.equippableDefinition().ifPresent(equippable -> validateEquippable(packRoot, equippable));
+        }
+    }
+
+    private static void validateEquippable(Path packRoot, ItemEquippableDefinition equippable) {
+        Path model = validateFile(packRoot, equippable.modelFile(), ".json");
+        try {
+            new JsonSyntaxValidator().validate(Files.readString(model), equippable.modelFile());
+            if (equippable.cameraOverlayFile().isPresent()) {
+                Path overlay = validateFile(packRoot, equippable.cameraOverlayFile().get(), ".png");
+                if (ImageIO.read(new ByteArrayInputStream(Files.readAllBytes(overlay))) == null) {
+                    throw new IllegalArgumentException("unreadable camera overlay: " + equippable.cameraOverlayFile().get());
+                }
+            }
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("could not validate equippable assets", exception);
         }
     }
 

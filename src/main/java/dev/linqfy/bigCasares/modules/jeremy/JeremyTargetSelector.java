@@ -31,7 +31,8 @@ final class JeremyTargetSelector {
 
     boolean eligible(JeremyTargetCandidate candidate) {
         if (candidate == null || candidate.playerUuid() == null || !candidate.online() || candidate.dead()
-            || candidate.npc() || !candidate.loaded() || !settings.allowsWorld(candidate.worldName())) {
+            || candidate.npc() || !candidate.loaded() || !candidate.monstersAllowed()
+            || !settings.allowsWorld(candidate.worldName())) {
             return false;
         }
         return switch (candidate.mode()) {
@@ -50,10 +51,17 @@ record JeremyTargetCandidate(
     boolean npc,
     boolean loaded,
     JeremyPlayerMode mode,
-    String worldName
+    String worldName,
+    /* False on Peaceful: Paper refuses to spawn Jeremy there. */
+    boolean monstersAllowed
 ) {
     JeremyTargetCandidate {
         mode = mode == null ? JeremyPlayerMode.SPECTATOR : mode;
+    }
+
+    JeremyTargetCandidate(UUID playerUuid, boolean online, boolean dead, boolean npc, boolean loaded,
+                          JeremyPlayerMode mode, String worldName) {
+        this(playerUuid, online, dead, npc, loaded, mode, worldName, true);
     }
 }
 

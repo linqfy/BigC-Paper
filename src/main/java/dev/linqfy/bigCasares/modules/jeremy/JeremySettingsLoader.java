@@ -169,15 +169,22 @@ public final class JeremySettingsLoader {
             root.getString("sounds.ultrasound-charge", defaults.sounds().ultrasoundCharge()),
             root.getString("sounds.ultrasound-fire", defaults.sounds().ultrasoundFire()),
             root.getString("sounds.celebration", defaults.sounds().celebration()),
+            root.getString("sounds.motor", defaults.sounds().motor()),
+            root.getString("sounds.hurt", defaults.sounds().hurt()),
+            root.getString("sounds.death", defaults.sounds().death()),
             (float) rangedDouble(root, "sounds.volume", 0.0, 2.0, defaults.sounds().volume(), errors),
             (float) rangedDouble(root, "sounds.pitch", 0.0, 2.0, defaults.sounds().pitch(), errors)
+        );
+        JeremyModelSettings model = new JeremyModelSettings(
+            root.getBoolean("model.enabled", defaults.model().enabled()),
+            (float) rangedDouble(root, "model.scale", 0.2, 2.0, defaults.model().scale(), errors)
         );
 
         JeremySettings loaded = new JeremySettings(
             root.getBoolean("enabled", defaults.enabled()),
             root.getString("display-name", defaults.displayName()),
             timing, targeting, spawn, movement, health, damage, goldenHelmet, pathfinding,
-            ultrasound, celebration, reposition, loot, sounds,
+            ultrasound, celebration, reposition, loot, sounds, model,
             root.getBoolean("debug", defaults.debug())
         );
         if (!errors.isEmpty()) {

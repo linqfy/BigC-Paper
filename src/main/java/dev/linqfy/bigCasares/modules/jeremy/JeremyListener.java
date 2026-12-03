@@ -5,6 +5,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -39,6 +40,13 @@ final class JeremyListener implements Listener {
     public void onDamageApplied(EntityDamageByEntityEvent event) {
         if (event.getEntity() instanceof Player target && event.getFinalDamage() > 0.0) {
             runtime.recordJeremyDamage(event.getDamager(), target);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onJeremyHurt(EntityDamageEvent event) {
+        if (event.getFinalDamage() > 0.0) {
+            runtime.onJeremyHurt(event.getEntity());
         }
     }
 

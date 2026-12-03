@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.modules.jeremy;
 
 import dev.linqfy.bigCasares.modules.loot.DeathLootGuard;
+import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
+import dev.linqfy.bigCasares.platform.HostileSpawnRules;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.GameMode;
@@ -13,7 +15,9 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Spider;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
@@ -40,6 +44,7 @@ final class JeremyRuntime {
     private final Clock clock;
     private final JeremyIdentity identity;
     private final JeremySpawner spawner;
+    private final JeremyPresentation presentation;
     private final JeremyTargetSelector targetSelector;
     private final JeremyPowerCalculator powerCalculator = new JeremyPowerCalculator();
     private final BukkitJeremyPowerReader powerReader = new BukkitJeremyPowerReader();
@@ -51,17 +56,20 @@ final class JeremyRuntime {
     private UUID ultrasoundDamageTarget;
     private boolean shutdown;
 
-    JeremyRuntime(Plugin plugin, JeremySettings settings, JeremyStorage storage) {
-        this(plugin, settings, storage, Clock.systemUTC());
+    JeremyRuntime(Plugin plugin, JeremySettings settings, JeremyStorage storage, JavaModelGateway models) {
+        this(plugin, settings, storage, Clock.systemUTC(), models);
     }
 
-    JeremyRuntime(Plugin plugin, JeremySettings settings, JeremyStorage storage, Clock clock) {
+    JeremyRuntime(Plugin plugin, JeremySettings settings, JeremyStorage storage, Clock clock,
+                  JavaModelGateway models) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.identity = new JeremyIdentity(plugin);
-        this.spawner = new JeremySpawner(plugin, settings, identity);
+        this.spawner = new JeremySpawner(settings, identity);
+        this.presentation = new JeremyPresentation(Objects.requireNonNull(models, "models"), settings.model(),
+            plugin.getLogger(), location -> playSound(location, settings.sounds().motor(), 0.35f, 1.35f));
         this.targetSelector = new JeremyTargetSelector(settings.targeting(), new java.util.Random());
         this.lootPolicy = new JeremyLootPolicy(settings.loot());
 
@@ -84,6 +92,11 @@ final class JeremyRuntime {
             case HUNTING -> tickHunting();
             case CELEBRATING -> tickCelebrating();
         }
+        Spider jeremy = currentJeremyMob();
+        if (jeremy != null && jeremy.isValid() && session != null) {
+            presentation.tick(jeremy, cycle.phase(),
+                session.ultrasound().phase() == JeremyUltrasoundPhase.CHARGING, tickCounter);
+        }
     }
 
     JeremyActionResult start(Player target) {
@@ -92,6 +105,9 @@ final class JeremyRuntime {
         }
         if (cycle.phase() != JeremyPhase.RESTING) {
             return JeremyActionResult.failure("Jeremy ya esta " + cycle.phase().name().toLowerCase(Locale.ROOT) + ".");
+        }
+        if (target != null && !HostileSpawnRules.allowsMonsters(target.getWorld())) {
+            return JeremyActionResult.failure("Jeremy no puede aparecer en dificultad pacifica.");
         }
         if (!eligible(target)) {
             return JeremyActionResult.failure("Ese jugador no es un objetivo elegible.");
@@ -175,6 +191,17 @@ final class JeremyRuntime {
     void recordJeremyDamage(Entity damager, Player victim) {
         if (isCurrentJeremy(damager) && session != null && victim.getUniqueId().equals(session.targetUuid())) {
             session.lastJeremyDamageMillis(clock.millis());
+            if (!victim.getUniqueId().equals(ultrasoundDamageTarget)) {
+                presentation.playOnce(JeremyAnimation.RAM, tickCounter);
+            }
+        }
+    }
+
+    /** Jeremy took damage that was not cancelled: flinch and clank (the spider itself is silent). */
+    void onJeremyHurt(Entity victim) {
+        if (isCurrentJeremy(victim) && victim instanceof LivingEntity living && !living.isDead()) {
+            presentation.playOnce(JeremyAnimation.HURT, tickCounter);
+            playSound(victim.getLocation(), settings.sounds().hurt(), settings.sounds().volume(), 1.25f);
         }
     }
 
@@ -185,6 +212,10 @@ final class JeremyRuntime {
         }
         if (isCurrentJeremy(entity)) {
             rewardJeremyKill(event);
+            playSound(entity.getLocation(), settings.sounds().death(), settings.sounds().volume(), 1.1f);
+            entity.getWorld().spawnParticle(Particle.LARGE_SMOKE, entity.getLocation().add(0, 0.5, 0),
+                16, 0.5, 0.3, 0.5, 0.02);
+            presentation.release();
             session.entityUuid(null);
             finishHunt("jeremy-death", false);
             return;
@@ -311,7 +342,7 @@ final class JeremyRuntime {
             return;
         }
         Player target = currentTarget();
-        Zombie jeremy = currentJeremyZombie();
+        Spider jeremy = currentJeremyMob();
         if (target == null || !target.isOnline() || target.isDead()) {
             finishHunt("target-unavailable", false);
             return;
@@ -373,7 +404,7 @@ final class JeremyRuntime {
             finishCelebration();
             return;
         }
-        Zombie jeremy = currentJeremyZombie();
+        Spider jeremy = currentJeremyMob();
         if (jeremy == null || !jeremy.isValid() || jeremy.isDead()) {
             cycle.finishCelebration(clock.millis());
             session = null;
@@ -396,7 +427,7 @@ final class JeremyRuntime {
             return false;
         }
         double power = powerCalculator.calculate(powerReader.read(target));
-        Optional<Zombie> spawned = spawner.spawn(target, power);
+        Optional<Spider> spawned = spawner.spawn(target, power);
         if (spawned.isEmpty()) {
             return false;
         }
@@ -405,6 +436,7 @@ final class JeremyRuntime {
             spawned.get().remove();
             return false;
         }
+        presentation.attach(spawned.get());
         session = new JeremySession(
             target.getUniqueId(), spawned.get().getUniqueId(), power, settings.damage().damageFor(power),
             settings.pathfinding(), settings.ultrasound());
@@ -430,7 +462,7 @@ final class JeremyRuntime {
         if (!cycle.startCelebration(clock.millis())) {
             return;
         }
-        Zombie jeremy = currentJeremyZombie();
+        Spider jeremy = currentJeremyMob();
         if (jeremy != null) {
             jeremy.setTarget(null);
             jeremy.setAware(false);
@@ -464,17 +496,49 @@ final class JeremyRuntime {
         debug("Hunt ended: " + reason + "; rest started");
     }
 
+    /**
+     * Brings Jeremy back near the target. Inside the same world the existing
+     * robot is teleported, so damage dealt to it is kept; across worlds a new
+     * one is spawned with the same share of health.
+     */
     private void reposition(Player target, String reason) {
+        if (!HostileSpawnRules.allowsMonsters(target.getWorld())) {
+            finishHunt("reposition-peaceful-" + reason, false);
+            return;
+        }
+        Spider current = currentJeremyMob();
+        if (current != null && current.isValid() && current.getWorld().equals(target.getWorld())) {
+            Optional<Location> destination = spawner.findSpawnLocation(target);
+            if (destination.isPresent() && current.teleport(destination.get())) {
+                current.setTarget(target);
+                session.farSinceTick(-1L);
+                session.ultrasound().reset();
+                debug("Jeremy teleported: " + reason);
+                return;
+            }
+        }
+        double healthShare = healthShare(current);
         removeCurrentEntity();
-        Optional<Zombie> replacement = spawner.spawn(target, session.powerScore());
+        Optional<Spider> replacement = spawner.spawn(target, session.powerScore());
         if (replacement.isEmpty()) {
             finishHunt("reposition-failed-" + reason, false);
             return;
         }
-        session.entityUuid(replacement.get().getUniqueId());
+        Spider spider = replacement.get();
+        spider.setHealth(Math.max(1.0, spider.getHealth() * healthShare));
+        presentation.attach(spider);
+        session.entityUuid(spider.getUniqueId());
         session.farSinceTick(-1L);
         session.ultrasound().reset();
-        debug("Jeremy repositioned: " + reason);
+        debug("Jeremy respawned: " + reason);
+    }
+
+    private static double healthShare(Spider jeremy) {
+        if (jeremy == null || !jeremy.isValid() || jeremy.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH) == null) {
+            return 1.0;
+        }
+        double maximum = jeremy.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+        return maximum <= 0.0 ? 1.0 : Math.max(0.0, Math.min(1.0, jeremy.getHealth() / maximum));
     }
 
     private void updatePower(Player target, boolean updateHealth) {
@@ -483,7 +547,7 @@ final class JeremyRuntime {
         session.meleeDamage(settings.damage().damageFor(power));
         session.nextPowerRecalculationTick(tickCounter + settings.damage().powerRecalculationTicks());
         if (updateHealth) {
-            Zombie jeremy = currentJeremyZombie();
+            Spider jeremy = currentJeremyMob();
             if (jeremy != null && jeremy.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH) != null) {
                 double health = settings.health().scaledHealth(power);
                 jeremy.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(health);
@@ -493,8 +557,19 @@ final class JeremyRuntime {
         debug("Power recalculated: " + power + " damage=" + session.meleeDamage());
     }
 
-    private void fireUltrasound(Zombie jeremy, Player target) {
-        Location origin = jeremy.getEyeLocation();
+    /**
+     * The ultrasound leaves from where a full-size spider's eyes would be: Jeremy's body is shrunk
+     * ({@link JeremySpawner#BODY_SCALE}), and from its own lower eyes the beam would count the slab or carpet it stands
+     * on as a wall.
+     */
+    static final double BEAM_HEIGHT = 0.65;
+
+    private static Location beamOrigin(Spider jeremy) {
+        return jeremy.getLocation().add(0.0, BEAM_HEIGHT, 0.0);
+    }
+
+    private void fireUltrasound(Spider jeremy, Player target) {
+        Location origin = beamOrigin(jeremy);
         Location destination = target.getEyeLocation();
         Vector delta = destination.toVector().subtract(origin.toVector());
         double distance = delta.length();
@@ -508,6 +583,7 @@ final class JeremyRuntime {
             return;
         }
         Vector direction = delta.normalize();
+        presentation.playOnce(JeremyAnimation.FIRE, tickCounter);
         for (double travelled = 0.5; travelled < distance; travelled += 0.75) {
             Location point = origin.clone().add(direction.clone().multiply(travelled));
             jeremy.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0, 0, 0, 0);
@@ -546,11 +622,11 @@ final class JeremyRuntime {
         return new BeamTrace(solids.size());
     }
 
-    private void showCharge(Zombie jeremy, Player target) {
+    private void showCharge(Spider jeremy, Player target) {
         if (tickCounter % 4L != 0L) {
             return;
         }
-        Location origin = jeremy.getEyeLocation();
+        Location origin = beamOrigin(jeremy);
         Vector direction = target.getEyeLocation().toVector().subtract(origin.toVector());
         if (direction.lengthSquared() <= 0.001) {
             return;
@@ -574,11 +650,12 @@ final class JeremyRuntime {
                 return;
             }
             double power = powerCalculator.calculate(powerReader.read(target));
-            Optional<Zombie> spawned = spawner.spawn(target, power);
+            Optional<Spider> spawned = spawner.spawn(target, power);
             if (spawned.isEmpty()) {
                 cycle.finishHunt(now);
                 return;
             }
+            presentation.attach(spawned.get());
             session = new JeremySession(
                 target.getUniqueId(), spawned.get().getUniqueId(), power, settings.damage().damageFor(power),
                 settings.pathfinding(), settings.ultrasound());
@@ -592,7 +669,8 @@ final class JeremyRuntime {
     private JeremyTargetCandidate candidate(Player player) {
         return new JeremyTargetCandidate(
             player.getUniqueId(), player.isOnline(), player.isDead(), player.hasMetadata("NPC"),
-            player.isValid(), mode(player.getGameMode()), player.getWorld().getName());
+            player.isValid(), mode(player.getGameMode()), player.getWorld().getName(),
+            HostileSpawnRules.allowsMonsters(player.getWorld()));
     }
 
     private boolean eligible(Player player) {
@@ -618,9 +696,9 @@ final class JeremyRuntime {
             : plugin.getServer().getEntity(session.entityUuid());
     }
 
-    private Zombie currentJeremyZombie() {
+    private Spider currentJeremyMob() {
         Entity entity = currentJeremy();
-        return entity instanceof Zombie zombie && identity.isJeremy(zombie) ? zombie : null;
+        return entity instanceof Spider spider && identity.isJeremy(spider) ? spider : null;
     }
 
     private boolean isTarget(Player player) {
@@ -628,6 +706,7 @@ final class JeremyRuntime {
     }
 
     private void removeCurrentEntity() {
+        presentation.release();
         Entity entity = currentJeremy();
         if (entity != null && entity.isValid()) {
             entity.remove();
@@ -640,9 +719,10 @@ final class JeremyRuntime {
     private void purgeStaleJeremys() {
         int removed = 0;
         for (World world : plugin.getServer().getWorlds()) {
-            for (Zombie zombie : world.getEntitiesByClass(Zombie.class)) {
-                if (identity.isJeremy(zombie)) {
-                    zombie.remove();
+            // Zombie: Jeremys saved before the robot model; Spider: the current base.
+            for (Entity entity : world.getEntitiesByClasses(Zombie.class, Spider.class)) {
+                if (identity.isJeremy(entity)) {
+                    entity.remove();
                     removed++;
                 }
             }
@@ -670,17 +750,21 @@ final class JeremyRuntime {
     }
 
     private void playSound(Location location, String configured) {
+        playSound(location, configured, settings.sounds().volume(), settings.sounds().pitch());
+    }
+
+    private void playSound(Location location, String configured, float volume, float pitch) {
         if (!settings.sounds().enabled() || location == null || configured == null || configured.isBlank()) {
             return;
         }
         NamespacedKey key = NamespacedKey.fromString(configured.toLowerCase(Locale.ROOT));
         Sound sound = key == null ? null : Registry.SOUNDS.get(key);
         if (sound != null) {
-            location.getWorld().playSound(location, sound, settings.sounds().volume(), settings.sounds().pitch());
+            location.getWorld().playSound(location, sound, volume, pitch);
         }
     }
 
-    private static void face(Zombie jeremy, Location target) {
+    private static void face(Spider jeremy, Location target) {
         Vector direction = target.toVector().subtract(jeremy.getEyeLocation().toVector());
         if (direction.lengthSquared() <= 0.001) {
             return;

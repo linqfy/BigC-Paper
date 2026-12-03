@@ -93,17 +93,38 @@ modules:
   domination-system:
     enabled: true
 
-# Casa de subastas (/ah). Usa la moneda de Vault (hace falta Vault y un proveedor de economía).
-# Las subastas y los items por reclamar se guardan en data/auction-house.yml.
+# Mercado de jugadores (/ah): ventas a precio fijo entre jugadores. Usa la moneda de Vault (hace falta Vault y un proveedor de economía).
+# Las publicaciones y los items por reclamar se guardan en data/auction-house.yml.
 auction-house:
-  # Máximo 45 (una página de "Mis subastas").
+  # Máximo 45 (una página de "Mis publicaciones").
   max-listings-per-player: 10
   min-price: 1
   max-price: 1000000000
   # Porcentaje del precio que se descuenta al vendedor cuando se vende.
   tax-percent: 5
-  # Horas antes de que una subasta vuelva al vendedor como item por reclamar.
+  # Horas antes de que una publicación vuelva al vendedor como item por reclamar.
   duration-hours: 48
+
+# Subastas con pujas (/subastas). Los lotes los cargan los admins (/subastas lote agregar <base>) y salen de a uno:
+# el siguiente no se ve hasta que se decide el actual. Se cobra al ganador cuando termina el lote; si no le alcanza,
+# el lote pasa al siguiente que pujó. Lo ganado va a la caja de reclamos del mercado. Usa el mismo Vault que /ah.
+# La cola de lotes se guarda en data/live-auction.yml.
+live-auction:
+  # Segundos entre /subastas abrir (o un horario) y el primer lote.
+  countdown-seconds: 30
+  # Duración de cada lote, y a cuántos segundos vuelve si alguien puja sobre el final.
+  lot-seconds: 60
+  extend-seconds: 15
+  # Pausa para mostrar el resultado antes de revelar el siguiente lote.
+  pause-seconds: 5
+  # Cada puja supera a la anterior por el mayor entre este porcentaje y este monto.
+  min-increment-percent: 5
+  min-increment: 10
+  max-bid: 1000000000
+  # Quien gana y no puede pagar no puede volver a pujar en lo que queda de esa subasta.
+  block-non-payers: true
+  # Horarios (HH:mm, hora del servidor) en que se abre sola si hay lotes; vacío: solo con /subastas abrir.
+  schedule: []
 
 # Misiones de armadura de netherita. Cada activacion gasta 1 Alma de Boss (el top 3 de daño de un boss se lleva
 # una) y niveles: la primera es gratis y cada una cuesta level-cost-step niveles mas que la anterior.
@@ -597,20 +618,22 @@ acid-rain:
   warning:
     duration-seconds: 30
     message-interval-seconds: 35
-    bossbar: true
+    # Un renglón en el chat al empezar el aviso, solo para quienes están en un mundo afectado. La cuenta
+    # regresiva ya se ve en la pantalla y en la barra de acción.
     messages:
-      - "&a&l[LLUVIA ÁCIDA] &eSe detectaron nubes tóxicas en la atmósfera."
-      - "&7Busca refugio bajo techo o equipamiento adecuado."
+      - "&2&l[Lluvia ácida] &r&eSe viene una lluvia ácida. Buscá techo o ponete el equipo antiácido."
   automatic:
     enabled: true
-    chance: 100
+    # Probabilidad de que caiga cada vez que se cumple el intervalo: con 33, en promedio una cada ~6 horas.
+    chance: 33
     minimum-interval-minutes: 90
     maximum-interval-minutes: 150
   damage:
     enabled: true
   levels:
     acid:
-      damage: 0.5
+      # Daño en puntos de vida (2 = un corazón) cada interval-seconds, antes de la protección.
+      damage: 1.0
       interval-seconds: 5
       contamination-intensity: 1.0
       effects: []
@@ -618,7 +641,7 @@ acid-rain:
         interval-ticks: 40
         candidates-per-cycle: 10
     toxic:
-      damage: 1.0
+      damage: 2.0
       interval-seconds: 4
       contamination-intensity: 2.0
       effects: []
@@ -626,7 +649,7 @@ acid-rain:
         interval-ticks: 20
         candidates-per-cycle: 20
     chemical:
-      damage: 1.5
+      damage: 3.0
       interval-seconds: 3
       contamination-intensity: 3.0
       effects: []
@@ -683,6 +706,8 @@ acid-rain:
       crops:
         enabled: false
       whitelist: []
+  # Mobs derretidos: aparecen solo durante la fase ACTIVA (nunca en pacífica ni
+  # con spawn_monsters apagado) y se derriten durante la recuperación.
   mobs:
     enabled: true
     spawn:
@@ -690,43 +715,120 @@ acid-rain:
       attempts-per-cycle: 1
       max-active: 5
       radius: 20
+      # Distancia mínima al jugador: nunca aparecen pegados.
+      min-distance: 10
+    # Duración de la animación de derretido al final de la tormenta.
+    melt-ticks: 30
     spawn-effect:
       enabled: true
       particles: 6
       sound:
         enabled: true
-        sound: ENTITY_WITCH_AMBIENT
-        volume: 0.5
-        pitch: 1.0
+        sound: ENTITY_SLIME_SQUISH
+        volume: 0.6
+        pitch: 0.6
     ambient-particles:
       enabled: true
       interval-ticks: 30
       count: 2
-      particle: SPORE_BLOSSOM_AIR
-    # Loot: toxic mobs drop the catalog item 'nitric_acid' (no crafting
-    # recipe). Chance is a percentage; amount is rolled between min/max.
+      # DUST sale en verde ácido.
+      particle: DUST
+    # Interruptor general del botín. La probabilidad y la cantidad de
+    # 'nitric_acid' van por familia en tuning. Ya no sueltan el botín vanilla.
     drops:
       enabled: true
-      chance-percent: 100
-      min-amount: 1
-      max-amount: 2
     types:
       crawler: true
       brute: true
       spitter: true
+    tuning:
+      # Reptante (base araña): rápido, frágil, salta hacia el jugador.
+      crawler:
+        health: 18.0
+        damage: 3.0
+        speed: 0.36
+        knockback-resistance: 0.0
+        drop-chance-percent: 50
+        drop-min: 1
+        drop-max: 1
+        lunge:
+          enabled: true
+          cooldown-ticks: 120
+          min-range: 4.0
+          max-range: 9.0
+          strength: 1.0
+      # Bruto (base husk): lento y duro; levanta los brazos (aviso) y golpea el piso.
+      brute:
+        health: 40.0
+        damage: 5.0
+        speed: 0.2
+        knockback-resistance: 0.6
+        drop-chance-percent: 100
+        drop-min: 1
+        drop-max: 3
+        slam:
+          enabled: true
+          cooldown-ticks: 160
+          windup-ticks: 12
+          range: 3.0
+          radius: 2.8
+          damage: 4.0
+          knockback: 0.9
+      # Escupidor (base bogged): a distancia; sus flechas son escupitajos de ácido.
+      spitter:
+        health: 20.0
+        damage: 2.0
+        speed: 0.25
+        knockback-resistance: 0.0
+        drop-chance-percent: 75
+        drop-min: 1
+        drop-max: 2
+        spit:
+          enabled: true
+          damage: 3.0
+          poison-ticks: 40
+          speed: 1.0
+  # Peligros extra de la tormenta.
+  hazards:
+    # Charcos de ácido que se forman cerca de los jugadores expuestos (y donde
+    # se derrite un mob): pisarlos lastima un poco y ralentiza.
+    puddles:
+      enabled: true
+      interval-seconds: 14
+      duration-ticks: 160
+      radius: 1.6
+      damage: 1.0
+      slowness-ticks: 40
+      min-distance: 3
+      max-distance: 8
+      from-melted-mobs: true
+    # Estar expuesto gasta la durabilidad de la armadura. Cada pieza tiene una
+    # probabilidad reducida por la protección contra el ácido que lleves puesta.
+    armor-corrosion:
+      enabled: true
+      interval-seconds: 10
+      amount: 1
+      levels: [TOXIC, CHEMICAL]
+    # Meterse al agua o tomar leche saca la contaminación y los efectos del ácido.
+    cleanse:
+      water: true
+      milk: true
+    # Clic derecho con un frasco de vidrio bajo la lluvia: frasco de lluvia
+    # ácida arrojadizo que lastima, envenena y deja un charco.
+    flask:
+      enabled: true
+      damage: 4.0
+      poison-ticks: 60
+      radius: 2.5
+      leaves-puddle: true
   water:
     enabled: false
-  bossbar:
+  # Pantalla de la lluvia ácida: cartel con la cuenta del aviso, ácido en los bordes de la vista mientras te mojás,
+  # destello al quemarte y una línea en la barra de acción (expuesto o a salvo, contaminación, daño y protección).
+  # Con el pack y tideframe-ui se dibuja; sin el pack o en Bedrock, la misma información en texto.
+  # Reemplaza a la vieja sección "actionbar", que ya no se usa.
+  screen-hud:
     enabled: true
-    color: GREEN
-    style: SEGMENTED_10
-    colors:
-      warning: YELLOW
-      active: RED
-      ending: GREEN
-  actionbar:
-    enabled: false
-    interval-ticks: 20
   sounds:
     warning:
       enabled: true
@@ -848,7 +950,7 @@ jeremy:
     max-distance: 40
     attempts: 24
   movement:
-    # A zombie base uses 0.23 and the vanilla baby modifier adds 50%: 0.345.
+    # Jeremy keeps the speed of a baby zombie (0.345); the spider base alone would use 0.3.
     use-baby-zombie-speed: true
     speed: 0.345
   health:
@@ -891,12 +993,22 @@ jeremy:
     diamond: { chance: 0.08, amount: 1 }
   sounds:
     enabled: true
-    spawn: entity.zombie.converted_to_drowned
+    spawn: block.beacon.activate
     ultrasound-charge: entity.warden.sonic_charge
     ultrasound-fire: entity.warden.sonic_boom
-    celebration: entity.zombie_villager.cure
+    celebration: block.beacon.power_select
+    # The spider base is silent: these are the robot's own sounds.
+    motor: block.grindstone.use
+    hurt: entity.iron_golem.hurt
+    death: entity.iron_golem.death
     volume: 1.0
     pitch: 0.9
+  # Jeremy is drawn by BetterModel as a two-wheeled robot over a spider base
+  # shrunk to fit in one block (one wide, one high). scale 0.38 keeps the robot
+  # inside that block too: 0.97 long, 0.88 wide and 0.52 high.
+  model:
+    enabled: true
+    scale: 0.38
   debug: false
 
 inventory-limit:

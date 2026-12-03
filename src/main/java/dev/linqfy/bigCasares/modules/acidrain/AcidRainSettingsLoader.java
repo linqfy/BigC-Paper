@@ -56,9 +56,10 @@ public final class AcidRainSettingsLoader {
         AcidRainAutomaticSettings automatic = loadAutomatic(root, defaults.automatic(), errors);
         AcidRainWaterSettings water = new AcidRainWaterSettings(root.getBoolean("water.enabled", defaults.water().enabled()));
         AcidRainMobSettings mobs = loadMobs(root, defaults.mobs(), errors, warnings);
+        AcidRainHazardSettings hazards = loadHazards(root, defaults.hazards());
 
         AcidRainSettings loaded = new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage,
-            worlds, environment, protection, feedback, automatic, water, mobs);
+            worlds, environment, protection, feedback, automatic, water, mobs, hazards);
         if (!errors.isEmpty()) {
             AcidRainSettings safe = AcidRainSettings.safeDisabled()
                 .withDefaultLevel(defaultLevel)
@@ -245,17 +246,12 @@ public final class AcidRainSettingsLoader {
     }
 
     private static AcidRainFeedbackSettings loadFeedback(ConfigurationSection root, AcidRainFeedbackSettings defaults) {
-        AcidRainBossBarSettings bossBar = new AcidRainBossBarSettings(
-            root.getBoolean("bossbar.enabled", defaults.bossBar().enabled()),
-            root.getString("bossbar.color", defaults.bossBar().color()),
-            root.getString("bossbar.style", defaults.bossBar().style()),
-            root.getString("bossbar.colors.warning", defaults.bossBar().warningColor()),
-            root.getString("bossbar.colors.active", defaults.bossBar().activeColor()),
-            root.getString("bossbar.colors.ending", defaults.bossBar().endingColor())
-        );
+        // The storm has no boss bar: an old "bossbar" section in config.yml is ignored. The screen HUD replaced the
+        // old action bar text under a new name, so a server whose config.yml turned that text off (main shipped
+        // "actionbar.enabled: false") still gets the HUD; the old "actionbar" section is ignored too.
         AcidRainActionBarSettings actionBar = new AcidRainActionBarSettings(
-            root.getBoolean("actionbar.enabled", defaults.actionBar().enabled()),
-            Math.max(1, root.getInt("actionbar.interval-ticks", defaults.actionBar().intervalTicks()))
+            root.getBoolean("screen-hud.enabled", defaults.actionBar().enabled()),
+            defaults.actionBar().intervalTicks()
         );
         EnumMap<AcidRainLevel, AcidRainLevelParticleSettings> levelParticles = new EnumMap<>(AcidRainLevel.class);
         for (AcidRainLevel level : AcidRainLevel.values()) {
@@ -285,7 +281,6 @@ public final class AcidRainSettingsLoader {
             root.getInt("visuals.interval-ticks", defaults.visuals().intervalTicks())
         );
         return new AcidRainFeedbackSettings(
-            bossBar,
             actionBar,
             particles,
             loadSound(root, "sounds.start", defaults.startSound()),
@@ -355,7 +350,108 @@ public final class AcidRainSettingsLoader {
             Math.max(0, root.getInt("mobs.drops.min-amount", defaults.drops().minAmount())),
             Math.max(0, root.getInt("mobs.drops.max-amount", defaults.drops().maxAmount()))
         );
-        return new AcidRainMobSettings(enabled, interval, attempts, maxActive, radius, types, spawnEffect, ambient, drops);
+        // Configs written before per-family loot keep their global chance/amount for every family.
+        AcidRainMobDropSettings legacyDrops = root.isSet("mobs.drops.chance-percent") ? drops : null;
+        AcidRainMobTuning tuning = loadTuning(root, defaults.tuning(), legacyDrops);
+        return new AcidRainMobSettings(enabled, interval, attempts, maxActive, radius, types, spawnEffect, ambient,
+            drops, tuning);
+    }
+
+    private static AcidRainHazardSettings loadHazards(ConfigurationSection root, AcidRainHazardSettings defaults) {
+        String puddle = "hazards.puddles.";
+        AcidRainPuddleSettings p = defaults.puddles();
+        AcidRainPuddleSettings puddles = new AcidRainPuddleSettings(
+            root.getBoolean(puddle + "enabled", p.enabled()),
+            root.getInt(puddle + "interval-seconds", p.intervalSeconds()),
+            root.getInt(puddle + "duration-ticks", p.durationTicks()),
+            root.getDouble(puddle + "radius", p.radius()),
+            root.getDouble(puddle + "damage", p.damage()),
+            root.getInt(puddle + "slowness-ticks", p.slownessTicks()),
+            root.getInt(puddle + "min-distance", p.minDistance()),
+            root.getInt(puddle + "max-distance", p.maxDistance()),
+            root.getBoolean(puddle + "from-melted-mobs", p.fromMeltedMobs()));
+        String corrosion = "hazards.armor-corrosion.";
+        AcidRainCorrosionSettings c = defaults.corrosion();
+        java.util.EnumSet<AcidRainLevel> levels = java.util.EnumSet.noneOf(AcidRainLevel.class);
+        if (root.isList(corrosion + "levels")) {
+            for (String raw : root.getStringList(corrosion + "levels")) {
+                AcidRainLevel.parse(raw).ifPresent(levels::add);
+            }
+        } else {
+            levels.addAll(c.levels());
+        }
+        AcidRainCorrosionSettings armor = new AcidRainCorrosionSettings(
+            root.getBoolean(corrosion + "enabled", c.enabled()),
+            root.getInt(corrosion + "interval-seconds", c.intervalSeconds()),
+            root.getInt(corrosion + "amount", c.amount()),
+            levels);
+        AcidRainCleanseSettings cleanse = new AcidRainCleanseSettings(
+            root.getBoolean("hazards.cleanse.water", defaults.cleanse().water()),
+            root.getBoolean("hazards.cleanse.milk", defaults.cleanse().milk()));
+        String flask = "hazards.flask.";
+        AcidRainFlaskSettings f = defaults.flask();
+        AcidRainFlaskSettings bottle = new AcidRainFlaskSettings(
+            root.getBoolean(flask + "enabled", f.enabled()),
+            root.getDouble(flask + "damage", f.damage()),
+            root.getInt(flask + "poison-ticks", f.poisonTicks()),
+            root.getDouble(flask + "radius", f.radius()),
+            root.getBoolean(flask + "leaves-puddle", f.leavesPuddle()));
+        return new AcidRainHazardSettings(puddles, armor, cleanse, bottle);
+    }
+
+    private static AcidRainMobTuning loadTuning(
+        ConfigurationSection root,
+        AcidRainMobTuning defaults,
+        AcidRainMobDropSettings legacyDrops
+    ) {
+        String base = "mobs.tuning.";
+        EnumMap<AcidRainMobType, AcidRainMobStats> stats = new EnumMap<>(AcidRainMobType.class);
+        for (AcidRainMobType type : AcidRainMobType.values()) {
+            String path = base + type.name().toLowerCase(java.util.Locale.ROOT) + ".";
+            AcidRainMobStats fallback = defaults.statsFor(type);
+            AcidRainMobDropSettings fallbackDrops = legacyDrops != null
+                && !root.isSet(path + "drop-chance-percent") ? legacyDrops : fallback.drops();
+            AcidRainMobDropSettings typeDrops = new AcidRainMobDropSettings(
+                true,
+                root.getInt(path + "drop-chance-percent", fallbackDrops.chancePercent()),
+                root.getInt(path + "drop-min", fallbackDrops.minAmount()),
+                root.getInt(path + "drop-max", fallbackDrops.maxAmount())
+            );
+            stats.put(type, new AcidRainMobStats(
+                root.getDouble(path + "health", fallback.health()),
+                root.getDouble(path + "damage", fallback.damage()),
+                root.getDouble(path + "speed", fallback.speed()),
+                root.getDouble(path + "knockback-resistance", fallback.knockbackResistance()),
+                typeDrops
+            ));
+        }
+        String lunge = base + "crawler.lunge.";
+        String slam = base + "brute.slam.";
+        String spit = base + "spitter.spit.";
+        return new AcidRainMobTuning(
+            root.getInt("mobs.spawn.min-distance", defaults.minDistance()),
+            root.getInt("mobs.melt-ticks", defaults.meltTicks()),
+            stats,
+            new AcidRainLungeSettings(
+                root.getBoolean(lunge + "enabled", defaults.lunge().enabled()),
+                root.getInt(lunge + "cooldown-ticks", defaults.lunge().cooldownTicks()),
+                root.getDouble(lunge + "min-range", defaults.lunge().minRange()),
+                root.getDouble(lunge + "max-range", defaults.lunge().maxRange()),
+                root.getDouble(lunge + "strength", defaults.lunge().strength())),
+            new AcidRainSlamSettings(
+                root.getBoolean(slam + "enabled", defaults.slam().enabled()),
+                root.getInt(slam + "cooldown-ticks", defaults.slam().cooldownTicks()),
+                root.getInt(slam + "windup-ticks", defaults.slam().windupTicks()),
+                root.getDouble(slam + "range", defaults.slam().range()),
+                root.getDouble(slam + "radius", defaults.slam().radius()),
+                root.getDouble(slam + "damage", defaults.slam().damage()),
+                root.getDouble(slam + "knockback", defaults.slam().knockback())),
+            new AcidRainSpitSettings(
+                root.getBoolean(spit + "enabled", defaults.spit().enabled()),
+                root.getDouble(spit + "damage", defaults.spit().damage()),
+                root.getInt(spit + "poison-ticks", defaults.spit().poisonTicks()),
+                root.getDouble(spit + "speed", defaults.spit().speed()))
+        );
     }
 
     private static AcidRainSoundSettings loadSound(

@@ -35,7 +35,7 @@ public final class AcidRainStormService {
     public synchronized AcidRainStartResult beginWarning(AcidRainLevel requestedLevel, Instant now) {
         Objects.requireNonNull(now, "now");
         if (state != AcidRainState.INACTIVE) {
-            return AcidRainStartResult.rejected("acid rain is already running");
+            return AcidRainStartResult.rejected("ya hay una lluvia ácida en curso");
         }
         this.level = requestedLevel == null ? settings.defaultLevel() : requestedLevel;
         this.state = AcidRainState.WARNING;
@@ -53,7 +53,7 @@ public final class AcidRainStormService {
     public synchronized AcidRainStartResult startNow(AcidRainLevel requestedLevel, Instant now) {
         Objects.requireNonNull(now, "now");
         if (state != AcidRainState.INACTIVE) {
-            return AcidRainStartResult.rejected("acid rain is already running");
+            return AcidRainStartResult.rejected("ya hay una lluvia ácida en curso");
         }
         this.level = requestedLevel == null ? settings.defaultLevel() : requestedLevel;
         activate(now);
@@ -72,7 +72,7 @@ public final class AcidRainStormService {
     public synchronized AcidRainTransitionResult stop(Instant now, String reason) {
         Objects.requireNonNull(now, "now");
         if (state == AcidRainState.INACTIVE) {
-            return AcidRainTransitionResult.ignored("acid rain is not running");
+            return AcidRainTransitionResult.ignored("no hay ninguna lluvia ácida en curso");
         }
         if (state == AcidRainState.WARNING) {
             finish(now);
@@ -110,6 +110,14 @@ public final class AcidRainStormService {
         if (state == AcidRainState.ENDING && !now.isBefore(endingEndsAt)) {
             finish(now);
         }
+    }
+
+    /**
+     * The first automatic storm waits a full interval from now: without it every server start (or plugin reload)
+     * rolled at once and, at the default 100 % chance, began a storm a second after booting.
+     */
+    public synchronized void deferAutomaticStart(Instant now) {
+        scheduleNextAutomaticWindow(Objects.requireNonNull(now, "now"));
     }
 
     public synchronized AcidRainStartResult attemptAutomaticStart(Instant now, int rollPercent) {
@@ -159,6 +167,13 @@ public final class AcidRainStormService {
     public synchronized void contaminate(AcidRainContamination state) {
         if (state != null) {
             contamination.put(state.subjectId(), state);
+        }
+    }
+
+    /** Washes one subject clean (water or milk). */
+    public synchronized void decontaminate(String subjectId) {
+        if (subjectId != null) {
+            contamination.remove(subjectId);
         }
     }
 

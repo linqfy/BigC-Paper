@@ -22,7 +22,8 @@ public record AcidRainSettings(
     AcidRainFeedbackSettings feedback,
     AcidRainAutomaticSettings automatic,
     AcidRainWaterSettings water,
-    AcidRainMobSettings mobs
+    AcidRainMobSettings mobs,
+    AcidRainHazardSettings hazards
 ) {
     public AcidRainSettings {
         defaultLevel = defaultLevel == null ? AcidRainLevel.ACID : defaultLevel;
@@ -43,6 +44,26 @@ public record AcidRainSettings(
         automatic = automatic == null ? AcidRainAutomaticSettings.defaults() : automatic;
         water = water == null ? new AcidRainWaterSettings(false) : water;
         mobs = mobs == null ? AcidRainMobSettings.defaults() : mobs;
+        hazards = hazards == null ? AcidRainHazardSettings.defaults() : hazards;
+    }
+
+    public AcidRainSettings(
+        AcidRainLevel defaultLevel,
+        Map<AcidRainLevel, AcidRainLevelSettings> levels,
+        AcidRainDurationSettings duration,
+        AcidRainWarningSettings warning,
+        AcidRainEscalationSettings escalation,
+        AcidRainDamageSettings damage,
+        AcidRainWorldSettings worlds,
+        AcidRainEnvironmentSettings environment,
+        AcidRainProtectionSettings protection,
+        AcidRainFeedbackSettings feedback,
+        AcidRainAutomaticSettings automatic,
+        AcidRainWaterSettings water,
+        AcidRainMobSettings mobs
+    ) {
+        this(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment, protection, feedback,
+            automatic, water, mobs, AcidRainHazardSettings.defaults());
     }
 
     public static AcidRainSettings safeDefaults() {
@@ -59,7 +80,8 @@ public record AcidRainSettings(
             AcidRainFeedbackSettings.defaults(),
             AcidRainAutomaticSettings.defaults(),
             new AcidRainWaterSettings(false),
-            AcidRainMobSettings.defaults()
+            AcidRainMobSettings.defaults(),
+            AcidRainHazardSettings.defaults()
         );
     }
 
@@ -76,69 +98,74 @@ public record AcidRainSettings(
         return levels.getOrDefault(level, levels.get(AcidRainLevel.ACID));
     }
 
+    public AcidRainSettings withHazards(AcidRainHazardSettings hazards) {
+        return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
+            protection, feedback, automatic, water, mobs, hazards);
+    }
+
     public AcidRainSettings withDuration(AcidRainDurationSettings duration) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withWarning(AcidRainWarningSettings warning) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withLevels(Map<AcidRainLevel, AcidRainLevelSettings> levels) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withEscalation(AcidRainEscalationSettings escalation) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withDamage(AcidRainDamageSettings damage) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withWorlds(AcidRainWorldSettings worlds) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withEnvironment(AcidRainEnvironmentSettings environment) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withProtection(AcidRainProtectionSettings protection) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withFeedback(AcidRainFeedbackSettings feedback) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withAutomatic(AcidRainAutomaticSettings automatic) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withWater(AcidRainWaterSettings water) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withMobs(AcidRainMobSettings mobs) {
         return new AcidRainSettings(defaultLevel, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     public AcidRainSettings withDefaultLevel(AcidRainLevel level) {
         return new AcidRainSettings(level, levels, duration, warning, escalation, damage, worlds, environment,
-            protection, feedback, automatic, water, mobs);
+            protection, feedback, automatic, water, mobs, hazards);
     }
 
     private static Map<AcidRainLevel, AcidRainLevelSettings> defaultLevelSettings() {
@@ -390,7 +417,6 @@ record AcidRainProtectionGroup(
 }
 
 record AcidRainFeedbackSettings(
-    AcidRainBossBarSettings bossBar,
     AcidRainActionBarSettings actionBar,
     AcidRainParticleSettings particles,
     AcidRainSoundSettings startSound,
@@ -399,7 +425,6 @@ record AcidRainFeedbackSettings(
     EnvironmentalVisualSettings visuals
 ) {
     AcidRainFeedbackSettings {
-        bossBar = bossBar == null ? AcidRainBossBarSettings.defaults() : bossBar;
         actionBar = actionBar == null ? AcidRainActionBarSettings.defaults() : actionBar;
         particles = particles == null ? AcidRainParticleSettings.defaults() : particles;
         startSound = startSound == null ? new AcidRainSoundSettings(true, "ENTITY_LIGHTNING_BOLT_THUNDER", 1.0f, 1.0f) : startSound;
@@ -409,30 +434,27 @@ record AcidRainFeedbackSettings(
     }
 
     AcidRainFeedbackSettings(
-        AcidRainBossBarSettings bossBar,
         AcidRainActionBarSettings actionBar,
         AcidRainParticleSettings particles,
         AcidRainSoundSettings startSound,
         AcidRainSoundSettings stopSound
     ) {
-        this(bossBar, actionBar, particles, startSound, stopSound,
+        this(actionBar, particles, startSound, stopSound,
             AcidRainImpactSettings.defaults(), EnvironmentalVisualSettings.defaults());
     }
 
     AcidRainFeedbackSettings(
-        AcidRainBossBarSettings bossBar,
         AcidRainActionBarSettings actionBar,
         AcidRainParticleSettings particles,
         AcidRainSoundSettings startSound,
         AcidRainSoundSettings stopSound,
         AcidRainImpactSettings impacts
     ) {
-        this(bossBar, actionBar, particles, startSound, stopSound, impacts, EnvironmentalVisualSettings.defaults());
+        this(actionBar, particles, startSound, stopSound, impacts, EnvironmentalVisualSettings.defaults());
     }
 
     static AcidRainFeedbackSettings defaults() {
         return new AcidRainFeedbackSettings(
-            AcidRainBossBarSettings.defaults(),
             AcidRainActionBarSettings.defaults(),
             AcidRainParticleSettings.defaults(),
             new AcidRainSoundSettings(true, "ENTITY_LIGHTNING_BOLT_THUNDER", 1.0f, 1.0f),
@@ -440,47 +462,6 @@ record AcidRainFeedbackSettings(
             AcidRainImpactSettings.defaults(),
             EnvironmentalVisualSettings.defaults()
         );
-    }
-}
-
-record AcidRainBossBarSettings(
-    boolean enabled,
-    String color,
-    String style,
-    String warningColor,
-    String activeColor,
-    String endingColor
-) {
-    AcidRainBossBarSettings {
-        color = blankTo(color, "GREEN");
-        style = blankTo(style, "SEGMENTED_10");
-        warningColor = blankTo(warningColor, "YELLOW");
-        activeColor = blankTo(activeColor, "RED");
-        endingColor = blankTo(endingColor, "GREEN");
-    }
-
-    AcidRainBossBarSettings(boolean enabled, String color, String style) {
-        this(enabled, color, style, "YELLOW", "RED", "GREEN");
-    }
-
-    static AcidRainBossBarSettings defaults() {
-        return new AcidRainBossBarSettings(true, "GREEN", "SEGMENTED_10", "YELLOW", "RED", "GREEN");
-    }
-
-    String colorFor(AcidRainState state) {
-        if (state == null) {
-            return color;
-        }
-        return switch (state) {
-            case WARNING -> warningColor;
-            case ACTIVE -> activeColor;
-            case ENDING -> endingColor;
-            case INACTIVE -> color;
-        };
-    }
-
-    private static String blankTo(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
     }
 }
 
@@ -597,7 +578,9 @@ record AcidRainMobSettings(
     Map<AcidRainMobType, Boolean> types,
     AcidRainMobSpawnEffectSettings spawnEffect,
     AcidRainMobAmbientSettings ambient,
-    AcidRainMobDropSettings drops
+    /* Master loot switch; chance and amount live per family in tuning. */
+    AcidRainMobDropSettings drops,
+    AcidRainMobTuning tuning
 ) {
     AcidRainMobSettings {
         spawnIntervalTicks = Math.max(1, spawnIntervalTicks);
@@ -608,6 +591,22 @@ record AcidRainMobSettings(
         spawnEffect = spawnEffect == null ? AcidRainMobSpawnEffectSettings.defaults() : spawnEffect;
         ambient = ambient == null ? AcidRainMobAmbientSettings.defaults() : ambient;
         drops = drops == null ? AcidRainMobDropSettings.defaults() : drops;
+        tuning = tuning == null ? AcidRainMobTuning.defaults() : tuning;
+    }
+
+    AcidRainMobSettings(
+        boolean enabled,
+        int spawnIntervalTicks,
+        int attemptsPerCycle,
+        int maxActive,
+        int radius,
+        Map<AcidRainMobType, Boolean> types,
+        AcidRainMobSpawnEffectSettings spawnEffect,
+        AcidRainMobAmbientSettings ambient,
+        AcidRainMobDropSettings drops
+    ) {
+        this(enabled, spawnIntervalTicks, attemptsPerCycle, maxActive, radius, types, spawnEffect, ambient, drops,
+            AcidRainMobTuning.defaults());
     }
 
     AcidRainMobSettings(
@@ -652,12 +651,17 @@ record AcidRainMobSettings(
 
     AcidRainMobSettings withEnabled(boolean enabled) {
         return new AcidRainMobSettings(enabled, spawnIntervalTicks, attemptsPerCycle, maxActive, radius, types,
-            spawnEffect, ambient, drops);
+            spawnEffect, ambient, drops, tuning);
     }
 
     AcidRainMobSettings withSpawnIntervalTicks(int spawnIntervalTicks) {
         return new AcidRainMobSettings(enabled, spawnIntervalTicks, attemptsPerCycle, maxActive, radius, types,
-            spawnEffect, ambient, drops);
+            spawnEffect, ambient, drops, tuning);
+    }
+
+    /** Loot of one family, or nothing when the master switch is off. */
+    AcidRainMobDropSettings dropsFor(AcidRainMobType type) {
+        return drops.enabled() ? tuning.statsFor(type).drops() : AcidRainMobDropSettings.disabled();
     }
 
     private static Map<AcidRainMobType, Boolean> allEnabled() {

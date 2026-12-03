@@ -49,7 +49,11 @@ public final class ItemCatalogModule implements PluginModule {
         "glider_tier_4.yml",
         "glider_tier_5.yml",
         "glider_tier_6.yml",
-        "keep_inventory_totem.yml"
+        "keep_inventory_totem.yml",
+        "acid_umbrella.yml",
+        "gas_mask.yml",
+        "acid_suit.yml",
+        "antacid.yml"
     );
 
     private final BigCasares plugin;

@@ -7,8 +7,9 @@ display:
   translation-key: item.bigcasares.nitric_acid
   fallback-name: "Ácido Nítrico"
   lore:
-    - "§7Liquido corrosivo de alta pureza."
-    - "§8Preparado para futuras mecanicas."
+    - "§7Líquido corrosivo de alta pureza."
+    - "§8Con él se hacen el paraguas antiácido,"
+    - "§8la máscara antigás y el traje antiácido."
 max-stack-size: 64
 appearance:
   java-item-definition: java/assets/bigcasares/items/nitric_acid.json

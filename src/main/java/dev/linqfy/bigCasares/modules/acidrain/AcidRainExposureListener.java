@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 final class AcidRainExposureListener implements Listener {
@@ -39,12 +40,18 @@ final class AcidRainExposureListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChangedWorld(PlayerChangedWorldEvent event) {
-        runtime.invalidateExposure(event.getPlayer().getUniqueId());
+        runtime.worldChanged(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         runtime.invalidateExposure(event.getPlayer().getUniqueId());
+    }
+
+    /** The weather layer listens for its own pack's answer (a failed download is asked again, a refusal is not). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPackStatus(PlayerResourcePackStatusEvent event) {
+        runtime.packAnswered(event.getPlayer().getUniqueId(), event.getID(), event.getStatus().name());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

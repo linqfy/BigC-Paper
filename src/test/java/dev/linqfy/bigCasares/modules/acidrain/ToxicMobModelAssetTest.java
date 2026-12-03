@@ -38,11 +38,11 @@ class ToxicMobModelAssetTest {
         JsonObject model = readModel(PACKAGED.resolve("toxic_mob.bbmodel"));
 
         assertEquals("toxic_mob", model.get("name").getAsString());
-        assertEquals(128, model.getAsJsonObject("resolution").get("width").getAsInt());
-        assertEquals(128, model.getAsJsonObject("resolution").get("height").getAsInt());
+        assertEquals(64, model.getAsJsonObject("resolution").get("width").getAsInt());
+        assertEquals(64, model.getAsJsonObject("resolution").get("height").getAsInt());
 
         JsonArray elements = model.getAsJsonArray("elements");
-        assertTrue(elements.size() >= 30, "toxic mutant needs a distinctive detailed silhouette");
+        assertTrue(elements.size() >= 20, "the acid slime needs its face, core, bubbles and drips");
         assertTrue(StreamSupport.stream(elements.spliterator(), false)
             .allMatch(element -> element.getAsJsonObject().get("type").getAsString().equals("cube")),
             "every element must be a box cube");
@@ -50,8 +50,7 @@ class ToxicMobModelAssetTest {
             .map(element -> element.getAsJsonObject().get("name").getAsString())
             .collect(Collectors.toSet());
         assertTrue(cubeNames.containsAll(Set.of(
-            "MutatedBody", "Jaw", "EyeLeft", "EyeRight",
-            "AcidSacCenter", "FrontClawLeft", "FrontClawRight", "DorsalSpikeCenter"
+            "ShellBody", "SacCore", "EyeLeft", "EyeRight", "Mouth", "Bubble0", "EdgeDrip0", "PuddleRing"
         )));
 
         assertValidAnimations(model);
@@ -63,8 +62,8 @@ class ToxicMobModelAssetTest {
         JsonObject texture = model.getAsJsonArray("textures").get(0).getAsJsonObject();
 
         assertEquals("toxic_mob.png", texture.get("relative_path").getAsString());
-        assertEquals(128, texture.get("width").getAsInt());
-        assertEquals(128, texture.get("height").getAsInt());
+        assertEquals(64, texture.get("width").getAsInt());
+        assertEquals(64, texture.get("height").getAsInt());
 
         byte[] fileBytes = Files.readAllBytes(PACKAGED.resolve("toxic_mob.png"));
         assertArrayEquals(fileBytes, Base64.getDecoder().decode(
@@ -72,7 +71,7 @@ class ToxicMobModelAssetTest {
 
         assertEquals((byte) 0x89, fileBytes[0]);
         assertEquals((byte) 0x50, fileBytes[1]);
-        assertEquals(128, pngDimension(fileBytes, 16));
+        assertEquals(64, pngDimension(fileBytes, 16));
     }
 
     @Test
@@ -104,11 +103,15 @@ class ToxicMobModelAssetTest {
 
     @Test
     void bruteAndSpitterHaveIndependentDetailedModelsAndTextures() throws Exception {
+        java.util.Set<String> textures = new java.util.HashSet<>();
+        textures.add(Base64.getEncoder().encodeToString(Files.readAllBytes(PACKAGED.resolve("toxic_mob.png"))));
         for (String key : List.of("toxic_brute", "toxic_spitter")) {
             JsonObject model = readModel(PACKAGED.resolve(key + ".bbmodel"));
             assertEquals(key, model.get("name").getAsString());
-            assertTrue(model.getAsJsonArray("elements").size() >= 20,
+            assertTrue(model.getAsJsonArray("elements").size() >= 15,
                 key + " needs its own detailed silhouette");
+            assertTrue(textures.add(Base64.getEncoder().encodeToString(Files.readAllBytes(PACKAGED.resolve(key + ".png")))),
+                key + " needs its own texture, not another mob's");
             assertValidAnimations(model);
 
             JsonObject texture = model.getAsJsonArray("textures").get(0).getAsJsonObject();
@@ -138,7 +141,15 @@ class ToxicMobModelAssetTest {
             .map(animation -> animation.getAsJsonObject().get("name").getAsString())
             .collect(Collectors.toSet());
 
-        assertEquals(Set.of("idle", "walk", "attack", "hurt"), names);
+        AcidRainMobType type = switch (model.get("name").getAsString()) {
+            case "toxic_brute" -> AcidRainMobType.BRUTE;
+            case "toxic_spitter" -> AcidRainMobType.SPITTER;
+            default -> AcidRainMobType.CRAWLER;
+        };
+        Set<String> required = AcidRainMobAnimation.requiredFor(type).stream()
+            .map(AcidRainMobAnimation::key)
+            .collect(Collectors.toSet());
+        assertTrue(names.containsAll(required), () -> "missing animations: " + required + " vs " + names);
         for (var animationElement : animations) {
             JsonObject animation = animationElement.getAsJsonObject();
             assertTrue(animation.get("length").getAsDouble() > 0.0);

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mobscaling;
 
+import dev.linqfy.bigCasares.platform.HostileSpawnRules;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.*;
@@ -58,9 +59,14 @@ public class MobScalingMutations implements Listener {
         startTasks();
     }
 
+    /** Peaceful worlds reject monster spawns; mutations then skip their summons. */
+    private static boolean canSummonMonsters(World world) {
+        return HostileSpawnRules.allowsMonsters(world);
+    }
+
     public void applyRandomMutation(LivingEntity entity) {
         if (entity instanceof Phantom) {
-            if (ThreadLocalRandom.current().nextBoolean()) {
+            if (ThreadLocalRandom.current().nextBoolean() || !canSummonMonsters(entity.getWorld())) {
                 applyMutation(entity, "KAMIKAZE");
             } else {
                 Creeper creeper = (Creeper) entity.getWorld().spawnEntity(entity.getLocation(), EntityType.CREEPER);
@@ -145,6 +151,8 @@ public class MobScalingMutations implements Listener {
     }
 
     private void spawnLaserChickenPassenger(Chicken chicken) {
+        // The passenger is a guardian, a monster: a peaceful world refuses it (and throws).
+        if (!canSummonMonsters(chicken.getWorld())) return;
         Guardian guardian = chicken.getWorld().spawn(chicken.getLocation(), Guardian.class);
         guardian.setInvisible(true);
         guardian.setSilent(true);
@@ -205,8 +213,10 @@ public class MobScalingMutations implements Listener {
                         player.playSound(player.getLocation(), Sound.ENTITY_SILVERFISH_AMBIENT, 1.0F, 1.0F);
                         player.getWorld().spawnParticle(Particle.CRIT, player.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
                         
-                        Silverfish fish = (Silverfish) player.getWorld().spawnEntity(player.getLocation(), EntityType.SILVERFISH);
-                        fish.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 1));
+                        if (canSummonMonsters(player.getWorld())) {
+                            Silverfish fish = (Silverfish) player.getWorld().spawnEntity(player.getLocation(), EntityType.SILVERFISH);
+                            fish.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 1));
+                        }
 
                         if (wavesLeft <= 1) {
                             pit.remove();
@@ -268,7 +278,8 @@ public class MobScalingMutations implements Listener {
                     } else if (mutation.equals("BOMBER") && entity instanceof Ghast ghast) {
                         Player nearest = findNearestPlayer(ghast, 20);
                         if (nearest != null && nearest.getLocation().getY() < ghast.getLocation().getY()) {
-                            if (ThreadLocalRandom.current().nextInt(6) == 0) { // ~3 seconds cooldown
+                            if (ThreadLocalRandom.current().nextInt(6) == 0 // ~3 seconds cooldown
+                                && canSummonMonsters(ghast.getWorld())) {
                                 Creeper creeper = (Creeper) ghast.getWorld().spawnEntity(ghast.getLocation().subtract(0, 1.5, 0), EntityType.CREEPER);
                                 creeper.setMaxFuseTicks(30);
                                 creeper.ignite();
@@ -488,7 +499,7 @@ public class MobScalingMutations implements Listener {
         if ("ILLUSIONER".equals(mutation)) {
             if (!event.getEntity().getPersistentDataContainer().has(new NamespacedKey(plugin, "split"), PersistentDataType.BYTE)) {
                 event.getEntity().getPersistentDataContainer().set(new NamespacedKey(plugin, "split"), PersistentDataType.BYTE, (byte) 1);
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < 3 && canSummonMonsters(event.getEntity().getWorld()); i++) {
                     Creeper fake = (Creeper) event.getEntity().getWorld().spawnEntity(event.getEntity().getLocation(), EntityType.CREEPER);
                     applyMutation(fake, "ILLUSION_CLONE");
                 }
@@ -574,6 +585,9 @@ public class MobScalingMutations implements Listener {
 
         switch (mutation) {
             case "TROJAN":
+                if (!canSummonMonsters(entity.getWorld())) {
+                    break;
+                }
                 if (ThreadLocalRandom.current().nextBoolean()) {
                     for (int i = 0; i < 3; i++) {
                         Zombie z = (Zombie) entity.getWorld().spawnEntity(entity.getLocation(), EntityType.ZOMBIE);
@@ -605,7 +619,7 @@ public class MobScalingMutations implements Listener {
     public void onEntityExplode(EntityExplodeEvent event) {
         String mutation = getMutation(event.getEntity());
         if ("SPLITTING".equals(mutation)) {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 3 && canSummonMonsters(event.getEntity().getWorld()); i++) {
                 Zombie z = (Zombie) event.getEntity().getWorld().spawnEntity(event.getEntity().getLocation(), EntityType.ZOMBIE);
                 z.setBaby();
             }
@@ -646,8 +660,10 @@ public class MobScalingMutations implements Listener {
         if (event.getEntity().getPersistentDataContainer().has(mutationKey, PersistentDataType.STRING)) {
             String val = event.getEntity().getPersistentDataContainer().get(mutationKey, PersistentDataType.STRING);
             if ("NECRO_ARROW".equals(val)) {
-                Zombie z = (Zombie) event.getEntity().getWorld().spawnEntity(event.getEntity().getLocation(), EntityType.ZOMBIE);
-                z.setBaby();
+                if (canSummonMonsters(event.getEntity().getWorld())) {
+                    Zombie z = (Zombie) event.getEntity().getWorld().spawnEntity(event.getEntity().getLocation(), EntityType.ZOMBIE);
+                    z.setBaby();
+                }
                 event.getEntity().remove();
             }
         }
@@ -714,17 +730,16 @@ public class MobScalingMutations implements Listener {
             }
             
             Location loc = villager.getLocation();
-            LivingEntity attacker;
-            if (ThreadLocalRandom.current().nextBoolean()) {
-                attacker = (LivingEntity) villager.getWorld().spawnEntity(loc, EntityType.VINDICATOR);
-            } else {
-                attacker = (LivingEntity) villager.getWorld().spawnEntity(loc, EntityType.ILLUSIONER);
-            }
-            
-            attacker.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 1));
-            attacker.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 200, 0));
-            if (attacker instanceof Mob mob) {
-                mob.setTarget(player);
+            if (canSummonMonsters(villager.getWorld())) {
+                EntityType attackerType = ThreadLocalRandom.current().nextBoolean()
+                    ? EntityType.VINDICATOR
+                    : EntityType.ILLUSIONER;
+                LivingEntity attacker = (LivingEntity) villager.getWorld().spawnEntity(loc, attackerType);
+                attacker.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 1));
+                attacker.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 200, 0));
+                if (attacker instanceof Mob mob) {
+                    mob.setTarget(player);
+                }
             }
             
             villager.getWorld().spawnParticle(Particle.POOF, loc, 15, 0.2, 0.5, 0.2, 0.1);

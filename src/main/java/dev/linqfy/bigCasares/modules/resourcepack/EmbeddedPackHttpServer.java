@@ -132,7 +132,7 @@ public final class EmbeddedPackHttpServer implements AutoCloseable {
     }
 
     private static boolean safeArtifactName(String value) {
-        return value.matches("(?:(?:bigcasares|bettermodel)-java-[0-9a-f]{16}\\.zip"
+        return value.matches("(?:(?:bigcasares|bettermodel|acid-weather)-java-[0-9a-f]{16}\\.zip"
             + "|bigcasares-bedrock-[0-9a-f]{16}\\.mcpack)");
     }
 
