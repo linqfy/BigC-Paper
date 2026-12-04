@@ -197,6 +197,10 @@ commands:
     usage: /<command> spawn [cantidad]
     aliases: [ pirana ]
     permission: bigcasares.piranhas.admin
+  brainrot67:
+    description: Entidades raras que sueltan fragmentos y la Pechera del Coleccionista
+    usage: /<command> <spawn <entidad|todos>|give <fragmento|pechera> [cantidad]|info>
+    permission: bigcasares.brainrot67.admin
   content:
     description: List and give code-defined content items (e.g. The Sift)
     usage: /<command> <list [namespace]|give <id> [player] [amount]>
@@ -283,6 +287,7 @@ permissions:
       bigcasares.content.admin: true
       bigcasares.auth.admin: true
       bigcasares.piranhas.admin: true
+      bigcasares.brainrot67.admin: true
 
   bigcasares.command.timer:
     description: Start a bossbar timer
@@ -568,6 +573,10 @@ permissions:
 
   bigcasares.piranhas.admin:
     description: Spawn piranha schools with /piranha spawn
+    default: op
+
+  bigcasares.brainrot67.admin:
+    description: Spawn fragment entities and give fragments or the chestplate with /brainrot67
     default: op
 
   bigcasares.duels.bypass:

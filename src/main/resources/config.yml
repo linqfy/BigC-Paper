@@ -88,6 +88,8 @@ modules:
     enabled: true
   piranhas:
     enabled: true
+  brainrot67:
+    enabled: true
   duels:
     enabled: true
   domination-system:
@@ -2056,6 +2058,26 @@ mission-system:
       weight: 1
       enabled: true
       params: {}
+    daily-fragment-kill:
+      scope: daily
+      title: "Cazador de retazos"
+      description: "Mata a cualquiera de las entidades que sueltan Retazo de Tela."
+      type: KILL_FRAGMENT_ENTITY
+      goal: 1
+      reward: 600.0
+      weight: 1
+      enabled: true
+      params: {}
+    daily-laburini-scare:
+      scope: daily
+      title: "Susto de laburo"
+      description: "Que Laburini Creeperini te explote cerca y te aparezca la solicitud de trabajo."
+      type: LABURINI_JUMPSCARE
+      goal: 1
+      reward: 500.0
+      weight: 1
+      enabled: true
+      params: {}
     daily-kiss-jeremy:
       scope: daily
       title: "Besar a Jeremy"
@@ -2505,6 +2527,30 @@ piranhas:
   speed: 0.35
   damage: 2.0
   bite-cooldown-ticks: 20
+
+# Entidades raras con nombre (Laburini Creeperini, Chancho Rayado, Pollo Opa, Pollo abueno, Peruano, Boliviano, Buka, Tío
+# Jeffrey y Los Devs). Al morir sueltan un fragmento; 9 fragmentos en la mesa de crafteo arman la Pechera del
+# Coleccionista, que protege como una de netherite.
+# Admin: /brainrot67 spawn <entidad> y /brainrot67 give <fragmento|pechera>.
+brainrot67:
+  # Cada jugador tira el dado cada tantos ticks (1200 = 1 minuto); aparece una con esta probabilidad.
+  spawn-interval-ticks: 1200
+  spawn-chance: 0.04
+  # Máximo cargadas a la vez en todo el servidor, y ninguna nueva si ya hay una a nearby-radius del jugador.
+  max-alive: 4
+  nearby-radius: 96.0
+  min-distance: 24.0
+  max-distance: 48.0
+  # Se van si no queda ningún jugador a esta distancia.
+  despawn-radius: 128.0
+  health: 20.0
+  # Mundos donde aparecen; vacío = solo el mundo principal.
+  worlds: []
+  pechera:
+    # Además de la armadura de netherite, daño que recibe de mobs vanilla quien la lleva (0.85 = 15% menos).
+    mob-damage-multiplier: 0.85
+    # Hambre que gasta (0.6 = 40% menos).
+    hunger-multiplier: 0.6
 
 # Duelos 1v1: /duel <jugador> [kit|elegir] [chica|media|grande] [apuesta].
 # Sin kit, ambos banean uno y eligen otro en un menú. Las arenas están en un mundo aparte;

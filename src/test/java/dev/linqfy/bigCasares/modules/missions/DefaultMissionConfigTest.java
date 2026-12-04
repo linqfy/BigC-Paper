@@ -40,6 +40,10 @@ class DefaultMissionConfigTest {
         assertEquals(67, byId.get("daily-whisper-spam-67").goal());
         assertEquals(MissionType.BREAK_CURSED_HELMET, byId.get("daily-break-cursed-helmet").type());
         assertEquals(67, byId.get("daily-horse-67").goal());
+        assertEquals(MissionType.KILL_FRAGMENT_ENTITY, byId.get("daily-fragment-kill").type());
+        assertEquals("Susto de laburo", byId.get("daily-laburini-scare").title());
+        assertEquals(MissionType.LABURINI_JUMPSCARE, byId.get("daily-laburini-scare").type());
+        assertEquals(MissionScope.DAILY, byId.get("daily-laburini-scare").scope());
     }
 
     private static YamlConfiguration bundledConfig() throws Exception {
