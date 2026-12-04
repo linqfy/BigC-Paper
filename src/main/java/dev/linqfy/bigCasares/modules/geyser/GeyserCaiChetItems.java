@@ -14,7 +14,7 @@ final class GeyserCaiChetItems {
         return items.stream()
             .map(item -> new GeyserCustomItemDefinition(
                 item.javaBaseItem(), item.itemModel(), item.itemModel(), item.icon(), item.displayName(),
-                consumption(item.drinkMillis())))
+                consumption(item.drinkMillis()), item.wornOnLegs()))
             .toList();
     }
 

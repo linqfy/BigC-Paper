@@ -27,7 +27,7 @@ import java.util.logging.Level;
 
 /**
  * La pelea contra el ojo con alas: se invoca tocando una de las puertas sueltas del Sueño y se le pega con la mano
- * (3 golpes) cuando baja. Uno por jugador, y solo
+ * (segun tu nivel de equipo) cuando baja. Uno por jugador, y solo
  * lo ve quien lo invoco. Desaparece si te moris, salis del Sueño o te alejas mucho. Corre una vez por tick.
  */
 public final class EyeBossManager implements Listener, Runnable {
@@ -98,6 +98,13 @@ public final class EyeBossManager implements Listener, Runnable {
     }
 
     private void settlePending(Player player) {
+        if (player.isDead()) {
+            return; // entro en la pantalla de muerte: lo que se le diera ahora se perderia al reaparecer
+        }
+        if (!DreamWorld.isDream(player.getWorld())) {
+            // ya esta afuera: los pantalones que no habian entrado se entregan aca
+            EyePants.deliverPending(player);
+        }
         if (!player.getPersistentDataContainer().has(EyeBoss.WAKE_PENDING, PersistentDataType.BYTE)) {
             return;
         }

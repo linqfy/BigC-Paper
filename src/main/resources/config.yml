@@ -2130,6 +2130,79 @@ mission-system:
       enabled: true
       params:
         entity: HORSE
+    # Cai chet: solo entran en la rotacion con el modulo caichet prendido (params.module).
+    daily-caichet-jarras:
+      scope: daily
+      title: "Memoria de pez"
+      description: "Tomate 5 Jarras de Memorias del hotel."
+      type: MODULE_EVENT
+      goal: 5
+      reward: 400.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:jarra"
+    daily-caichet-llaves:
+      scope: daily
+      title: "Llavero del hotel"
+      description: "Consegui 3 Llaves matando figuras del hotel."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 450.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:llave"
+    daily-caichet-cuadro:
+      scope: daily
+      title: "Coleccionista de suenos"
+      description: "Consegui un cuadro: abri un cofre sin abrir de las casas del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 350.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:cuadro"
+    daily-caichet-puertas:
+      scope: daily
+      title: "Portero nocturno"
+      description: "Abri 2 puertas del hotel con una Llave."
+      type: MODULE_EVENT
+      goal: 2
+      reward: 500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:puerta"
+    weekly-caichet-ojo:
+      scope: weekly
+      title: "Cegar al Ojo"
+      description: "Mata al Ojo del Sueno."
+      type: MODULE_EVENT
+      goal: 1
+      reward: 3000.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:ojo"
+    weekly-caichet-despertar:
+      scope: weekly
+      title: "Insomnio cronico"
+      description: "Tomate 3 Despertares."
+      type: MODULE_EVENT
+      goal: 3
+      reward: 1500.0
+      weight: 1
+      enabled: true
+      params:
+        module: caichet
+        event: "caichet:despertar"
 
 bounty-system:
   economy:

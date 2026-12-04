@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:creatif",
+  "width": 2,
+  "height": 3,
+  "title": {
+    "text": "Le grand créatif",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

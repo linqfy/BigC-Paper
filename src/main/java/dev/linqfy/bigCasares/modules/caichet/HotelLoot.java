@@ -310,6 +310,15 @@ public final class HotelLoot implements Listener {
         }
     }
 
+    /** Para las misiones, recien cuando nadie cancelo el trago. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDrank(PlayerItemConsumeEvent event) {
+        String id = idOf(event.getItem());
+        if ("jarra".equals(id) || "despertar".equals(id)) {
+            CaiChetMissions.record(event.getPlayer(), id);
+        }
+    }
+
     /** Un tick despues, para no viajar en medio del trago (el juego todavia no gasto la bebida). */
     private static void wakeSoon(Player player) {
         CaiChetRuntime.tasks().later(() -> {
@@ -373,6 +382,7 @@ public final class HotelLoot implements Listener {
         } else {
             flashback(player);
         }
+        CaiChetMissions.record(player, id);
     }
 
     private static void feed(Player player, int food) {
@@ -383,7 +393,7 @@ public final class HotelLoot implements Listener {
     /** Las fotos seguidas en pantalla (cada una dura 0,2 s) y recien despues la comida. */
     private void flashback(Player player) {
         Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofMillis(MEMORY_TICKS * 50 + 100), Duration.ZERO);
-        boolean bedrock = Bedrock.is(player); // Bedrock no tiene la fuente con las imagenes: se muestran frases
+        boolean bedrock = Bedrock.is(player); // Bedrock: la foto sale de su pack, con una frase abajo
         player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 0.6f);
         for (int i = 0; i < MemoryFrames.COUNT; i++) {
             int frame = i;
@@ -392,10 +402,13 @@ public final class HotelLoot implements Listener {
                     return;
                 }
                 Component image = bedrock
-                        ? Component.text(MemoryFrames.BEDROCK_TEXT.get(frame), NamedTextColor.LIGHT_PURPLE)
+                        ? Component.text(MemoryFrames.bedrockGlyph(frame))
                         // sin sombra: la del titulo dibujaria la foto dos veces, corrida
                         : Component.text(MemoryFrames.glyphs(frame)).font(MEMORY_FONT).shadowColor(ShadowColor.none());
-                player.showTitle(Title.title(image, Component.empty(), times));
+                Component phrase = bedrock
+                        ? Component.text(MemoryFrames.BEDROCK_TEXT.get(frame), NamedTextColor.LIGHT_PURPLE)
+                        : Component.empty();
+                player.showTitle(Title.title(image, phrase, times));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 0.5f + frame * 0.1f);
             }, 2 + i * MEMORY_TICKS);
         }
@@ -491,6 +504,7 @@ public final class HotelLoot implements Listener {
         }
         Player player = event.getPlayer();
         if (player.getGameMode() != GameMode.CREATIVE) {
+            CaiChetMissions.record(player, "puerta");
             ItemStack inHand = player.getInventory().getItem(event.getHand());
             inHand.setAmount(inHand.getAmount() - 1);
             player.getInventory().setItem(event.getHand(), inHand.getAmount() > 0 ? inHand : null);

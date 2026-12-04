@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.missions;
 
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -75,7 +76,9 @@ public final class MissionModule implements PluginModule {
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         this.registrations = registrations;
         Economy economy = VaultEconomyGateway.resolveOrThrow(plugin);
-        this.catalog = new MissionCatalogLoader().load(plugin.getConfig());
+        // A mission that belongs to a module (params.module) only enters the rotation while that module is on.
+        this.catalog = new MissionCatalogLoader().load(plugin.getConfig())
+            .only(definition -> isModuleAvailable(plugin.getConfig(), definition));
         this.storage = new YamlMissionStorage(plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("players"));
         this.economyGateway = new VaultEconomyGateway(plugin, economy);
         this.playerMissionService = new PlayerMissionService(
@@ -245,6 +248,20 @@ public final class MissionModule implements PluginModule {
         if (updated != state) {
             cacheUpdated(updated);
         }
+    }
+
+    /** Counts one occurrence of a named module event (see {@link MissionType#MODULE_EVENT}). */
+    public void recordModuleEvent(Player player, String event, int delta) {
+        incrementWhere(player, MissionType.MODULE_EVENT, definition -> matchesModuleEvent(definition, event), delta);
+    }
+
+    static boolean matchesModuleEvent(MissionDefinition definition, String event) {
+        return event != null && event.equalsIgnoreCase(String.valueOf(definition.params().get("event")));
+    }
+
+    static boolean isModuleAvailable(ConfigurationSection config, MissionDefinition definition) {
+        Object module = definition.params().get("module");
+        return module == null || ModuleManager.isEnabledInConfig(config, String.valueOf(module));
     }
 
     public void recordTargetEvent(Player player, MissionType type, List<String> targetNames) {

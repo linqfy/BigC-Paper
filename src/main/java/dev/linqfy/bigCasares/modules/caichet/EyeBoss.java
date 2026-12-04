@@ -16,6 +16,8 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Allay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
@@ -34,29 +36,35 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 
 /**
  * El jefe del Sueño: un ojo con alas (modelo 3D: el ojo y cada ala son piezas separadas, las alas aletean). Una sola
- * fase: vuela alrededor tuyo mirandote, carga y tira un rayo rojo como el del warden (menos daño), y cada tanto baja
- * en parabola hasta tu altura y vuelve a subir: ahi se le pega con la mano. Con 3 golpes se despide y te
- * despierta en el overworld. Solo lo ve quien lo invoco.
+ * fase: vuela alrededor tuyo mirandote, carga y tira un rayo rojo como el del warden, y cada tanto baja en parabola
+ * hasta tu altura y vuelve a subir: ahi se le pega con la mano. Cuantos golpes aguanta, lo rapido que ataca y lo que
+ * saca el rayo dependen de tu nivel de equipo ({@link EyeDifficulty}). Al ganarle se despide y te despierta en el
+ * overworld. Solo lo ve quien lo invoco.
  */
 final class EyeBoss {
 
     private static final float SCALE = 3.4f;
-    private static final double BEAM_DAMAGE = 4.0; // el warden pega 10
     private static final double BEAM_RANGE = 40;
-    private static final int HITS_TO_KILL = 3;
-    private static final int CHARGE_TICKS = 24;
-    private static final int SWOOP_TICKS = 70;
+    private static final int PLATES = 4;
     private static final Particle.DustOptions RED = new Particle.DustOptions(Color.fromRGB(230, 20, 40), 1.8f);
     private static final Particle.DustOptions WHITE = new Particle.DustOptions(Color.fromRGB(255, 240, 250), 1.6f);
 
     private static final List<String> FAREWELL = List.of(
             "Nos volveremos a ver,", "ya que mente tienen todos,", "pero sueños no tiene cualquiera,",
             "nos veremos allí afuera.");
+    /** El alma de este boss (ver el modulo de misiones de netherita) y su dibujo propio en el resource pack. */
+    static final String SOUL_ID = "ojo-del-sueno";
+    static final String SOUL_NAME = "Ojo del Sueño";
+    static final String SOUL_MODEL = "alma_ojo";
+
     /** Le gano al ojo y todavia no se desperto (sobrevive a desconexiones y reinicios). */
     static final NamespacedKey WAKE_PENDING = new NamespacedKey("caichet", "dream_wake_pending");
 
@@ -73,6 +81,8 @@ final class EyeBoss {
     /** Cuerpo para quien juega desde Bedrock (no ve displays ni Interaction): un allay grande, con alas (los monstruos no se pueden crear en Pacifico). */
     final Allay guardian;
     private final BossBar bar;
+    private final List<ItemDisplay> plates = new ArrayList<>();
+    private EyeDifficulty difficulty = new EyeDifficulty(0);
 
     private Location pos;
     private State state = State.APPEAR;
@@ -80,6 +90,9 @@ final class EyeBoss {
     private int stateT;
     private int hits;
     private int hitCooldown;
+    /** Ya le pegaron en esta vuelta: hasta que no baje de nuevo en picada no cuenta otro golpe. */
+    private boolean struck;
+    private boolean warnedToffy;
     private int beamsSinceSwoop;
     private double orbit = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
     private Vector beamFrom;
@@ -126,8 +139,10 @@ final class EyeBoss {
             owner.showEntity(plugin, hitbox);
         }
         bar = BossBar.bossBar(Component.text("El Ojo", NamedTextColor.LIGHT_PURPLE), 1f,
-                BossBar.Color.PINK, BossBar.Overlay.NOTCHED_6);
+                BossBar.Color.PINK, BossBar.Overlay.PROGRESS);
         owner.showBossBar(bar);
+        difficulty = measure();
+        showDifficulty();
         CaiChetSounds.play(world, start, CaiChetSounds.EYE_ROAR, SoundCategory.HOSTILE, 3f, 1f);
         world.playSound(start, Sound.ENTITY_WARDEN_EMERGE, 0.5f, 1.6f);
         owner.showTitle(Title.title(Component.empty(), Component.text("algo te está mirando", NamedTextColor.LIGHT_PURPLE)
@@ -172,6 +187,9 @@ final class EyeBoss {
         }
         t++;
         stateT++;
+        if (t % 20 == 0 && state != State.DYING) {
+            raise(measure());
+        }
         if (hitCooldown > 0) {
             hitCooldown--;
         }
@@ -206,7 +224,7 @@ final class EyeBoss {
         orbit += 0.018;
         Location target = owner.getLocation().add(Math.cos(orbit) * 9, 7 + Math.sin(t * 0.05) * 1.2, Math.sin(orbit) * 9);
         pos.add(target.toVector().subtract(pos.toVector()).multiply(0.06));
-        if (stateT >= 70) {
+        if (stateT >= difficulty.hoverTicks()) {
             if (beamsSinceSwoop >= 2) {
                 startSwoop();
             } else {
@@ -221,13 +239,13 @@ final class EyeBoss {
     /** Se queda quieto juntando luz roja; al final dispara hacia donde estabas cuando empezo. */
     private void charge() {
         World world = pos.getWorld();
-        double r = 2.2 * (1 - stateT / (double) CHARGE_TICKS);
+        double r = 2.2 * Math.max(0, 1 - stateT / (double) difficulty.chargeTicks());
         for (int k = 0; k < 4; k++) {
             double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             double b = ThreadLocalRandom.current().nextDouble(-1, 1);
             owner.spawnParticle(Particle.DUST, pos.clone().add(Math.cos(a) * r, b * r, Math.sin(a) * r), 1, 0, 0, 0, 0, RED);
         }
-        if (stateT < CHARGE_TICKS) {
+        if (stateT < difficulty.chargeTicks()) {
             return;
         }
         Vector dir = beamTo.clone().subtract(beamFrom).normalize();
@@ -243,7 +261,11 @@ final class EyeBoss {
         owner.playSound(pos, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.5f, 1.4f);
         Vector chest = owner.getLocation().toVector().add(new Vector(0, 1, 0));
         if (Watchers.distanceToSegment(chest, beamFrom, end) <= 1.3) {
-            owner.damage(BEAM_DAMAGE);
+            AttributeInstance health = owner.getAttribute(Attribute.MAX_HEALTH);
+            double maxHealth = health == null ? 20 : health.getValue();
+            // magico: la armadura no lo frena, y sin atacante no cambia con la dificultad (el Sueño es pacifico)
+            owner.damage(difficulty.beamDamage(maxHealth, owner.getAbsorptionAmount()),
+                    DamageSource.builder(DamageType.MAGIC).build());
             owner.setVelocity(owner.getVelocity().add(dir.clone().multiply(0.8).setY(0.35)));
         }
         beamsSinceSwoop++;
@@ -252,6 +274,7 @@ final class EyeBoss {
 
     private void startSwoop() {
         beamsSinceSwoop = 0;
+        struck = false;
         swoopStart = pos.clone();
         Location you = owner.getLocation();
         Vector across = you.toVector().subtract(swoopStart.toVector()).setY(0);
@@ -263,7 +286,7 @@ final class EyeBoss {
 
     /** Baja en parabola pasando a tu altura y vuelve a subir del otro lado. */
     private void swoop() {
-        double f = Math.min(1, stateT / (double) SWOOP_TICKS);
+        double f = Math.min(1, stateT / (double) difficulty.swoopTicks());
         double x = swoopStart.getX() + (swoopEnd.getX() - swoopStart.getX()) * f;
         double z = swoopStart.getZ() + (swoopEnd.getZ() - swoopStart.getZ()) * f;
         double k = (2 * f - 1);
@@ -274,24 +297,123 @@ final class EyeBoss {
         }
     }
 
-    /** Un golpe (con lo que sea). Al tercero se despide. */
+    /** Un golpe (con lo que sea). Con los que pide la dificultad se despide. */
     void hit() {
-        if (state == State.DYING || state == State.APPEAR || hitCooldown > 0) {
+        if (state == State.DYING || state == State.APPEAR || hitCooldown > 0 || struck) {
             return;
         }
         hitCooldown = 12;
+        // al subir de nuevo pasa todavia al alcance: sin esto una sola picada daba dos golpes
+        struck = true;
+        raise(measure());
         hits++;
-        bar.progress(Math.max(0f, 1f - hits / (float) HITS_TO_KILL));
+        bar.progress(Math.max(0f, 1f - hits / (float) difficulty.hits()));
         World world = pos.getWorld();
         owner.playSound(pos, Sound.ENTITY_PHANTOM_HURT, 1.5f, 0.6f);
         owner.spawnParticle(Particle.DUST, pos, 40, 0.8, 0.8, 0.8, 0, WHITE, true);
-        if (hits >= HITS_TO_KILL) {
+        if (hits >= difficulty.hits()) {
             owner.playSound(pos, Sound.ENTITY_PHANTOM_DEATH, 1.5f, 0.5f);
+            // primero el estado: si algo del premio fallara, no se puede volver a ganar golpeandolo de nuevo
+            setState(State.DYING);
             // la victoria queda anotada ya: la despedida es solo para mirar
             owner.getPersistentDataContainer().set(WAKE_PENDING, PersistentDataType.BYTE, (byte) 1);
-            setState(State.DYING);
+            // el premio: los Pantalones del Ojo (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de
+            // boss, que reparte el modulo de misiones de netherita como la de los demas bosses
+            CaiChetMissions.record(owner, "ojo");
+            reward();
         } else if (state == State.SWOOP) {
             setState(State.HOVER); // sube enseguida
+        }
+    }
+
+    /** El premio sale en cada victoria: cuanto mas equipo, mas cuesta ganarla (ver {@link EyeDifficulty}). */
+    private void reward() {
+        // los pantalones (si no entran, se dan al despertar, ya afuera del Sueño) y su alma de boss, que reparte el
+        // modulo de misiones de netherita como la de los demas bosses
+        EyePants.award(owner);
+        owner.sendMessage(Component.text("Conseguiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+        CaiChetRuntime.plugin().awardBossSouls(SOUL_ID, SOUL_NAME, Map.of(owner.getUniqueId(), (double) hits));
+    }
+
+    // ------------------------------------------------------------------ dificultad
+
+    /** El nivel real de Toffy (lo que tiene o tuvo hace poco, no solo lo puesto). Sin el modulo, no cambia nada. */
+    private EyeDifficulty measure() {
+        try {
+            var toffy = CaiChetRuntime.plugin().getToffyModule();
+            if (toffy == null || !toffy.isAvailable()) {
+                return difficulty;
+            }
+            return EyeDifficulty.of(toffy.realLevel(owner), toffy.maximum());
+        } catch (RuntimeException failure) {
+            // un fallo de Toffy no puede dejar el ojo a medio crear ni perder golpes: sigue con lo que ya tenia
+            if (!warnedToffy) {
+                warnedToffy = true;
+                plugin.getLogger().log(Level.WARNING, "[CaiChet] No se pudo medir el nivel de " + owner.getName(),
+                        failure);
+            }
+            return difficulty;
+        }
+    }
+
+    /** Solo sube: sacarse el equipo para invocarlo o durante la pelea no lo ablanda. */
+    private void raise(EyeDifficulty measured) {
+        if (measured.progress() <= difficulty.progress()) {
+            return;
+        }
+        difficulty = measured;
+        showDifficulty();
+    }
+
+    private void showDifficulty() {
+        EyeDifficulty.Armor armor = difficulty.armor();
+        String title = "El Ojo · " + difficulty.hits() + " golpes"
+                + (armor == EyeDifficulty.Armor.NONE ? "" : " · armadura de " + armor.title);
+        bar.name(Component.text(title, NamedTextColor.LIGHT_PURPLE));
+        bar.progress(Math.max(0f, 1f - hits / (float) difficulty.hits()));
+        if (armor == EyeDifficulty.Armor.NONE || Bedrock.is(owner)) {
+            return;
+        }
+        ItemStack plate = new ItemStack(Material.valueOf(armor.material));
+        if (plates.isEmpty()) {
+            for (int i = 0; i < PLATES; i++) {
+                plates.add(pos.getWorld().spawn(pos, ItemDisplay.class, d -> {
+                    d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                            new Vector3f(1.3f, 1.3f, 1.3f), new AxisAngle4f()));
+                    d.setBrightness(new Display.Brightness(15, 15));
+                    d.setTeleportDuration(3);
+                    d.setViewRange(4f);
+                    d.setPersistent(false);
+                    d.setVisibleByDefault(false);
+                }));
+                owner.showEntity(plugin, plates.get(i));
+            }
+        }
+        plates.forEach(display -> display.setItemStack(plate));
+    }
+
+    /** Las placas de armadura giran alrededor del ojo. */
+    private void placePlates() {
+        for (int i = 0; i < plates.size(); i++) {
+            double angle = t * 0.08 + i * Math.PI * 2 / plates.size();
+            Location at = pos.clone().add(Math.cos(angle) * 2.4, 0, Math.sin(angle) * 2.4);
+            at.setYaw((float) Math.toDegrees(angle) - 90f);
+            at.setPitch(0);
+            plates.get(i).teleport(at);
+        }
+    }
+
+    /** Bedrock no ve las placas: motas del color de la armadura dando vueltas en el mismo lugar. */
+    private void showBedrockArmor() {
+        EyeDifficulty.Armor armor = difficulty.armor();
+        if (armor == EyeDifficulty.Armor.NONE || t % 4 != 0 || !Bedrock.is(owner)) {
+            return;
+        }
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(armor.color), 2f);
+        for (int i = 0; i < PLATES; i++) {
+            double angle = t * 0.08 + i * Math.PI * 2 / PLATES;
+            owner.spawnParticle(Particle.DUST, pos.clone().add(Math.cos(angle) * 2.4, 0, Math.sin(angle) * 2.4),
+                    6, 0.15, 0.35, 0.15, 0, dust, true);
         }
     }
 
@@ -322,6 +444,7 @@ final class EyeBoss {
         World overworld = Bukkit.getWorlds().getFirst();
         Location bed = player.getRespawnLocation();
         player.teleport(bed != null && bed.getWorld().equals(overworld) ? bed : overworld.getSpawnLocation());
+        EyePants.deliverPending(player);
         if (!CaiChetRuntime.active()) {
             return; // apagando el servidor: se despierta sin las frases
         }
@@ -361,6 +484,8 @@ final class EyeBoss {
             wingR.setInterpolationDelay(0);
             wingL.setInterpolationDelay(0);
         }
+        placePlates();
+        showBedrockArmor();
         hitbox.teleport(pos.clone().subtract(0, SCALE * 0.45, 0));
         if (guardian != null) {
             guardian.teleport(pos.clone().subtract(0, 1.2, 0).setDirection(look.clone().normalize()));
@@ -376,7 +501,7 @@ final class EyeBoss {
         return pos.toVector().distance(point) <= radius;
     }
 
-    /** Ya recibio los 3 golpes (esta despidiendose). */
+    /** Ya recibio todos los golpes (esta despidiendose). */
     boolean defeated() {
         return state == State.DYING;
     }
@@ -391,6 +516,8 @@ final class EyeBoss {
         for (Entity e : new Entity[]{body, wingL, wingR, hitbox}) {
             e.remove();
         }
+        plates.forEach(Entity::remove);
+        plates.clear();
         CaiChetBedrockEntities.discard(guardian);
         owner.hideBossBar(bar);
     }

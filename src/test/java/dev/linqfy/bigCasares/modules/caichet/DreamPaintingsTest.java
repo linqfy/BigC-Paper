@@ -27,11 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Los siete cuadros: JSON del datapack, texturas con el tamaño justo, claves y reglas del drop. */
+/** Los once cuadros: JSON del datapack, texturas con el tamaño justo, claves y reglas del drop. */
 class DreamPaintingsTest {
 
     private static final ClassLoader LOADER = DreamPaintingsTest.class.getClassLoader();
-    private static final int PIXELS_PER_BLOCK = 16;
+    private static final int PIXELS_PER_BLOCK = 128;
 
     private static JsonObject variantJson(String id) throws IOException {
         String resource = CaiChetDatapack.RESOURCE_ROOT + "data/caichet/painting_variant/" + id + ".json";
@@ -44,11 +44,12 @@ class DreamPaintingsTest {
     }
 
     @Test
-    void thereAreSevenPaintingsWithUniqueIds() {
-        assertEquals(7, DreamPaintings.ALL.size());
+    void thereAreElevenPaintingsWithUniqueIds() {
+        assertEquals(11, DreamPaintings.ALL.size());
         Set<String> ids = new HashSet<>(DreamPaintings.ids());
         assertEquals(DreamPaintings.ALL.size(), ids.size());
-        assertEquals(Set.of("retrato", "laptop", "pintor", "esfera", "gotico", "grito", "cena"), ids);
+        assertEquals(Set.of("retrato", "laptop", "pintor", "esfera", "gotico", "grito", "cena", "creatif",
+            "forgeron", "programmeur", "chef_de_projet"), ids);
     }
 
     @Test
@@ -72,7 +73,7 @@ class DreamPaintingsTest {
     }
 
     @Test
-    void everyTextureExistsAndMeasuresSixteenPixelsPerBlock() throws IOException {
+    void everyTextureExistsAndMeasuresItsPixelsPerBlock() throws IOException {
         Path folder = Path.of("resourcepack/java/assets/caichet/textures/painting");
         for (DreamPaintings.Variant variant : DreamPaintings.ALL) {
             Path file = folder.resolve(variant.id() + ".png");
@@ -105,7 +106,7 @@ class DreamPaintingsTest {
             }, warnings::add));
         }
         assertEquals(DreamPaintings.ids().stream().map(id -> new NamespacedKey("caichet", id)).toList(), asked);
-        assertEquals(7, warnings.size());
+        assertEquals(11, warnings.size());
         assertTrue(warnings.getFirst().contains("caichet:retrato"));
     }
 

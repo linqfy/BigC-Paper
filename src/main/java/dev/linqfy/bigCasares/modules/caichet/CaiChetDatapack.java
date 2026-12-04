@@ -41,7 +41,11 @@ final class CaiChetDatapack {
         "data/caichet/painting_variant/esfera.json",
         "data/caichet/painting_variant/gotico.json",
         "data/caichet/painting_variant/grito.json",
-        "data/caichet/painting_variant/cena.json");
+        "data/caichet/painting_variant/cena.json",
+        "data/caichet/painting_variant/creatif.json",
+        "data/caichet/painting_variant/forgeron.json",
+        "data/caichet/painting_variant/programmeur.json",
+        "data/caichet/painting_variant/chef_de_projet.json");
 
     private CaiChetDatapack() {
     }

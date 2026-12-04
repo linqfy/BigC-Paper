@@ -20,6 +20,11 @@ final class JumpscareFrames {
     static final char NO_GAP = MemoryFrames.NO_GAP;
     static final char ROW_START = MemoryFrames.ROW_START;
 
+    /** En Bedrock hay una imagen quieta por entidad, en la hoja de glifos font/glyph_E2.png (en su orden). */
+    static String bedrockGlyph(BackroomsKind kind) {
+        return String.valueOf((char) (0xE200 + kind.ordinal()));
+    }
+
     private JumpscareFrames() {
     }
 

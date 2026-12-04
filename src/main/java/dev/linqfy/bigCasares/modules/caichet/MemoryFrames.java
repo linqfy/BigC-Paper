@@ -23,6 +23,11 @@ final class MemoryFrames {
     /** Espacio de ancho negativo de la fuente: vuelve al inicio de la fila. */
     static final char ROW_START = (char) 0xF8FE;
 
+    /** La foto numero frame en la hoja de glifos de Bedrock (font/glyph_E2.png), despues de los cinco sustos. */
+    static String bedrockGlyph(int frame) {
+        return String.valueOf((char) (0xE205 + frame));
+    }
+
     private MemoryFrames() {
     }
 

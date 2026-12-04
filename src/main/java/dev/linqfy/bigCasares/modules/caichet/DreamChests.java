@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
 import org.bukkit.Chunk;
+import org.bukkit.GameMode;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -9,10 +11,13 @@ import org.bukkit.block.Chest;
 import org.bukkit.block.data.Directional;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +74,26 @@ public final class DreamChests implements Listener {
             return;
         }
         Random random = new Random(HotelLayout.hash(world.getSeed(), spot.x(), spot.z(), 710));
-        fill(block, FACES[spot.facing()], loot(random), random);
+        if (fill(block, FACES[spot.facing()], loot(random), random) && block.getState() instanceof Chest chest) {
+            chest.getPersistentDataContainer().set(UNOPENED, PersistentDataType.BYTE, (byte) 1);
+            chest.update();
+        }
+    }
+
+    /** Un cofre del Sueño que todavia no abrio nadie: solo esos cuentan para la mision del cuadro, y una vez. */
+    private static final NamespacedKey UNOPENED = new NamespacedKey("caichet", "dream_chest_unopened");
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player) || player.getGameMode() == GameMode.SPECTATOR
+            || !(event.getInventory().getHolder(false) instanceof Chest chest)
+            || !chest.getPersistentDataContainer().has(UNOPENED, PersistentDataType.BYTE)) {
+            return;
+        }
+        chest.getPersistentDataContainer().remove(UNOPENED);
+        if (event.getInventory().contains(Material.PAINTING)) {
+            CaiChetMissions.record(player, "cuadro");
+        }
     }
 
     /** Un cofre nuevo es simple (no doble); solo hay que girarlo. */
@@ -109,7 +133,7 @@ public final class DreamChests implements Listener {
         return true;
     }
 
-    /** Para probar: un cofre con los siete cuadros delante del jugador. Devuelve el mensaje para mostrarle. */
+    /** Para probar: un cofre con todos los cuadros delante del jugador. Devuelve el mensaje para mostrarle. */
     static String buildTestChest(Player player) {
         Block block = player.getLocation().getBlock().getRelative(player.getFacing());
         if (!block.getType().isAir()) {

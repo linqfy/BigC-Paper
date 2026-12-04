@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:programmeur",
+  "width": 2,
+  "height": 3,
+  "title": {
+    "text": "Le grand programmeur",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

@@ -204,6 +204,7 @@ final class Watchers implements Runnable {
             for (ItemStack rest : shooter.getInventory().addItem(HotelLoot.key()).values()) {
                 world.dropItem(shooter.getLocation(), rest);
             }
+            CaiChetMissions.record(shooter, "llave");
             killed++;
         }
         dead.forEach(byPlayer::remove);

@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "caichet:font/reloj_sueno.png",
+      "ascent": 22,
+      "height": 24,
+      "chars": [
+        ""
+      ]
+    }
+  ]
+}

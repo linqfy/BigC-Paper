@@ -180,3 +180,11 @@ assets:
     type: item-model
     java-model: caichet:item/despertar
     texture: item/caichet_despertar
+  caichet-pantalon-ojo:
+    type: item-model
+    java-model: caichet:item/pantalon_ojo
+    texture: item/caichet_pantalon_ojo
+  caichet-alma-ojo:
+    type: item-model
+    java-model: caichet:item/alma_ojo
+    texture: item/caichet_alma_ojo

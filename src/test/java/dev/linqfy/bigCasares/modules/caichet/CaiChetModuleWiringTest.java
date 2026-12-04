@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Que el modulo este declarado donde BigC lo busca: config, comando, permiso y archivos del pack. */
 class CaiChetModuleWiringTest {
 
-    private static final String[] ITEM_IDS = {"reloj_suenos", "despertar", "arma", "botella", "jarra", "llave"};
+    private static final String[] ITEM_IDS = {"reloj_suenos", "despertar", "arma", "botella", "jarra", "llave", "pantalon_ojo", "alma_ojo"};
     private static final String MODEL_PREFIX = "caichet:block/";
 
     private static YamlConfiguration yaml(String resource) throws IOException {

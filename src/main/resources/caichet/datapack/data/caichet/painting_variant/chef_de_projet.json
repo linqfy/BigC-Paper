@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:chef_de_projet",
+  "width": 4,
+  "height": 5,
+  "title": {
+    "text": "Le grand chef de projet",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

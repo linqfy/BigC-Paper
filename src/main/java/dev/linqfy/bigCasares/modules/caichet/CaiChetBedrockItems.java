@@ -11,9 +11,14 @@ public final class CaiChetBedrockItems {
 
     /**
      * Un objeto: el objeto vanilla sobre el que esta hecho, su item_model en Java y el nombre que se ve; si se bebe,
-     * cuanto tarda el trago en milisegundos (0 si no se bebe).
+     * cuanto tarda el trago en milisegundos (0 si no se bebe); y si se pone en las piernas.
      */
-    public record Item(String javaBaseItem, String itemModel, String icon, String displayName, long drinkMillis) {
+    public record Item(String javaBaseItem, String itemModel, String icon, String displayName, long drinkMillis,
+                       boolean wornOnLegs) {
+        public Item(String javaBaseItem, String itemModel, String icon, String displayName, long drinkMillis) {
+            this(javaBaseItem, itemModel, icon, displayName, drinkMillis, false);
+        }
+
         public Item(String javaBaseItem, String itemModel, String icon, String displayName) {
             this(javaBaseItem, itemModel, icon, displayName, 0);
         }
@@ -26,13 +31,20 @@ public final class CaiChetBedrockItems {
         drink("jarra", "Jarra de Memorias", HotelLoot.JAR_DRINK_MS),
         item("paper", "llave", "Llave"),
         item("clock", "reloj_suenos", "Reloj de los Sueños"),
-        drink("despertar", "Despertar", HotelLoot.WAKE_DRINK_MS));
+        drink("despertar", "Despertar", HotelLoot.WAKE_DRINK_MS),
+        leggings("pantalon_ojo", "Pantalones del Ojo"),
+        item("echo_shard", "alma_ojo", "Alma de Ojo del Sueño"));
 
     private CaiChetBedrockItems() {
     }
 
     public static List<Item> all() {
         return ALL;
+    }
+
+    private static Item leggings(String id, String name) {
+        Item base = item("paper", id, name);
+        return new Item(base.javaBaseItem(), base.itemModel(), base.icon(), base.displayName(), 0, true);
     }
 
     private static Item drink(String id, String name, long drinkMillis) {

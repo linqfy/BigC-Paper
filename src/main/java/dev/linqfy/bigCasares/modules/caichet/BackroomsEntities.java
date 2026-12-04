@@ -167,11 +167,11 @@ final class BackroomsEntities implements Runnable, Listener {
         Player player = encounter.player;
         pending.put(player.getUniqueId(), encounter.kind, tick);
         if (Bedrock.is(player)) {
-            // Bedrock no tiene la fuente con las imagenes: un "!" rojo y oscuridad
+            // Bedrock no tiene la fuente de Java: una imagen quieta de su pack, un "!" rojo abajo y oscuridad
             Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofMillis(SCARE_STAY_TICKS * 50L),
                 Duration.ofMillis(SCARE_FADE_OUT_TICKS * 50L));
-            player.showTitle(Title.title(Component.text("!", NamedTextColor.RED).decorate(TextDecoration.BOLD),
-                Component.empty(), times));
+            player.showTitle(Title.title(Component.text(JumpscareFrames.bedrockGlyph(encounter.kind)),
+                Component.text("!", NamedTextColor.RED).decorate(TextDecoration.BOLD), times));
             player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 40, 0, false, false, false));
             player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 15, 0, false, false, false));
         } else {

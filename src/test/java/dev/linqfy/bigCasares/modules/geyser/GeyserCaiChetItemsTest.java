@@ -26,7 +26,7 @@ class GeyserCaiChetItemsTest {
     @Test
     void everyCaiChetItemBecomesABedrockItemOnTopOfItsVanillaItem() {
         List<GeyserCustomItemDefinition> definitions = GeyserCaiChetItems.definitions(CaiChetBedrockItems.all());
-        assertEquals(6, definitions.size());
+        assertEquals(8, definitions.size());
         for (GeyserCustomItemDefinition definition : definitions) {
             assertTrue(definition.javaBaseIdentifier().startsWith("minecraft:"), definition.javaBaseIdentifier());
             assertTrue(definition.javaModelIdentifier().startsWith("caichet:"), definition.javaModelIdentifier());
@@ -34,7 +34,7 @@ class GeyserCaiChetItemsTest {
             assertFalse(definition.bedrockIdentifier().startsWith("minecraft:"), "Geyser rejects minecraft: ids");
         }
         assertEquals(List.of("minecraft:stick", "minecraft:paper", "minecraft:paper", "minecraft:paper",
-                "minecraft:clock", "minecraft:paper"),
+                "minecraft:clock", "minecraft:paper", "minecraft:paper", "minecraft:echo_shard"),
             definitions.stream().map(GeyserCustomItemDefinition::javaBaseIdentifier).toList());
     }
 
@@ -77,7 +77,18 @@ class GeyserCaiChetItemsTest {
         assertFalse(loot.mentionsType("io.papermc.paper.datacomponent.item.FoodProperties"));
     }
 
-        @Test
+    @Test
+    void onlyThePantsAreWornAndBedrockHasTheirAttachable() throws IOException {
+        for (GeyserCustomItemDefinition definition : GeyserCaiChetItems.definitions(CaiChetBedrockItems.all())) {
+            assertEquals("caichet:pantalon_ojo".equals(definition.javaModelIdentifier()), definition.wornOnLegs(),
+                definition.javaModelIdentifier());
+        }
+        String attachable = Files.readString(Path.of("resourcepack/bedrock/attachables/caichet_pantalon_ojo.json"));
+        assertTrue(attachable.contains("\"identifier\": \"caichet:pantalon_ojo\""));
+        assertTrue(Files.isRegularFile(Path.of("resourcepack/bedrock/textures/caichet/entity/pantalon_ojo.png")));
+    }
+
+    @Test
     void eachIconKeyComesFromARegistryEntryWithItsTexture() throws IOException {
         Map<String, ResourcePackAsset> registry = ResourcePackRegistry.load(Path.of("resourcepack/shared/registry.yml"))
             .assets().stream().collect(Collectors.toMap(ResourcePackAsset::id, Function.identity()));

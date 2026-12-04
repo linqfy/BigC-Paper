@@ -23,7 +23,7 @@ final class CaiChetCommand implements CommandExecutor, TabCompleter {
 
     static final List<String> SUBCOMMANDS = List.of("give", "tp", "tren", "hotel", "sueno", "pozo", "cuadros", "entidad");
     static final List<String> ITEMS = List.of("dimension", "mundo", "reloj", "despertar", "arma", "botella", "jarra",
-        "llave", "cuadro");
+        "llave", "pantalones", "cuadro");
     /** En lugar del id de un cuadro: uno cualquiera. */
     static final String RANDOM_PAINTING = "azar";
     static final List<String> PAINTING_CHOICES = Stream.concat(DreamPaintings.ids().stream(), Stream.of(RANDOM_PAINTING))
@@ -189,6 +189,7 @@ final class CaiChetCommand implements CommandExecutor, TabCompleter {
             case "botella" -> HotelLoot.bottle();
             case "jarra" -> HotelLoot.jar();
             case "llave" -> HotelLoot.key();
+            case "pantalones" -> EyePants.create();
             default -> null;
         };
     }

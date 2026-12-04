@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:forgeron",
+  "width": 2,
+  "height": 3,
+  "title": {
+    "text": "Le grand forgeron",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

@@ -7,11 +7,16 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** "Alma de Boss": dropped to the top three damage dealers of a boss; it remembers which boss it came from. */
 public final class BossSoulItem {
+
+    /** Bosses whose soul has its own resource-pack item model; every other soul keeps the plain echo shard. */
+    private static final Map<String, NamespacedKey> MODELS = new ConcurrentHashMap<>();
 
     private final NamespacedKey bossKey;
 
@@ -29,9 +34,22 @@ public final class BossSoulItem {
             "§8Cada boss sirve para una sola pieza.",
             "§8Boss: " + bossId));
         meta.setEnchantmentGlintOverride(true);
+        NamespacedKey model = MODELS.get(bossId);
+        if (model != null) {
+            meta.setItemModel(model);
+        }
         meta.getPersistentDataContainer().set(bossKey, PersistentDataType.STRING, bossId);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    /** Lets a boss module give its soul its own item model (still an echo shard); remove it when the module stops. */
+    public static void registerModel(String bossId, NamespacedKey model) {
+        MODELS.put(Objects.requireNonNull(bossId, "bossId"), Objects.requireNonNull(model, "model"));
+    }
+
+    public static void unregisterModel(String bossId) {
+        MODELS.remove(bossId);
     }
 
     public Optional<String> bossOf(ItemStack stack) {
