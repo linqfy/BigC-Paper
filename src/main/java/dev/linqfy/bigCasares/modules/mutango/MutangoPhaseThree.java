@@ -45,7 +45,13 @@ final class MutangoPhaseThree {
     static final String MOON = "bigcasares_luna";
     static final List<String> MODELS = List.of(NEGUECHEN, SUN, MOON, MutangoHandsAttack.HAND_LEFT,
         MutangoHandsAttack.HAND_RIGHT);
-    static final double MAX_HEALTH = 150.0;
+    /** Vida de Neguechen: con las dos fases de los Mutangos (50 cada una) la pelea suma 150. */
+    static final double MAX_HEALTH = 50.0;
+
+    /** Vida de Neguechen con esa dificultad. */
+    static double neguechenHealth(MutangoDifficulty difficulty) {
+        return difficulty.health(MAX_HEALTH);
+    }
 
     /** Neguechen se ve 1.6 veces mas grande que el modelo (unos 6.8 bloques de alto). */
     static final float NEGUECHEN_SCALE = 1.6f;
@@ -354,7 +360,7 @@ final class MutangoPhaseThree {
         home.setY(MutangoGround.y(home) + 1 + FLOAT_HEIGHT);
         // sale de una grieta: arranca escondida abajo del piso
         Mob boss = host.spawn(NEGUECHEN, home.clone().subtract(0, FLOAT_HEIGHT + UNDERGROUND, 0),
-            difficulty.health(MAX_HEALTH));
+            neguechenHealth(difficulty));
         neguechen = boss.getUniqueId();
         // si la grieta tocaria bloques protegidos, aparece en el lugar permitido mas cercano
         Location spot = allowedRiftSpot();

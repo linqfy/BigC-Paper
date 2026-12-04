@@ -14,6 +14,12 @@
     "bigcasares.copper_apple_oxidized": {
       "textures": "textures/item/copper_apple_oxidized"
     },
+    "bigcasares.alma_mutango": {
+      "textures": "textures/item/alma_mutango"
+    },
+    "bigcasares.alma_don_pollo": {
+      "textures": "textures/item/alma_don_pollo"
+    },
     "bigcasares.smoke_bomb": {
       "textures": "textures/item/smoke_bomb"
     },

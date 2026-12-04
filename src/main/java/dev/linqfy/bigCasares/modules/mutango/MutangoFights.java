@@ -6,13 +6,16 @@ import kr.toxicity.model.api.bukkit.platform.BukkitAdapter;
 import kr.toxicity.model.api.data.renderer.ModelRenderer;
 import kr.toxicity.model.api.platform.PlatformPlayer;
 import kr.toxicity.model.api.tracker.EntityTracker;
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -41,8 +44,8 @@ import java.util.stream.Collectors;
  */
 final class MutangoFights implements Listener {
 
-    /** Vida de cada Mutango (cada uno tiene la suya y su barra). */
-    private static final double MAX_HEALTH = 50.0;
+    /** Vida de cada Mutango (cada uno tiene la suya y su barra): 50 entre los tres en cada fase. */
+    static final double MAX_HEALTH = 50.0 / 3.0;
     private static final double MOVE_SPEED = 0.5;
     private static final double FOLLOW_RANGE = 64.0;
     /** Pelea de los Mutangos que ya estaban en el mundo antes de que cada entidad guardara la suya. */
@@ -189,6 +192,7 @@ final class MutangoFights implements Listener {
                 entity.getPersistentDataContainer().set(keys.model, PersistentDataType.STRING, model);
                 entity.getPersistentDataContainer().set(keys.fight, PersistentDataType.STRING, fight.id.toString());
                 entity.getPersistentDataContainer().set(keys.level, PersistentDataType.INTEGER, level);
+                entity.getPersistentDataContainer().set(keys.gear, PersistentDataType.DOUBLE, fight.difficulty.gear());
                 entity.getPersistentDataContainer().set(keys.fighters, PersistentDataType.STRING, fightersOf(fight));
                 entity.getPersistentDataContainer().set(keys.phase, PersistentDataType.INTEGER, 1);
                 MutangoCombat.armor(entity, level);
@@ -196,13 +200,8 @@ final class MutangoFights implements Listener {
                 entity.setInvulnerable(false);
                 entity.setCustomName(MutangoBossBars.of(model).name());
                 entity.setCustomNameVisible(false);
-                // segun las victorias de quien los desperto, mas vida (logaritmico)
-                double health = fight.difficulty.health(MAX_HEALTH);
-                var maxHealth = entity.getAttribute(Attribute.MAX_HEALTH);
-                if (maxHealth != null) {
-                    maxHealth.setBaseValue(health);
-                }
-                entity.setHealth(health);
+                // segun las victorias y el equipo de quien los desperto, mas vida
+                setHealth(entity, trioHealth(fight.difficulty));
                 // las vacas caminan a 0.2; con 0.5 (lo de un aldeano) andan a la velocidad para la que esta pensado
                 var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
                 if (speed != null) {
@@ -224,6 +223,7 @@ final class MutangoFights implements Listener {
             entity.getPersistentDataContainer().set(keys.fight, PersistentDataType.STRING, fight.id.toString());
             entity.getPersistentDataContainer().set(keys.level, PersistentDataType.INTEGER,
                 fight.difficulty.level());
+            entity.getPersistentDataContainer().set(keys.gear, PersistentDataType.DOUBLE, fight.difficulty.gear());
             entity.getPersistentDataContainer().set(keys.fighters, PersistentDataType.STRING, fightersOf(fight));
             if (model.equals(MutangoPhaseThree.NEGUECHEN)) {
                 MutangoCombat.armor(entity, fight.difficulty.level());
@@ -238,11 +238,7 @@ final class MutangoFights implements Listener {
                 entity.setCustomNameVisible(false);
             }
             if (maxHealth > 0) {
-                var health = entity.getAttribute(Attribute.MAX_HEALTH);
-                if (health != null) {
-                    health.setBaseValue(maxHealth);
-                }
-                entity.setHealth(maxHealth);
+                setHealth(entity, maxHealth);
             } else {
                 entity.setCollidable(false); // el Sol y la Luna: que no te empujen ni se traben con nada
             }
@@ -338,17 +334,36 @@ final class MutangoFights implements Listener {
         }
     }
 
+    /** Vida de cada uno de Lef, Lihuen y Lican con esa dificultad. */
+    static double trioHealth(MutangoDifficulty difficulty) {
+        return difficulty.health(MAX_HEALTH);
+    }
+
+    /** Pone la vida maxima y deja a la entidad con la vida llena. */
+    static void setHealth(LivingEntity entity, double health) {
+        setHealth(entity, entity.getAttribute(Attribute.MAX_HEALTH), health);
+    }
+
+    /** Lo mismo con el atributo de vida maxima ya buscado (las pruebas no tienen los registros del servidor). */
+    static void setHealth(LivingEntity entity, AttributeInstance maxHealth, double health) {
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(health);
+        }
+        entity.setHealth(health);
+    }
+
     /** Una pelea nueva, de quien la empieza: con su dificultad y avisandole (cada invocacion es independiente). */
     MutangoFight beginFight(Player summoner) {
         int level = rewards.difficultyWins(summoner);
-        MutangoFight fight = newFight(UUID.randomUUID(), level);
+        double gear = ToffyBossGear.of(plugin, summoner);
+        MutangoFight fight = newFight(UUID.randomUUID(), level, gear);
         fight.fighters.add(summoner.getUniqueId());
-        summoner.sendMessage(MutangoDifficulty.summonMessage(level));
+        summoner.sendMessage(MutangoDifficulty.summonMessage(level, fight.difficulty.gear()));
         return fight;
     }
 
-    private MutangoFight newFight(UUID id, int level) {
-        MutangoFight fight = new MutangoFight(id, level, this::playOnce, animations, this::fightHost, battleStore,
+    private MutangoFight newFight(UUID id, int level, double gear) {
+        MutangoFight fight = new MutangoFight(id, level, gear, this::playOnce, animations, this::fightHost, battleStore,
             display);
         MutangoRosterStore.Record saved = rosters.get(id);
         if (saved != null) {
@@ -374,7 +389,8 @@ final class MutangoFights implements Listener {
         MutangoFight fight = fights.get(id);
         if (fight == null) {
             Integer level = data.get(keys.level, PersistentDataType.INTEGER);
-            fight = newFight(id, level == null ? 0 : level);
+            Double gear = data.get(keys.gear, PersistentDataType.DOUBLE);
+            fight = newFight(id, level == null ? 0 : level, gear == null ? 0.0 : gear);
         }
         return fight;
     }

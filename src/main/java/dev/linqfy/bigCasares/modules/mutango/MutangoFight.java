@@ -37,12 +37,12 @@ final class MutangoFight {
     /** Neguechen fue vencida pero los premios todavia no se entregaron (se entregan al cerrarse su grieta o si sacan la pelea). */
     boolean rewardsPending;
 
-    MutangoFight(UUID id, int level, BiConsumer<UUID, String> playOnce, MutangoAnimations animations,
+    MutangoFight(UUID id, int level, double gear, BiConsumer<UUID, String> playOnce, MutangoAnimations animations,
                  Function<MutangoFight, MutangoPhaseThree.Host> hostFactory, MutangoBattle.Store store,
                  MutangoCinematic.Display display) {
         this.id = id;
         this.cinematic = new MutangoCinematic(display);
-        this.difficulty = new MutangoDifficulty(level);
+        this.difficulty = new MutangoDifficulty(level, gear);
         this.battle = new MutangoBattle(new MutangoPhaseOne(playOnce, difficulty),
             new MutangoPhaseTwo(animations, difficulty), animations, cinematic, store, roster);
         this.phaseThree = new MutangoPhaseThree(hostFactory.apply(this), difficulty);

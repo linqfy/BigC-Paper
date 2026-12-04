@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import org.bukkit.GameMode;
@@ -79,7 +80,7 @@ public final class CustomCrossbowChargeListener implements Listener {
 
         ItemStack offhand = player.getInventory().getItemInOffHand();
         var chargeType = CustomCrossbowRules.resolveCharge(offhand.getType());
-        if (chargeType.isEmpty()) {
+        if (chargeType.isEmpty() || BossSoulItem.isSoul(offhand)) {
             return false;
         }
         if (chargeType.get() == CustomCrossbowChargeType.ECHO_SHARD && countEchoChargedCrossbows(player) >= settings.maxEchoChargedCrossbows()) {

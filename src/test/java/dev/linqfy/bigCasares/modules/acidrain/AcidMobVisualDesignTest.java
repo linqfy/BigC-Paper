@@ -13,29 +13,72 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The Acid Rain mobs are the vanilla spider, zombie and skeleton (same proportions, axis-aligned boxes, heads that do
+ * not open) damaged by the rain. The humanoids carry an inflated second layer of acid like the vanilla mobs' outer
+ * layers; the spider's acid is painted on its body, so no drop stands off it.
+ */
 class AcidMobVisualDesignTest {
     private static final Path MODELS = Path.of("src/main/resources/bettermodel/models");
+    private static final Set<String> ALL = Set.of("toxic_mob", "toxic_brute", "toxic_spitter");
 
     @Test
-    void crawlerHasEightIndependentlyAnimatedLegs() throws Exception {
+    void crawlerHasEightIndependentlyAnimatedLegsAndOneSnapped() throws Exception {
         JsonObject model = model("toxic_mob");
         Set<String> names = boneNames(model);
         for (int leg = 1; leg <= 4; leg++) {
             assertTrue(names.contains("Leg" + leg + "Left"));
             assertTrue(names.contains("Leg" + leg + "Right"));
         }
-        assertTrue(names.contains("Jaw"));
         assertArticulatedWalk(model, 8);
+        assertTrue(length(cube(model, "Leg3Right")) < length(cube(model, "Leg1Right")), "one leg was snapped by the acid");
+        assertTrue(cubeNames(model).containsAll(Set.of("Head", "Neck", "Abdomen", "AcidSac")));
     }
 
     @Test
-    void humanoidsHaveArticulatedLimbsAndFaces() throws Exception {
+    void humanoidsHaveVanillaLimbsAndHeadsThatDoNotOpen() throws Exception {
         for (String name : Set.of("toxic_brute", "toxic_spitter")) {
             JsonObject model = model(name);
-            assertTrue(boneNames(model).containsAll(Set.of(
-                "Head", "Jaw", "ArmLeft", "ArmRight", "LegLeft", "LegRight")));
+            assertTrue(boneNames(model).containsAll(Set.of("Head", "ArmLeft", "ArmRight", "LegLeft", "LegRight")));
+            assertFalse(boneNames(model).contains("Jaw"), name + " must not open its mouth");
             assertArticulatedWalk(model, 4);
         }
+    }
+
+    @Test
+    void rainDamageIsPartOfTheGeometry() throws Exception {
+        Set<String> zombie = cubeNames(model("toxic_brute"));
+        assertTrue(zombie.containsAll(Set.of("Brain", "SkullLeft", "SkullBack")), "the zombie's head is broken open");
+        Set<String> skeleton = cubeNames(model("toxic_spitter"));
+        assertTrue(skeleton.contains("ArmLeftStump"));
+        assertFalse(skeleton.contains("ArmLeft"), "the skeleton lost its left arm");
+    }
+
+    @Test
+    void humanoidsCarryAnInflatedAcidLayerAndTheSpiderNone() throws Exception {
+        assertTrue(inflatedAcidLayers(model("toxic_brute")) >= 3);
+        assertTrue(inflatedAcidLayers(model("toxic_spitter")) >= 3);
+        assertEquals(0, inflatedAcidLayers(model("toxic_mob")), "the spider's acid is painted on: nothing floats");
+    }
+
+    @Test
+    void cubesStayAxisAlignedLikeVanillaMobs() throws Exception {
+        for (String name : ALL) {
+            for (var element : model(name).getAsJsonArray("elements")) {
+                JsonObject c = element.getAsJsonObject();
+                if (c.has("rotation")) {
+                    assertEquals(0.0, vector(c, "rotation").length(), 1e-9, c.get("name").getAsString() + " is rotated");
+                }
+            }
+        }
+    }
+
+    @Test
+    void bowStringSpansBetweenTheLimbTips() throws Exception {
+        JsonObject m = model("toxic_spitter");
+        JsonObject string = cube(m, "BowString");
+        assertEquals(vector(cube(m, "BowLowerTip"), "to").y, vector(string, "from").y, 0.3);
+        assertEquals(vector(cube(m, "BowUpperTip"), "from").y, vector(string, "to").y, 0.3);
     }
 
     @Test
@@ -86,68 +129,6 @@ class AcidMobVisualDesignTest {
     }
 
     @Test
-    void referenceCreaturesHavePhysicalAcidDripsInsteadOfMechanicalTanks() throws Exception {
-        for (String name : Set.of("toxic_mob", "toxic_brute", "toxic_spitter")) {
-            Set<String> cubes = cubeNames(model(name));
-            assertTrue(cubes.stream().filter(c -> c.startsWith("AcidDrip")).count() >= 10,
-                name + " needs hanging acid geometry, not just painted stains");
-            assertFalse(cubes.stream().anyMatch(c -> c.contains("Tank") || c.contains("Valve")
-                || c.contains("Plate") || c.contains("Mantle")), "references have no mechanical armor/tanks");
-        }
-    }
-
-    @Test
-    void referenceAnatomyIncludesExposedSkullRibsAndMeltedSpiderFlesh() throws Exception {
-        assertTrue(cubeNames(model("toxic_brute")).containsAll(Set.of(
-            "ExposedSkull", "ExposedChestRib0", "ExposedChestRib1", "SkullWound")));
-        assertTrue(cubeNames(model("toxic_spitter")).containsAll(Set.of(
-            "SkullFracture", "SkullCrown", "BowUpperLimb", "BowLowerLimb")));
-        assertTrue(cubeNames(model("toxic_mob")).containsAll(Set.of(
-            "MeltedAbdomen", "SkullFace", "ExposedAbdomenRib0")));
-    }
-
-    @Test
-    void crawlerLegSegmentsReachTheirJointsWithBetterModelRotationOrder() throws Exception {
-        JsonObject m = model("toxic_mob");
-        for (int leg = 1; leg <= 4; leg++) {
-            for (String side : Set.of("Left", "Right")) {
-                String name = "Leg" + leg;
-                Vector3d hip = null;
-                for (var bone : m.getAsJsonArray("groups")) {
-                    JsonObject b = bone.getAsJsonObject();
-                    if (b.get("name").getAsString().equals(name + side)) hip = vector(b, "origin");
-                }
-                assertNotNull(hip);
-                JsonObject joint = cube(m, name + "Joint" + side);
-                Vector3d knee = vector(joint, "from").add(vector(joint, "to")).mul(0.5);
-                assertEndpoint(cube(m, name + "Upper" + side), hip);
-                assertEndpoint(cube(m, name + "Upper" + side), knee);
-                assertEndpoint(cube(m, name + "Lower" + side), knee);
-            }
-        }
-    }
-
-    @Test
-    void bowStringReachesBothLimbTips() throws Exception {
-        JsonObject m = model("toxic_spitter");
-        JsonObject string = cube(m, "BowString");
-        for (Vector3d tip : new Vector3d[]{new Vector3d(8, 17, -2), new Vector3d(8, 4, -2)}) {
-            assertEndpoint(string, tip);
-        }
-    }
-
-    @Test
-    void crawlerFangsRemainConnectedAfterExportRotation() throws Exception {
-        JsonObject m = model("toxic_mob");
-        for (String side : Set.of("Left", "Right")) {
-            int sign = side.equals("Left") ? -1 : 1;
-            Vector3d joint = new Vector3d(sign * 3.6, 2.7, -12);
-            assertEndpoint(cube(m, "FrontClaw" + side), joint);
-            assertEndpoint(cube(m, "FangTip" + side), joint);
-        }
-    }
-
-    @Test
     void bowStaysUprightWhileArmRaisesToAim() throws Exception {
         JsonObject m = model("toxic_spitter");
         for (var animation : m.getAsJsonArray("animations")) {
@@ -180,6 +161,22 @@ class AcidMobVisualDesignTest {
         throw new AssertionError("missing rotation: " + bone + " at " + time);
     }
 
+    private static long inflatedAcidLayers(JsonObject model) {
+        long layers = 0;
+        for (var element : model.getAsJsonArray("elements")) {
+            JsonObject c = element.getAsJsonObject();
+            double from = c.getAsJsonArray("from").get(1).getAsDouble();
+            if (c.get("name").getAsString().contains("Acid") && from != Math.rint(from)) {
+                layers++;
+            }
+        }
+        return layers;
+    }
+
+    private static double length(JsonObject cube) {
+        return vector(cube, "to").sub(vector(cube, "from")).length();
+    }
+
     @Test
     void everyVisibleCubeHasSixTexturedFacesAndPositiveVolume() throws Exception {
         for (String name : Set.of("toxic_mob", "toxic_brute", "toxic_spitter")) {
@@ -210,18 +207,6 @@ class AcidMobVisualDesignTest {
         return new Vector3d(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble());
     }
 
-    private static void assertEndpoint(JsonObject cube, Vector3d expected) {
-        Vector3d from = vector(cube, "from"), to = vector(cube, "to");
-        Vector3d origin = vector(cube, "origin");
-        Vector3d rotation = cube.has("rotation") ? vector(cube, "rotation") : new Vector3d();
-        Quaterniond q = new Quaterniond().rotationZYX(Math.toRadians(rotation.z),
-            Math.toRadians(rotation.y), Math.toRadians(rotation.x));
-        Vector3d start = new Vector3d((from.x + to.x)/2, from.y, (from.z + to.z)/2).sub(origin).rotate(q).add(origin);
-        Vector3d end = new Vector3d((from.x + to.x)/2, to.y, (from.z + to.z)/2).sub(origin).rotate(q).add(origin);
-        assertTrue(Math.min(start.distance(expected), end.distance(expected)) < 0.0001,
-            cube.get("name").getAsString() + " is detached from joint " + expected);
-    }
-
     @Test
     void creatureMeshesStayInsideTheirVisualBudget() throws Exception {
         for (String name : Set.of("toxic_mob", "toxic_brute", "toxic_spitter")) {
@@ -250,7 +235,7 @@ class AcidMobVisualDesignTest {
         for (var animation : model.getAsJsonArray("animations")) {
             JsonObject a = animation.getAsJsonObject();
             if (a.get("name").getAsString().equals("walk")) {
-                assertTrue(a.getAsJsonObject("animators").size() >= limbs + 1);
+                assertTrue(a.getAsJsonObject("animators").size() >= limbs, "every limb moves when walking");
                 return;
             }
         }

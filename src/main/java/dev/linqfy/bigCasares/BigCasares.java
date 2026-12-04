@@ -574,6 +574,9 @@ public final class BigCasares extends JavaPlugin {
 
     /** Matches an item against a vanilla id, a content id or a catalog id ({@code bigcasares:<id>}). */
     private boolean matchesItemId(org.bukkit.inventory.ItemStack stack, String id) {
+        if (id.startsWith("minecraft:") && dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem.isSoul(stack)) {
+            return false; // a boss soul is not the vanilla echo shard it is built on
+        }
         if (stack == null || stack.getType().isAir()) {
             return false;
         }

@@ -4,11 +4,14 @@ import org.bukkit.GameMode;
 import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Crafter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -16,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 
+import java.util.Arrays;
 import java.util.Set;
 
 final class NetheriteQuestListener implements Listener {
@@ -70,6 +74,26 @@ final class NetheriteQuestListener implements Listener {
         registrations.scheduleDelayed("netherite-quests-join-delivery", () -> {
             if (player.isOnline()) runtime.deliverPending(player);
         }, 2L);
+    }
+
+    /** No recipe may spend a soul, although vanilla and custom recipes accept its echo shard. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        if (holdsSoul(event.getInventory().getMatrix())) {
+            event.getInventory().setResult(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrafterCraft(CrafterCraftEvent event) {
+        if (event.getBlock().getState() instanceof Crafter crafter
+            && holdsSoul(crafter.getInventory().getContents())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private static boolean holdsSoul(ItemStack[] inputs) {
+        return Arrays.stream(inputs).anyMatch(BossSoulItem::isSoul);
     }
 
     /** Netherite armor only comes from the quests; netherite tools still upgrade normally. */

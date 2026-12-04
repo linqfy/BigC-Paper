@@ -81,7 +81,7 @@ public record DonPollosBossSettings(
     }
 
     public static DonPollosBossSettings defaults() {
-        return new DonPollosBossSettings(600, 1.8, 14, 3, 28, 7, new DonPollosItem("DIAMOND", 16),
+        return new DonPollosBossSettings(200, 1.8, 14, 3, 28, 7, new DonPollosItem("DIAMOND", 16),
             10, 6, 2.5, 7.5, 2, 8, 8, 3, DEFAULT_HARD_MAX_CHICKENS, DonPollosBossPhase3Settings.defaults(), DonPollosBossPhase4Settings.defaults(),
             DEFAULT_MAX_MINIONS_PER_WORLD);
     }

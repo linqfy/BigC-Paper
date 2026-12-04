@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
+
 /**
  * Que tan fuerte sale la pelea (sin Bukkit), como DonPollosBossDifficulty en BigC. level = cuantas veces ya le gano a
  * Neguechen el jugador que la empezo (el que corrio el cubo del santuario o uso /mutango). Cada victoria suma un 50%:
@@ -8,8 +10,10 @@ package dev.linqfy.bigCasares.modules.mutango;
  * <p>
  * Cada pelea (cada invocacion) tiene la suya, que no depende de ninguna otra; el nivel tambien queda guardado en cada
  * entidad, asi no cambia si se reinicia el servidor.
+ * <p>
+ * gear = nivel de equipo (Toffy) de quien la empezo, de 0 a 1: multiplica todo hasta un 50% mas.
  */
-record MutangoDifficulty(int level) {
+record MutangoDifficulty(int level, double gear) {
 
     /**
      * Cuanto mas fuerte sale despues de la primera victoria (+50%). Cada vez que se duplican las victorias mas uno
@@ -26,11 +30,16 @@ record MutangoDifficulty(int level) {
 
     MutangoDifficulty {
         level = Math.max(0, level);
+        gear = ToffyBossGear.clamp(gear);
+    }
+
+    MutangoDifficulty(int level) {
+        this(level, 0.0);
     }
 
     /** 1 + STEP * log2(1 + victorias): 1, 1.5, 1.79, 2.0, 2.16, 2.29, 2.40, 2.5 (7 victorias), 2.58, 3.0 (15)... */
     double factor() {
-        return 1 + STEP * Math.log(1 + level) / Math.log(2);
+        return (1 + STEP * Math.log(1 + level) / Math.log(2)) * ToffyBossGear.factor(gear);
     }
 
     double damage(double base) {
@@ -57,6 +66,10 @@ record MutangoDifficulty(int level) {
     }
 
     /** Lo que se le dice a quien la despierta. */
+    static String summonMessage(int wins, double gear) {
+        return summonMessage(wins) + ToffyBossGear.note(gear);
+    }
+
     static String summonMessage(int wins) {
         if (wins <= 0) {
             return "§7Todavia no le ganaste nunca a Neguechen.";

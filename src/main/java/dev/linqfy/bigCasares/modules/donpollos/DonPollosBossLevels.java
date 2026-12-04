@@ -8,6 +8,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Collection;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Nivel de dificultad del boss (solo Bukkit, sin Adventure): el mas alto entre las victorias de quien lo invoco (leidas
@@ -46,6 +47,24 @@ final class DonPollosBossLevels {
             level = Math.max(level, winsOf(player.getPersistentDataContainer(), winsKey));
         }
         return level;
+    }
+
+    /**
+     * Nivel de equipo al invocar: el mas alto entre el invocador (si sigue conectado) y los mismos jugadores que cuentan
+     * para las victorias. Asi tampoco sirve invocarlo desnudo para que lo pelee otro bien equipado.
+     */
+    static double gearAt(Location spawn, Player summoner, Collection<? extends Player> online, double radius,
+                         ToDoubleFunction<Player> gearOf) {
+        double gear = summoner == null ? 0.0 : gearOf.applyAsDouble(summoner);
+        for (Player player : online) {
+            if (player.isDead() || player.getGameMode() == GameMode.CREATIVE
+                || player.getGameMode() == GameMode.SPECTATOR
+                || player.getLocation().distanceSquared(spawn) > radius * radius) {
+                continue;
+            }
+            gear = Math.max(gear, gearOf.applyAsDouble(player));
+        }
+        return gear;
     }
 
     /** Si quien le pega tiene mas victorias que el nivel del boss, el boss sube a ese nivel (nunca baja). */

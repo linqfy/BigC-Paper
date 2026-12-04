@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.inventorylimit;
 
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -19,17 +20,22 @@ public final class InventoryLimitService {
         int total = 0;
         for (ItemStack stack : contents) {
             if (stack == null) continue;
-            if (stack.getType() == material) {
+            if (counts(stack, material)) {
                 total += stack.getAmount();
             } else if (stack.getType() == Material.BUNDLE && stack.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
                 for (ItemStack bStack : bundleMeta.getItems()) {
-                    if (bStack.getType() == material) {
+                    if (counts(bStack, material)) {
                         total += bStack.getAmount();
                     }
                 }
             }
         }
         return total;
+    }
+
+    /** Boss souls share the echo shard material but are not echo shards: they are never counted nor trimmed. */
+    private static boolean counts(ItemStack stack, Material material) {
+        return stack.getType() == material && !BossSoulItem.isSoul(stack);
     }
 
     public int overflow(ItemStack[] contents, Material material) {
@@ -60,7 +66,7 @@ public final class InventoryLimitService {
             ItemStack stack = contents[i];
             if (stack == null) continue;
 
-            if (stack.getType() == material) {
+            if (counts(stack, material)) {
                 int taken = Math.min(stack.getAmount(), remaining);
                 int nextAmount = stack.getAmount() - taken;
                 remaining -= taken;
@@ -85,7 +91,7 @@ public final class InventoryLimitService {
                     boolean changed = false;
                     for (int j = bundledItems.size() - 1; j >= 0 && remaining > 0; j--) {
                         ItemStack bStack = bundledItems.get(j);
-                        if (bStack.getType() == material) {
+                        if (counts(bStack, material)) {
                             int taken = Math.min(bStack.getAmount(), remaining);
                             int nextAmount = bStack.getAmount() - taken;
                             remaining -= taken;
@@ -119,11 +125,11 @@ public final class InventoryLimitService {
         Map<Material, Integer> counts = new java.util.HashMap<>();
         if (stack == null) return counts;
         
-        if (isLimited(stack.getType())) {
+        if (isLimited(stack.getType()) && !BossSoulItem.isSoul(stack)) {
             counts.put(stack.getType(), stack.getAmount());
         } else if (stack.getType() == Material.BUNDLE && stack.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
             for (ItemStack bStack : bundleMeta.getItems()) {
-                if (isLimited(bStack.getType())) {
+                if (isLimited(bStack.getType()) && !BossSoulItem.isSoul(bStack)) {
                     counts.put(bStack.getType(), counts.getOrDefault(bStack.getType(), 0) + bStack.getAmount());
                 }
             }

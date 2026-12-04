@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mobscaling;
 
+import dev.linqfy.bigCasares.modules.donpollos.DonPollosEntityFactory;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.*;
@@ -156,6 +157,11 @@ public class MobScalingMutations implements Listener {
     private void applyMutation(LivingEntity entity, String mutationId) {
         entity.getPersistentDataContainer().set(mutationKey, PersistentDataType.STRING, mutationId);
         activeMutants.put(entity, mutationId);
+    }
+
+    private boolean isDonPollo(Entity entity) {
+        return entity.getPersistentDataContainer().has(
+            new NamespacedKey(mutationKey.getNamespace(), DonPollosEntityFactory.VARIANT_KEY), PersistentDataType.STRING);
     }
 
     private String getMutation(Entity entity) {
@@ -683,6 +689,11 @@ public class MobScalingMutations implements Listener {
         Entity entity = event.getRightClicked();
         String mutation = getMutation(entity);
         if ("SCAMMER".equals(mutation) && entity instanceof Villager villager) {
+            if (isDonPollo(villager)) {
+                // marked before Don Pollos were excluded: drop the mark and let the click reach its menu
+                villager.getPersistentDataContainer().remove(mutationKey);
+                return;
+            }
             event.setCancelled(true);
             Player player = event.getPlayer();
             

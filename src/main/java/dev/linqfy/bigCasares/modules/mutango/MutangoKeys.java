@@ -18,6 +18,8 @@ final class MutangoKeys {
     final NamespacedKey wins;
     /** En cada entidad de la pelea: con que nivel salio. */
     final NamespacedKey level;
+    /** Nivel de equipo (Toffy, de 0 a 1) con el que empezo la pelea, guardado como el nivel. */
+    final NamespacedKey gear;
     /** En cada entidad de una pelea: el id de su pelea. */
     final NamespacedKey fight;
     /** En cada Mutango: la fase de la pelea (1 o 2). En Neguechen: 3 mientras esta peleando. */
@@ -43,6 +45,7 @@ final class MutangoKeys {
         summon = new NamespacedKey(plugin, "invocado");
         wins = new NamespacedKey(plugin, "neguechen_ganadas");
         level = new NamespacedKey(plugin, "nivel");
+        gear = new NamespacedKey(plugin, "nivel_equipo");
         fight = new NamespacedKey(plugin, "pelea");
         phase = new NamespacedKey(plugin, "fase");
         downed = new NamespacedKey(plugin, "caido");

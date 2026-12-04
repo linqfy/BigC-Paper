@@ -21,6 +21,16 @@ class DonPollosBossDifficultyTest {
     }
 
     @Test
+    void theGearLevelMultipliesWhatTheWinsGive() {
+        DonPollosBossDifficulty geared = new DonPollosBossDifficulty(2, 1.0);
+        assertEquals(3.0, geared.factor(), 1e-9, "2 victorias (x2) con el kit completo (x1.5)");
+        assertEquals(42.0, geared.damage(14), 1e-9);
+        assertEquals(1.5, new DonPollosBossDifficulty(0, 1.0).factor(), 1e-9, "la primera vez tambien cuenta el equipo");
+        assertEquals(2.0, new DonPollosBossDifficulty(2).factor(), 1e-9, "sin equipo, igual que antes");
+        assertEquals(0.0, new DonPollosBossDifficulty(0, -1).gear());
+    }
+
+    @Test
     void eachWinMakesItFiftyPercentStronger() {
         assertEquals(1.5, new DonPollosBossDifficulty(1).factor());
         assertEquals(2.0, AFTER_TWO.factor());

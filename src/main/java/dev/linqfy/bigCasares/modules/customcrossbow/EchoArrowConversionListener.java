@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -35,7 +36,7 @@ public final class EchoArrowConversionListener implements Listener {
             return;
         }
         ItemStack stack = event.getItem().getItemStack();
-        if (stack.getType() != Material.ECHO_SHARD) {
+        if (stack.getType() != Material.ECHO_SHARD || BossSoulItem.isSoul(stack)) {
             return;
         }
         int accepted = Math.min(stack.getAmount(), Math.max(0, maxArrows - count(player)));
@@ -83,7 +84,7 @@ public final class EchoArrowConversionListener implements Listener {
         boolean changed = false;
         for (int index = 0; index < storage.length; index++) {
             ItemStack stack = storage[index];
-            if (stack == null || stack.getType() != Material.ECHO_SHARD) {
+            if (stack == null || stack.getType() != Material.ECHO_SHARD || BossSoulItem.isSoul(stack)) {
                 continue;
             }
             int accepted = Math.min(stack.getAmount(), Math.max(0, maxArrows - current));
@@ -103,7 +104,7 @@ public final class EchoArrowConversionListener implements Listener {
             player.getInventory().setStorageContents(storage);
         }
         ItemStack offhand = player.getInventory().getItemInOffHand();
-        if (offhand.getType() == Material.ECHO_SHARD) {
+        if (offhand.getType() == Material.ECHO_SHARD && !BossSoulItem.isSoul(offhand)) {
             int accepted = Math.min(offhand.getAmount(), Math.max(0, maxArrows - current));
             player.getInventory().setItemInOffHand(accepted > 0 ? echoArrow.createItemStack(accepted) : null);
             int overflow = offhand.getAmount() - accepted;

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mobscaling;
 
+import dev.linqfy.bigCasares.modules.donpollos.DonPollosEntityFactory;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -35,6 +36,7 @@ public class MobScalingListener implements Listener {
     private final NamespacedKey shopNpcKey;
     private final NamespacedKey nexusKey;
     private final NamespacedKey tombstoneKey;
+    private final NamespacedKey donPolloKey;
     private final MobScalingMutations mutations;
 
     MobScalingListener(JavaPlugin plugin, MobScalingSettings settings, MobScalingMutations mutations) {
@@ -55,6 +57,7 @@ public class MobScalingListener implements Listener {
         this.shopNpcKey = key(plugin, "shop_npc_id");
         this.nexusKey = key(plugin, "nexus_id");
         this.tombstoneKey = key(plugin, "tombstone_id");
+        this.donPolloKey = key(plugin, DonPollosEntityFactory.VARIANT_KEY);
         this.mutations = mutations;
     }
 
@@ -104,6 +107,11 @@ public class MobScalingListener implements Listener {
         if (pdc.has(pveBossKey, PersistentDataType.STRING)
                 || pdc.has(sahurBossKey, PersistentDataType.STRING)
                 || pdc.has(sahurBatKey, PersistentDataType.STRING)) {
+            return true;
+        }
+
+        // Don Pollos are villager NPCs: mutating one would turn it into a scammer
+        if (pdc.has(donPolloKey, PersistentDataType.STRING)) {
             return true;
         }
 

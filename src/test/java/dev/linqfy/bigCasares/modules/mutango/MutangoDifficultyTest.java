@@ -10,6 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MutangoDifficultyTest {
 
     @Test
+    void theGearLevelMultipliesWhatTheWinsGive() {
+        assertEquals(3.0, new MutangoDifficulty(3, 1.0).factor(), 1e-9, "3 victorias (x2) con el kit completo (x1.5)");
+        assertEquals(1.25, new MutangoDifficulty(0, 0.5).factor(), 1e-9);
+        assertEquals(1024.0, new MutangoDifficulty(1000, 1.0).health(300.0), "el tope de vida no cambia");
+        assertEquals(0.5, new MutangoDifficulty(10, 1.0).speed(0.25), 1e-9, "la velocidad sigue sin pasar del doble");
+        assertEquals(2.0, new MutangoDifficulty(3).factor(), 1e-9, "sin equipo, igual que antes");
+    }
+
+    @Test
     void laPrimeraVezEsComoSiempre() {
         MutangoDifficulty normal = new MutangoDifficulty(0);
         assertEquals(1.0, normal.factor());

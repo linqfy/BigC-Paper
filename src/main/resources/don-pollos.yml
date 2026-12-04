@@ -49,7 +49,7 @@ ciudades:
 # Don Pollo Boss: solo aparece con /donpollo boss. Estatua de Don Pollo sobre un auto que embiste
 # y tira dos rayos laser por los ojos.
 boss:
-  health: 600
+  health: 200
   scale: 1.8                  # tamano (agranda modelo y hitbox)
   melee-damage: 14            # dano al embestir
   laser-damage: 3             # dano de cada pulso del laser (pega varias veces por rafaga)

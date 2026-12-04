@@ -40,6 +40,8 @@ final class DonPollosBoss {
     final Set<UUID> cubeViewers = new HashSet<>();
     final List<DonPollosBossPit> pits = new ArrayList<>();
     DonPollosBossDifficulty difficulty = new DonPollosBossDifficulty(0);
+    /** Jugadores a los que ya se les midio el equipo en esta pelea (en memoria: tras un reinicio se mide de nuevo). */
+    final Set<UUID> gearChecked = new HashSet<>();
     /** Tick desde el que no hay nadie en ningun cubo, o -1 (para cerrar las Batallas del Cubo abandonadas). */
     long cubeEmptySince = -1;
     /** Turno para repartir los bichos entre los jugadores que estan en un cubo. */

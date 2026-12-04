@@ -17,11 +17,13 @@ public final class DonPollosEntityFactory {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
     private static final double VILLAGER_SPEED = 0.5;
+    /** The mark every Don Pollo villager carries, for modules that must leave them alone. */
+    public static final String VARIANT_KEY = "don_pollo_variant";
 
     private final NamespacedKey variantKey;
 
     public DonPollosEntityFactory(JavaPlugin plugin) {
-        this.variantKey = new NamespacedKey(plugin, "don_pollo_variant");
+        this.variantKey = new NamespacedKey(plugin, VARIANT_KEY);
     }
 
     public Villager spawn(Location location, DonPollosVariantSettings settings) {

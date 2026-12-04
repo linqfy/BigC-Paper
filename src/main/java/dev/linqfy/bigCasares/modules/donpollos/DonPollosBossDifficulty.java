@@ -1,10 +1,13 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
+
 /**
  * Que tan fuerte sale el Don Pollo Boss (sin Bukkit). level = cuantas veces ya le gano el jugador que lo invoco.
  * Cada victoria suma un 50%: pega mas, ataca mas seguido, invoca mas bichos y los bichos son mas rapidos y pegan mas.
+ * gear = nivel de equipo (Toffy) del jugador mas equipado, de 0 a 1: lo multiplica hasta un 50% mas.
  */
-record DonPollosBossDifficulty(int level) {
+record DonPollosBossDifficulty(int level, double gear) {
 
     /** Cuanto mas fuerte por cada victoria anterior. */
     static final double STEP = 0.5;
@@ -15,10 +18,15 @@ record DonPollosBossDifficulty(int level) {
 
     DonPollosBossDifficulty {
         level = Math.max(0, level);
+        gear = ToffyBossGear.clamp(gear);
+    }
+
+    DonPollosBossDifficulty(int level) {
+        this(level, 0.0);
     }
 
     double factor() {
-        return 1 + STEP * level;
+        return (1 + STEP * level) * ToffyBossGear.factor(gear);
     }
 
     double damage(double base) {
@@ -63,6 +71,10 @@ record DonPollosBossDifficulty(int level) {
     }
 
     /** Lo que se le dice al que lo invoca. */
+    static String summonMessage(int wins, double gear) {
+        return summonMessage(wins) + ToffyBossGear.note(gear);
+    }
+
     static String summonMessage(int wins) {
         if (wins <= 0) {
             return "§4Todavia no le ganaste nunca a Don Pollo.";

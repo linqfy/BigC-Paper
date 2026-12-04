@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.donpollos;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -67,6 +68,8 @@ final class DonPollosBossManager implements Listener {
     private final NamespacedKey bossKey;
     /** Dificultad con la que salio este boss (victorias de quien lo invoco). */
     private final NamespacedKey difficultyKey;
+    /** Nivel de equipo (Toffy, de 0 a 1) con el que salio el boss: queda guardado igual que la dificultad. */
+    private final NamespacedKey gearKey;
     private final DonPollosBossMinions minions;
     private final Map<UUID, DonPollosBoss> bosses = new HashMap<>();
     private final DonPollosBossAttacks attacks;
@@ -85,6 +88,7 @@ final class DonPollosBossManager implements Listener {
         this.settings = settings;
         this.bossKey = new NamespacedKey(plugin, "don_pollo_boss");
         this.difficultyKey = new NamespacedKey(plugin, "boss_dificultad");
+        this.gearKey = new NamespacedKey(plugin, DonPollosBossDefeat.GEAR_KEY);
         this.minions = new DonPollosBossMinions(plugin, binder, settings);
         this.terrain = new DonPollosBossTerrain(bosses, protection, player -> {
             player.sendActionBar(LEGACY.deserialize("§cNo hay escape del cubo hasta ganar las Batallas del Cubo"));
@@ -188,14 +192,17 @@ final class DonPollosBossManager implements Listener {
     Ravager spawn(Location location, int summonerWins, Player summonerIfOnline) {
         int level = DonPollosBossLevels.levelAt(location, summonerWins, location.getWorld().getPlayers(),
             defeat.winsKey(), BAR_RADIUS);
-        return spawnAtLevel(location, level, summonerIfOnline);
+        double gear = DonPollosBossLevels.gearAt(location, summonerIfOnline, location.getWorld().getPlayers(), BAR_RADIUS,
+            player -> ToffyBossGear.of(plugin, player));
+        return spawnAtLevel(location, level, gear, summonerIfOnline);
     }
 
-    private Ravager spawnAtLevel(Location location, int level, Player summoner) {
-        DonPollosBossDifficulty difficulty = new DonPollosBossDifficulty(level);
+    private Ravager spawnAtLevel(Location location, int level, double gear, Player summoner) {
+        DonPollosBossDifficulty difficulty = new DonPollosBossDifficulty(level, gear);
         Ravager ravager = location.getWorld().spawn(location, Ravager.class, boss -> {
             boss.getPersistentDataContainer().set(bossKey, PersistentDataType.BYTE, (byte) 1);
             boss.getPersistentDataContainer().set(difficultyKey, PersistentDataType.INTEGER, level);
+            boss.getPersistentDataContainer().set(gearKey, PersistentDataType.DOUBLE, difficulty.gear());
             boss.customName(LEGACY.deserialize("§4§lDon Pollo Boss"));
             boss.setCustomNameVisible(false);
             boss.setPersistent(true);
@@ -212,7 +219,7 @@ final class DonPollosBossManager implements Listener {
         sounds.play(ravager);
         ravager.getWorld().playSound(ravager.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 2f, 0.7f);
         if (summoner != null) {
-            summoner.sendMessage(LEGACY.deserialize(DonPollosBossDifficulty.summonMessage(level)));
+            summoner.sendMessage(LEGACY.deserialize(DonPollosBossDifficulty.summonMessage(level, difficulty.gear())));
         }
         return ravager;
     }
@@ -231,7 +238,8 @@ final class DonPollosBossManager implements Listener {
         DonPollosBoss boss = new DonPollosBoss(ravager);
         boss.bar = bar;
         boss.difficulty = new DonPollosBossDifficulty(
-            ravager.getPersistentDataContainer().getOrDefault(difficultyKey, PersistentDataType.INTEGER, 0));
+            ravager.getPersistentDataContainer().getOrDefault(difficultyKey, PersistentDataType.INTEGER, 0),
+            ravager.getPersistentDataContainer().getOrDefault(gearKey, PersistentDataType.DOUBLE, 0.0));
         ravager.setGravity(true);
         ravager.setAI(true);
         attacks.setInflate(ravager, 0);
