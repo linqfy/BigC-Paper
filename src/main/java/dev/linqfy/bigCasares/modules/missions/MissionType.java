@@ -24,5 +24,11 @@ public enum MissionType {
     KILL_SAME_TEAMMATE,
     WHISPER_SAME_PLAYER,
     BREAK_CURSED_HELMET,
-    HORSE_JUMP_COUNT
+    HORSE_JUMP_COUNT,
+    /** Matar mobs de las mazmorras miticas (params: culture, mobs). */
+    MYTHIC_MOB_KILL,
+    /** Derrotar jefes miticos pegandoles (params: culture, boss). */
+    MYTHIC_BOSS_KILL,
+    /** Matar mobs miticos en mazmorras distintas: cada mazmorra cuenta una vez. */
+    MYTHIC_DUNGEON_SET
 }

@@ -1,6 +1,9 @@
 package dev.linqfy.bigCasares.modules.missions;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.modules.mythicdungeons.MythicBossDefeatedEvent;
+import dev.linqfy.bigCasares.modules.mythicdungeons.MythicCulture;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -39,6 +42,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public final class MissionListener implements Listener {
 
@@ -46,11 +50,14 @@ public final class MissionListener implements Listener {
 
     private final MissionModule module;
     private final NamespacedKey customEntityKey;
+    private final NamespacedKey mythicMobKey;
     private final BukkitRuntimeRegistrations registrations;
 
     public MissionListener(MissionModule module, Plugin plugin, BukkitRuntimeRegistrations registrations) {
         this.module = module;
         this.customEntityKey = new NamespacedKey(plugin, "custom_entity");
+        // la marca que las mazmorras miticas ponen en sus mobs (MythicKeys)
+        this.mythicMobKey = new NamespacedKey(plugin, "mythic_mob");
         this.registrations = registrations;
     }
 
@@ -175,6 +182,7 @@ public final class MissionListener implements Listener {
             module.completeMobKillMission(killer, victim.getType().name(), weapon);
         }
         module.recordTargetEvent(killer, MissionType.KILL_TARGET, targetNames(victim));
+        recordMythicKill(killer, victim);
         module.recordOutboundProgress(
             killer,
             MissionType.KILL_ENTITY_IN_BIOME,
@@ -182,6 +190,28 @@ public final class MissionListener implements Listener {
             0.0,
             event.getEntityType().name()
         );
+    }
+
+    private void recordMythicKill(Player killer, Entity victim) {
+        String mobId = victim.getPersistentDataContainer().get(mythicMobKey, PersistentDataType.STRING);
+        if (mobId == null) {
+            return;
+        }
+        String cultureId = MythicCulture.ofMob(mobId).map(MythicCulture::id).orElse(null);
+        module.incrementWhere(killer, MissionType.MYTHIC_MOB_KILL,
+            definition -> MythicMissionRules.countsMob(definition.params(), mobId, cultureId), 1);
+        if (cultureId != null) {
+            module.markWhere(killer, MissionType.MYTHIC_DUNGEON_SET,
+                definition -> MythicMissionRules.countsMob(definition.params(), mobId, cultureId), cultureId);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onMythicBossDefeated(MythicBossDefeatedEvent event) {
+        for (UUID participant : event.participants()) {
+            module.creditEvenIfOffline(participant, MissionType.MYTHIC_BOSS_KILL,
+                definition -> MythicMissionRules.countsBoss(definition.params(), event.bossId(), event.cultureId()));
+        }
     }
 
     @EventHandler(ignoreCancelled = true)

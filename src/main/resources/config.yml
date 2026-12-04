@@ -76,6 +76,8 @@ modules:
     enabled: true
   elytra-failure:
     enabled: true
+  mythic-dungeons:
+    enabled: true
   auth-system:
     enabled: true
   humillacion:
@@ -2130,6 +2132,143 @@ mission-system:
       enabled: true
       params:
         entity: HORSE
+    daily-myth-greek:
+      scope: daily
+      title: "Laberinto griego"
+      description: "Mata 3 minotauros en la mazmorra griega."
+      type: MYTHIC_MOB_KILL
+      goal: 3
+      reward: 700.0
+      weight: 1
+      enabled: true
+      params:
+        culture: greek
+        mobs: minotaur
+    daily-myth-norse:
+      scope: daily
+      title: "Descanso de los draugr"
+      description: "Mata 10 draugr en la mazmorra nórdica."
+      type: MYTHIC_MOB_KILL
+      goal: 10
+      reward: 650.0
+      weight: 1
+      enabled: true
+      params:
+        culture: norse
+        mobs: draugr
+    daily-myth-medieval:
+      scope: daily
+      title: "Limpieza de goblins"
+      description: "Mata 12 goblins o kobolds en la mazmorra medieval."
+      type: MYTHIC_MOB_KILL
+      goal: 12
+      reward: 600.0
+      weight: 1
+      enabled: true
+      params:
+        culture: medieval
+        mobs: "goblin,kobold"
+    daily-myth-egyptian:
+      scope: daily
+      title: "Vendas sueltas"
+      description: "Mata 10 momias en la mazmorra egipcia."
+      type: MYTHIC_MOB_KILL
+      goal: 10
+      reward: 650.0
+      weight: 1
+      enabled: true
+      params:
+        culture: egyptian
+        mobs: mummy
+    daily-myth-mesopotamian:
+      scope: daily
+      title: "Bajada al Kur"
+      description: "Mata 8 galla en la mazmorra mesopotámica."
+      type: MYTHIC_MOB_KILL
+      goal: 8
+      reward: 700.0
+      weight: 1
+      enabled: true
+      params:
+        culture: mesopotamian
+        mobs: galla
+    daily-myth-japanese:
+      scope: daily
+      title: "Cazador de oni"
+      description: "Mata 6 oni en la mazmorra japonesa."
+      type: MYTHIC_MOB_KILL
+      goal: 6
+      reward: 700.0
+      weight: 1
+      enabled: true
+      params:
+        culture: japanese
+        mobs: oni
+    daily-myth-mesoamerican:
+      scope: daily
+      title: "Murciélagos de Xibalbá"
+      description: "Mata 10 murciélagos camazotz en la mazmorra mesoamericana."
+      type: MYTHIC_MOB_KILL
+      goal: 10
+      reward: 650.0
+      weight: 1
+      enabled: true
+      params:
+        culture: mesoamerican
+        mobs: camazotz_bat
+    daily-myth-arabian:
+      scope: daily
+      title: "Lámpara vacía"
+      description: "Mata 5 djinn en la mazmorra árabe."
+      type: MYTHIC_MOB_KILL
+      goal: 5
+      reward: 750.0
+      weight: 1
+      enabled: true
+      params:
+        culture: arabian
+        mobs: djinn
+    daily-myth-andean:
+      scope: daily
+      title: "La Salamanca"
+      description: "Mata 12 criaturas de la Salamanca en la mazmorra sudamericana."
+      type: MYTHIC_MOB_KILL
+      goal: 12
+      reward: 700.0
+      weight: 1
+      enabled: true
+      params:
+        culture: andean
+    weekly-myth-boss:
+      scope: weekly
+      title: "Matadioses"
+      description: "Quedá entre los 3 que más daño le hagan a un jefe mítico."
+      type: MYTHIC_BOSS_KILL
+      goal: 1
+      reward: 4000.0
+      weight: 1
+      enabled: true
+      params: {}
+    weekly-myth-hunter-100:
+      scope: weekly
+      title: "Exterminador mítico"
+      description: "Mata 100 mobs de las mazmorras míticas."
+      type: MYTHIC_MOB_KILL
+      goal: 100
+      reward: 3000.0
+      weight: 1
+      enabled: true
+      params: {}
+    weekly-myth-pilgrim:
+      scope: weekly
+      title: "Peregrino de los mitos"
+      description: "Mata mobs en 4 mazmorras míticas distintas."
+      type: MYTHIC_DUNGEON_SET
+      goal: 4
+      reward: 3500.0
+      weight: 1
+      enabled: true
+      params: {}
 
 bounty-system:
   economy:

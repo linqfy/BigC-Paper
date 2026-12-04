@@ -58,6 +58,9 @@ commands:
     description: Mutango Boss (spawn, fases, ruinas, santuario y premios)
     usage: /<command> [quitar|atacar|fase|ruinas|santuario|premios]
     permission: bigcasares.mutango.admin
+  mazmorra:
+    description: Mazmorras míticas (créditos; los admins dan items, crean mobs y jefes, limpian, ven info y localizan)
+    usage: /<command> <creditos|dar <fragmento|invocador> <cultura> [jugador] [cantidad]|mob <id|cultura> [mazmorra]|jefe <cultura>|quitar|info|localizar <cultura>>
   caichet:
     description: Cai chet (objetos, viajes entre el desierto, el hotel y el Sueno, y el tren)
     usage: /<command> <give <objeto> [cantidad]|entidad <sonrisa|666|juancarlos|arana|payaso>|tp|tren [aqui]|hotel|sueno|pozo>
@@ -218,6 +221,12 @@ permissions:
   bigcasares.donpollos.admin:
     description: Manage Don Pollos (spawn, boss, cities, dances and items)
     default: op
+  bigcasares.mythicdungeons.admin:
+    description: Manage the mythic dungeons (items, mobs, bosses, cleanup and locate)
+    default: op
+  bigcasares.mythicdungeons.credits:
+    description: See the credits of the mythic dungeons with /mazmorra creditos
+    default: true
   bigcasares.anticheat.bypass:
     description: Skip BigCasares movement and combat checks (not granted to operators by default)
     default: false
@@ -265,6 +274,7 @@ permissions:
       bigcasares.donpollos.admin: true
       bigcasares.netherita.admin: true
       bigcasares.mutango.admin: true
+      bigcasares.mythicdungeons.admin: true
       bigcasares.caichet.admin: true
       bigcasares.jeremy.start: true
       bigcasares.jeremy.stop: true

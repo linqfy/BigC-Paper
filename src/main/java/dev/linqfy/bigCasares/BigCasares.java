@@ -51,6 +51,7 @@ import dev.linqfy.bigCasares.modules.toffy.ToffySettings;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
 import dev.linqfy.bigCasares.modules.caichet.CaiChetModule;
 import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
+import dev.linqfy.bigCasares.modules.mythicdungeons.MythicDungeonsModule;
 import dev.linqfy.bigCasares.modules.celular.CelularModule;
 import dev.linqfy.bigCasares.modules.mobscaling.MobScalingModule;
 import dev.linqfy.bigCasares.modules.grapplinghook.GrapplingHookModule;
@@ -123,6 +124,7 @@ public final class BigCasares extends JavaPlugin {
     private ToffySettings lastToffySettings;
     private DonPollosModule donPollosModule;
     private MutangoModule mutangoModule;
+    private MythicDungeonsModule mythicDungeonsModule;
     private CaiChetModule caiChetModule;
     private CelularModule celularModule;
     private CasinoModule casinoModule;
@@ -282,6 +284,10 @@ public final class BigCasares extends JavaPlugin {
 
     public MutangoModule getMutangoModule() {
         return mutangoModule;
+    }
+
+    public MythicDungeonsModule getMythicDungeonsModule() {
+        return mythicDungeonsModule;
     }
 
     public CaiChetModule getCaiChetModule() {
@@ -470,6 +476,8 @@ public final class BigCasares extends JavaPlugin {
                 && resourcePackModule.service().map(service -> service.hasLoadedPack(playerId)).orElse(false),
             javaModels
         );
+        this.mythicDungeonsModule = new MythicDungeonsModule(
+            this, javaModels, pveBossModule, customItemRegistry, this::resolveClientPlatform);
         this.forexModule = new ForexModule(this, new TeamServiceForexTeams(() -> teamModule == null
             ? Optional.empty() : teamModule.service()));
         ForexModule forex = forexModule;
@@ -557,6 +565,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(auctionHouseModule);
         moduleManager.register(netheriteQuestModule);
         moduleManager.register(pveBossModule);
+        moduleManager.register(mythicDungeonsModule);
         moduleManager.register(geyserIntegrationModule);
         moduleManager.register(moderationModule);
         moduleManager.register(serverControlModule);
@@ -742,6 +751,7 @@ public final class BigCasares extends JavaPlugin {
         teamModule = null;
         nexusModule = null;
         pveBossModule = null;
+        mythicDungeonsModule = null;
         netheriteQuestModule = null;
         geyserIntegrationModule = null;
         airdropModule = null;
