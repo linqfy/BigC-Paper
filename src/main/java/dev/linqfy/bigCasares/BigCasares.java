@@ -62,6 +62,7 @@ import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestModule;
 import dev.linqfy.bigCasares.modules.nexus.NexusModule;
 import dev.linqfy.bigCasares.modules.pveboss.PveBossModule;
 import dev.linqfy.bigCasares.modules.resourcepack.ResourcePackModule;
+import dev.linqfy.bigCasares.modules.legendary.LegendaryWeaponsModule;
 import dev.linqfy.bigCasares.modules.schizophrenia.SchizophreniaModule;
 import dev.linqfy.bigCasares.modules.shop.ShopModule;
 import dev.linqfy.bigCasares.modules.tideframe.TideframeUiModule;
@@ -516,6 +517,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(new DupeRestoreModule(this));
         moduleManager.register(tideframeUiModule);
         moduleManager.register(itemCatalogModule);
+        moduleManager.register(new LegendaryWeaponsModule(this));
         moduleManager.register(new CopperAppleModule(this));
         moduleManager.register(new SmokeBombModule(this));
         moduleManager.register(new CustomCrossbowModule(this));
