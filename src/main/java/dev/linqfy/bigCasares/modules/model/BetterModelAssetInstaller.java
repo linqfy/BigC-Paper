@@ -53,7 +53,16 @@ public final class BetterModelAssetInstaller {
     private static final List<String> SIFT_MODEL_KEYS = List.of("the_sift_blub", "the_sift_blub_tamed", "the_sift_singer",
         "the_sift_rift", "the_sift_rift_overworld", "the_sift_sifter", "the_sift_echo_golem", "the_sift_dark_sniffer");
 
+    private static final List<String> JEREMY_ASSETS = List.of("bigcasares_jeremy.bbmodel");
+
+    private static final List<String> JEREMY_MODEL_KEYS = List.of("bigcasares_jeremy");
+
     private BetterModelAssetInstaller() { }
+
+    /** Installs Jeremy's two-wheeled robot (its texture is embedded in the model). */
+    public static void installJeremyModel(JavaPlugin plugin) {
+        install(plugin, JEREMY_ASSETS, JEREMY_MODEL_KEYS, "Jeremy");
+    }
 
     public static void installSahurModels(JavaPlugin plugin) {
         install(plugin, SAHUR_ASSETS, SAHUR_MODEL_KEYS, "Sahur");

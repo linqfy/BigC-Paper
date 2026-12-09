@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -158,7 +159,7 @@ public final class AirdropModule implements PluginModule {
                         + " §7en camino en X: " + pos.x() + " Z: " + pos.z()
             );
             for (Player player : world.getPlayers()) {
-                player.sendTitle("§6✈ §lAIRDROP", data.quality().color() + data.quality().displayName()
+                TitleSlot.send(player, "§6✈ §lAIRDROP", data.quality().color() + data.quality().displayName()
                     + " §7- " + data.type().displayName(), 10, 45, 10);
                 player.playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 0.9f);
             }

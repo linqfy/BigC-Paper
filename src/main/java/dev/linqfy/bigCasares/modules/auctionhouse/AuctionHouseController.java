@@ -20,6 +20,8 @@ final class AuctionHouseController {
     private final AuctionMenus menus;
     private final NamespacedKey receiptKey;
     private final NamespacedKey listingReceiptKey;
+    /** The full-screen panels, when the tideframe-ui module offers them; the chest menus otherwise. */
+    private AuctionPanels panels;
 
     AuctionHouseController(Plugin plugin, Server server, AuctionHouseService<ItemStack> service, AuctionMenus menus) {
         this.server = server;
@@ -35,6 +37,23 @@ final class AuctionHouseController {
 
     AuctionMenus menus() {
         return menus;
+    }
+
+    AuctionPanels panels() {
+        return panels;
+    }
+
+    void panels(AuctionPanels panels) {
+        this.panels = panels;
+    }
+
+    /** The browse screen: the panel for a Java player with the pack, otherwise the chest menu. */
+    void openBrowse(Player player) {
+        if (panels == null || !panels.openBrowse(player)) menus.openBrowse(player, 0);
+    }
+
+    void openMine(Player player) {
+        if (panels == null || !panels.openMine(player)) menus.openMine(player);
     }
 
     void sell(Player player, long price) {
@@ -74,11 +93,11 @@ final class AuctionHouseController {
             case PRICE_TOO_HIGH -> player.sendMessage("§cEl precio máximo es "
                 + AuctionFormat.money(service.settings().maxPrice()) + ".");
             case TOO_MANY_LISTINGS -> player.sendMessage("§cYa tenés "
-                + service.settings().maxListingsPerPlayer() + " subastas publicadas. Retirá alguna con /ah mis.");
+                + service.settings().maxListingsPerPlayer() + " publicaciones. Retirá alguna con /ah mis.");
         }
     }
 
-    void buy(Player player, long listingId) {
+    AuctionHouseService.BuyStatus buy(Player player, long listingId) {
         AuctionHouseService.BuyResult<ItemStack> result = service.buy(player.getUniqueId(), listingId);
         AuctionListing<ItemStack> listing = result.listing();
         switch (result.status()) {
@@ -93,22 +112,23 @@ final class AuctionHouseController {
                         + ". Recibiste §f" + AuctionFormat.money(payout) + "§a.");
                 }
             }
-            case NOT_FOUND -> player.sendMessage("§cEsa subasta ya no está disponible.");
-            case OWN_LISTING -> player.sendMessage("§cNo podés comprar tu propia subasta.");
+            case NOT_FOUND -> player.sendMessage("§cEsa publicación ya no está disponible.");
+            case OWN_LISTING -> player.sendMessage("§cNo podés comprar tu propia publicación.");
             case INSUFFICIENT_FUNDS -> player.sendMessage("§cNo tenés suficiente dinero. Cuesta "
                 + AuctionFormat.money(listing.price()) + ".");
             case PAYMENT_PENDING -> player.sendMessage("§cEl pago quedó pendiente de revisión. Contactá a un administrador.");
             case PAYMENT_FAILED -> player.sendMessage("§cNo se pudo completar el pago. Intentá de nuevo.");
         }
+        return result.status();
     }
 
     void cancel(Player player, long listingId) {
         Optional<ItemStack> item = service.cancel(player.getUniqueId(), listingId);
         if (item.isEmpty()) {
-            player.sendMessage("§cEsa subasta ya no está disponible.");
+            player.sendMessage("§cEsa publicación ya no está disponible.");
             return;
         }
-        player.sendMessage("§eRetiraste " + describe(item.get()) + " de la casa de subastas.");
+        player.sendMessage("§eRetiraste " + describe(item.get()) + " del mercado.");
         claim(player);
     }
 
@@ -148,7 +168,7 @@ final class AuctionHouseController {
                 if (receipt.inventoryAfter() != null && PlayerDataCheckpoint.contains(player, receiptKey, receipt.receiptId())) {
                     PlayerDataCheckpoint.confirm(player, receiptKey, receipt.receiptId());
                     service.finishClaim(player.getUniqueId());
-                    player.sendMessage("§aSe confirmó tu entrega pendiente de la casa de subastas.");
+                    player.sendMessage("§aSe confirmó tu entrega pendiente del mercado.");
                 } else {
                     player.sendMessage("§cTenés una entrega pendiente de revisión. Contactá a un administrador.");
                 }
@@ -167,7 +187,7 @@ final class AuctionHouseController {
                 if (hold.inventoryAfter() != null && PlayerDataCheckpoint.contains(player, listingReceiptKey, hold.receiptId())) {
                     PlayerDataCheckpoint.confirm(player, listingReceiptKey, hold.receiptId());
                     service.finishListing(pending.getKey());
-                    player.sendMessage("§aSe confirmó tu publicación pendiente en la casa de subastas.");
+                    player.sendMessage("§aSe confirmó tu publicación pendiente en el mercado.");
                 } else {
                     player.sendMessage("§cTenés una publicación pendiente de revisión. Contactá a un administrador.");
                 }

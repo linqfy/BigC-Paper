@@ -61,28 +61,14 @@ class AcidRainFeedbackSettingsTest {
     }
 
     @Test
-    void bossBarColorFollowsStormStateByDefault() {
-        AcidRainBossBarSettings bossBar = AcidRainBossBarSettings.defaults();
-
-        assertEquals("YELLOW", bossBar.colorFor(AcidRainState.WARNING));
-        assertEquals("RED", bossBar.colorFor(AcidRainState.ACTIVE));
-        assertEquals("GREEN", bossBar.colorFor(AcidRainState.ENDING));
-        assertEquals("GREEN", bossBar.colorFor(AcidRainState.INACTIVE));
-    }
-
-    @Test
-    void loadsCustomBossBarColors() {
+    void anOldBossBarSectionIsIgnoredAndDoesNotInvalidateTheConfig() {
         YamlConfiguration yaml = new YamlConfiguration();
-        yaml.set("acid-rain.bossbar.colors.warning", "GOLD");
+        yaml.set("acid-rain.bossbar.enabled", true);
         yaml.set("acid-rain.bossbar.colors.active", "PURPLE");
 
         AcidRainConfigLoadResult result = AcidRainSettingsLoader.load(yaml);
 
         assertTrue(result.valid());
-        AcidRainBossBarSettings bossBar = result.settings().feedback().bossBar();
-        assertEquals("GOLD", bossBar.colorFor(AcidRainState.WARNING));
-        assertEquals("PURPLE", bossBar.colorFor(AcidRainState.ACTIVE));
-        assertEquals("GREEN", bossBar.colorFor(AcidRainState.ENDING));
     }
 
     @Test
@@ -100,5 +86,15 @@ class AcidRainFeedbackSettingsTest {
         yaml.set("acid-rain.impacts.enabled", false);
         result = AcidRainSettingsLoader.load(yaml);
         assertFalse(result.settings().feedback().impacts().enabled());
+    }
+
+    @Test
+    void anOldConfigThatTurnedTheActionBarOffStillGetsTheScreenHud() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("acid-rain.actionbar.enabled", false); // what main's config.yml shipped
+        assertTrue(AcidRainSettingsLoader.load(yaml).settings().feedback().actionBar().enabled());
+
+        yaml.set("acid-rain.screen-hud.enabled", false);
+        assertFalse(AcidRainSettingsLoader.load(yaml).settings().feedback().actionBar().enabled());
     }
 }

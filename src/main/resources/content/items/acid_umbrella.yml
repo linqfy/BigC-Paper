@@ -1,0 +1,26 @@
+id: acid_umbrella
+mechanic: acid-umbrella
+material: CARROT_ON_A_STICK
+item-model: bigcasares:acid_umbrella
+legacy-custom-model-data: 1025
+display:
+  translation-key: item.bigcasares.acid_umbrella
+  fallback-name: "Paraguas Antiácido"
+  lore:
+    - "§7En cualquier mano, la lluvia ácida"
+    - "§7no te toca: cuenta como techo."
+    - "§8Se gasta mientras te cubre."
+max-stack-size: 1
+components:
+  max-damage: 300
+recipe:
+  key: acid_umbrella_recipe
+  result-amount: 1
+  shape: ["LLL", " N ", " S "]
+  ingredients:
+    L: LEATHER
+    N: bigcasares:nitric_acid
+    S: STICK
+appearance:
+  java-item-definition: java/assets/bigcasares/items/acid_umbrella.json
+  bedrock-texture: bedrock/textures/item/acid_umbrella.png

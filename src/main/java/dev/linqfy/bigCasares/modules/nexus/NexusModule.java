@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.teams.Team;
 import dev.linqfy.bigCasares.modules.teams.TeamId;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -174,7 +175,7 @@ public final class NexusModule implements PluginModule {
                                         org.bukkit.entity.Player p = plugin.getServer().getPlayer(member);
                                         if (p != null && p.isOnline()) {
                                             p.playSound(p.getLocation(), org.bukkit.Sound.EVENT_MOB_EFFECT_RAID_OMEN, 1.0f, 1.0f);
-                                            p.sendTitle("", "§c¡Tú Nexus está bajo ataque!", 10, 70, 20);
+                                            TitleSlot.send(p, "", "§c¡Tú Nexus está bajo ataque!", 10, 70, 20);
                                         }
                                     }
                                 }

@@ -42,13 +42,13 @@ final class AuctionHouseListener implements Listener {
                     controller.service().find(listingId).ifPresentOrElse(
                         listing -> {
                             if (listing.seller().equals(player.getUniqueId())) {
-                                player.sendMessage("§7Es tu subasta. Retirala desde §f/ah mis§7.");
+                                player.sendMessage("§7Es tu publicación. Retirala desde §f/ah mis§7.");
                             } else {
                                 later(() -> menus.openConfirm(player, listing));
                             }
                         },
                         () -> {
-                            player.sendMessage("§cEsa subasta ya no está disponible.");
+                            player.sendMessage("§cEsa publicación ya no está disponible.");
                             later(() -> menus.openBrowse(player, holder.page()));
                         });
                 } else if (slot == AuctionMenus.SLOT_PREVIOUS && holder.page() > 0) {
@@ -106,7 +106,7 @@ final class AuctionHouseListener implements Listener {
         int waiting = controller.service().claims(event.getPlayer().getUniqueId()).size();
         if (waiting > 0) {
             event.getPlayer().sendMessage("§dTenés " + waiting
-                + " item(s) de la casa de subastas para reclamar: §f/ah reclamar");
+                + " item(s) del mercado para reclamar: §f/ah reclamar");
         }
     }
 

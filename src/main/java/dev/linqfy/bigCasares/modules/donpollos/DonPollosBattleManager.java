@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -127,7 +128,7 @@ final class DonPollosBattleManager implements Listener {
         salsero.setAI(false);
         face(salsero, player);
         player.showBossBar(bar);
-        player.showTitle(Title.title(text("§d§l¡A BAILAR!"), text("§7Copia los pasos que te pide el Salsero"),
+        TitleSlot.show(player, Title.title(text("§d§l¡A BAILAR!"), text("§7Copia los pasos que te pide el Salsero"),
             Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2200), Duration.ofMillis(400))));
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
         player.sendMessage("§d¡Batalla de baile! §7Hace el paso que aparece en pantalla (W/A/S/D, saltar o agacharte). "
@@ -266,13 +267,13 @@ final class DonPollosBattleManager implements Listener {
             case PROMPT -> {
                 DonPollosDanceMove move = battle.current();
                 long stay = Math.max(1, battle.windowTicks() - 4) * 50L;
-                player.showTitle(Title.title(text(move.title()), text(move.arrows()),
+                TitleSlot.show(player, Title.title(text(move.title()), text(move.arrows()),
                     Title.Times.times(Duration.ofMillis(60), Duration.ofMillis(stay), Duration.ofMillis(150))));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
             }
             case HIT -> {
                 session.bar.progress(battle.salseroHealth());
-                player.showTitle(Title.title(text("§a§l✔ ¡BIEN!"), Component.empty(),
+                TitleSlot.show(player, Title.title(text("§a§l✔ ¡BIEN!"), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(350), Duration.ofMillis(150))));
                 player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f,
                     0.8f + 1.0f * (1 - battle.salseroHealth()));
@@ -280,7 +281,7 @@ final class DonPollosBattleManager implements Listener {
                     session.salsero.getLocation().add(0, 2.4, 0), 4, 0.5, 0.3, 0.5, 1.0);
             }
             case MISS, TIMEOUT -> {
-                player.showTitle(Title.title(text(outcome == DonPollosDanceBattle.Outcome.MISS
+                TitleSlot.show(player, Title.title(text(outcome == DonPollosDanceBattle.Outcome.MISS
                         ? "§c§l✘ ¡ESE NO!" : "§c§l✘ ¡TARDE!"), text("§7Te quedan §c" + battle.lives() + " §7vidas"),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(700), Duration.ofMillis(200))));
                 player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.9f);
@@ -340,7 +341,7 @@ final class DonPollosBattleManager implements Listener {
         session.bar.progress(0f);
         stopDance(session);
         player.hideBossBar(session.bar);
-        player.showTitle(Title.title(text("§a§l¡GANASTE!"), text("§7El Salsero se rinde..."),
+        TitleSlot.show(player, Title.title(text("§a§l¡GANASTE!"), text("§7El Salsero se rinde..."),
             Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2500), Duration.ofMillis(500))));
         player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         Villager salsero = session.salsero;
@@ -468,7 +469,7 @@ final class DonPollosBattleManager implements Listener {
     private void lose(Session session, Player player) {
         session.over = true;
         player.hideBossBar(session.bar);
-        player.showTitle(Title.title(text("§c§lPERDISTE"), text("§7El Salsero te bailo"),
+        TitleSlot.show(player, Title.title(text("§c§lPERDISTE"), text("§7El Salsero te bailo"),
             Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(500))));
         player.sendMessage("§cEl Don Pollo Salsero te gano la batalla de baile.");
         release(session);

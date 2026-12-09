@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -363,7 +364,7 @@ final class SchizophreniaRuntime {
         patient.playSound(patient.getLocation(), Sound.BLOCK_ANVIL_LAND, SoundCategory.PLAYERS, 1f, 0.5f);
         patient.playSound(patient.getLocation(), Sound.ENTITY_ZOMBIE_VILLAGER_CURE, SoundCategory.PLAYERS, 0.8f, 1.2f);
         surgeon.playSound(surgeon.getLocation(), Sound.BLOCK_ANVIL_LAND, SoundCategory.PLAYERS, 0.7f, 0.5f);
-        patient.showTitle(Title.title(
+        TitleSlot.show(patient, Title.title(
             Component.text("*bonk*", NamedTextColor.GRAY, TextDecoration.ITALIC),
             Component.text(wasSick ? "las voces se callaron" : "...", NamedTextColor.DARK_GRAY),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(1000))));

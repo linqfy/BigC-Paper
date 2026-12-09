@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -122,7 +123,7 @@ public final class DebtCollector {
         });
         Agent agent = new Agent(debtor.getUniqueId(), npc);
         agents.put(debtor.getUniqueId(), agent);
-        debtor.showTitle(Title.title(CasinoText.legacy("§c§lLA AFIP TE ENCONTRÓ"),
+        TitleSlot.show(debtor, Title.title(CasinoText.legacy("§c§lLA AFIP TE ENCONTRÓ"),
             CasinoText.legacy("§7Debés §c" + context.chips(loans.balance(debtor.getUniqueId())) + " §7a Don Casares"),
             Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(600))));
         debtor.playSound(debtor.getLocation(), Sound.EVENT_MOB_EFFECT_RAID_OMEN, 1f, 0.7f);

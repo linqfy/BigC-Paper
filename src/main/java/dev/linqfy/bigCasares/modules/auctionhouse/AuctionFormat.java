@@ -29,6 +29,26 @@ public final class AuctionFormat {
         return Math.max(1, minutes) + "m";
     }
 
+    /**
+     * The item's own name when it has one, otherwise its id made readable ("Diamond sword"). Here rather than in the
+     * panels, so the chat and action bar messages do not load the panel classes and their Paper dialogs.
+     */
+    public static String itemName(org.bukkit.inventory.ItemStack item) {
+        org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName()) {
+            String plain = org.bukkit.ChatColor.stripColor(meta.getDisplayName());
+            if (plain != null && !plain.isBlank()) return plain.strip();
+        }
+        String id = item.getType().getKey().getKey().replace('_', ' ');
+        return id.isEmpty() ? id : Character.toUpperCase(id.charAt(0)) + id.substring(1);
+    }
+
+    /** An enchantment level as the game writes it: I to X, then the number. */
+    public static String roman(int level) {
+        String[] numerals = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return level >= 1 && level <= 10 ? numerals[level] : Integer.toString(level);
+    }
+
     /** Parses a positive whole price such as {@code 1500}, {@code 1,500}, {@code 2k} or {@code 1.5m}. */
     public static long parsePrice(String raw) {
         String text = raw.trim().toLowerCase(Locale.ROOT).replace(",", "").replace("_", "").replace("$", "");

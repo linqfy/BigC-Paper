@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -162,7 +163,7 @@ final class DonPollosSecret implements Listener {
                 if (!player.isOnline()) {
                     return;
                 }
-                player.showTitle(Title.title(LEGACY.deserialize("§6§o" + phrase), LEGACY.deserialize("§7Don Pollo Gordito"),
+                TitleSlot.show(player, Title.title(LEGACY.deserialize("§6§o" + phrase), LEGACY.deserialize("§7Don Pollo Gordito"),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1600), Duration.ofMillis(300))));
                 player.sendMessage(LEGACY.deserialize("§6Don Pollo Gordito: §e§o" + phrase));
                 player.playSound(gordito.isValid() ? gordito.getLocation() : player.getLocation(),
@@ -439,7 +440,7 @@ final class DonPollosSecret implements Listener {
             Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2300), Duration.ofMillis(400)));
         for (Player player : center.getWorld().getPlayers()) {
             if (player.getLocation().distanceSquared(center) <= STORY_RADIUS * STORY_RADIUS) {
-                player.showTitle(title);
+                TitleSlot.show(player, title);
                 player.sendMessage(LEGACY.deserialize("§7§o" + phrase));
                 player.playSound(center, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 0.8f);
             }

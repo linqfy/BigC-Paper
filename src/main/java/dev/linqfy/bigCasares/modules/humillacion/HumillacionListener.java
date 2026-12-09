@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.humillacion;
 
 import dev.linqfy.bigCasares.modules.tombstone.TombstoneModule;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -68,12 +69,12 @@ final class HumillacionListener implements Listener {
     }
 
     private void effects(Player victim, Player attacker, Location beside) {
-        victim.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "HUMILLADO",
+        TitleSlot.send(victim, ChatColor.DARK_RED + "" + ChatColor.BOLD + "HUMILLADO",
             ChatColor.GRAY + "Te dejaron en pelotas", 5, 60, 20);
         victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.4f);
         victim.getWorld().spawnParticle(Particle.SOUL, beside.clone().add(0, 1, 0), 40, 0.4, 0.6, 0.4, 0.02);
         if (attacker != null) {
-            attacker.sendTitle(ChatColor.GOLD + "" + ChatColor.BOLD + "HUMILLACIÓN",
+            TitleSlot.send(attacker, ChatColor.GOLD + "" + ChatColor.BOLD + "HUMILLACIÓN",
                 ChatColor.YELLOW + victim.getName() + " quedó sin nada", 5, 50, 15);
         }
         if (settings.broadcast()) {

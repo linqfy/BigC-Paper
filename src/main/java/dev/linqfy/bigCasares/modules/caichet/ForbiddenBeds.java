@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -119,7 +120,7 @@ final class ForbiddenBeds implements Listener {
             ? Component.text(CLOCK_BEDROCK)
             : Component.text(CLOCK_JAVA).font(CLOCK_FONT).shadowColor(ShadowColor.none());
         Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ofMillis(500));
-        player.showTitle(Title.title(clock, Component.text(MESSAGE, NamedTextColor.RED), times));
+        TitleSlot.show(player, Title.title(clock, Component.text(MESSAGE, NamedTextColor.RED), times));
         player.playSound(player.getLocation(), Sound.BLOCK_BELL_RESONATE, 1f, 0.5f);
     }
 

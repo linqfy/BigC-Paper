@@ -100,6 +100,26 @@ assets:
     type: item-model
     java-model: bigcasares:item/nitric_acid
     texture: item/nitric_acid
+  acid-umbrella:
+    type: item-model
+    java-model: bigcasares:item/acid_umbrella
+    texture: item/acid_umbrella
+  gas-mask:
+    type: item-model
+    java-model: bigcasares:item/gas_mask
+    texture: item/gas_mask
+  acid-suit:
+    type: item-model
+    java-model: bigcasares:item/acid_suit
+    texture: item/acid_suit
+  antacid:
+    type: item-model
+    java-model: bigcasares:item/antacid
+    texture: item/antacid
+  acid-rain-flask:
+    type: item-model
+    java-model: bigcasares:item/acid_rain_flask
+    texture: item/acid_rain_flask
   grappling-hook-1:
     type: item-model
     java-model: bigcasares:item/grappling_hook_1

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
 import net.kyori.adventure.key.Key;
@@ -108,7 +109,7 @@ public final class DreamFilter implements Listener {
                 // solo si sigue adentro y con el filtro puesto (si ya salio, el casco volvio)
                 if (player.isOnline() && DreamWorld.isDream(player.getWorld())
                         && isFilter(player.getInventory().getHelmet())) {
-                    player.showTitle(Title.title(Component.empty(), line, times));
+                    TitleSlot.show(player, Title.title(Component.empty(), line, times));
                 }
             }, HELMET_FIRST_LINE_TICKS + i * HELMET_LINE_TICKS);
         }

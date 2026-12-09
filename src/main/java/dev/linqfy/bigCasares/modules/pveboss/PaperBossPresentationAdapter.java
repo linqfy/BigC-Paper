@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.pveboss;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -105,8 +106,8 @@ public final class PaperBossPresentationAdapter implements BossPresentationGatew
     ) {
         switch (channel) {
             case CHAT -> player.sendMessage(message);
-            case TITLE -> player.showTitle(Title.title(message, Component.empty()));
-            case SUBTITLE -> player.showTitle(Title.title(Component.empty(), message));
+            case TITLE -> TitleSlot.show(player, Title.title(message, Component.empty()));
+            case SUBTITLE -> TitleSlot.show(player, Title.title(Component.empty(), message));
             case ACTION_BAR, FLOATING_TEXT -> player.sendActionBar(message);
         }
     }

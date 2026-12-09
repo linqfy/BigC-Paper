@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.villagermood;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -417,7 +418,7 @@ final class VillagerMoodRuntime {
         Riot riot = new Riot(player, rioters, golem, clock.getAsLong() + settings.riot().durationTicks());
         riots.put(player.getUniqueId(), riot);
         riotWork.add(riot);
-        player.sendTitle(ChatColor.RED + "¡MOTÍN!", ChatColor.GOLD + "Los aldeanos se rebelan contra vos", 5, 50, 10);
+        TitleSlot.send(player, ChatColor.RED + "¡MOTÍN!", ChatColor.GOLD + "Los aldeanos se rebelan contra vos", 5, 50, 10);
         player.sendMessage(speaker() + pick(settings.riotShouts()));
     }
 

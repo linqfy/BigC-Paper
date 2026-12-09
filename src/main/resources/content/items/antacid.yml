@@ -1,0 +1,28 @@
+id: antacid
+mechanic: antacid
+material: HONEY_BOTTLE
+item-model: bigcasares:antacid
+legacy-custom-model-data: 1028
+display:
+  translation-key: item.bigcasares.antacid
+  fallback-name: "Antiácido"
+  lore:
+    - "§7Tomalo: limpia el ácido acumulado,"
+    - "§7saca sus efectos y cura 2❤."
+max-stack-size: 16
+components:
+  food:
+    nutrition: 2
+    saturation: 1.0
+    can-always-eat: true
+recipe:
+  type: shapeless
+  key: antacid_recipe
+  result-amount: 1
+  ingredients:
+    - HONEY_BOTTLE
+    - BONE_MEAL
+    - SUGAR
+appearance:
+  java-item-definition: java/assets/bigcasares/items/antacid.json
+  bedrock-texture: bedrock/textures/item/antacid.png

@@ -26,14 +26,18 @@ public record ResourcePackRegistry(List<ResourcePackAsset> assets) {
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException("Resource-pack registry does not exist: " + file);
         }
+        return parse(Files.readAllLines(file));
+    }
 
+    /** The registry written in {@code lines}, with the same rules as a file. */
+    static ResourcePackRegistry parse(List<String> lines) {
         List<ResourcePackAsset> assets = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         String currentId = null;
         Map<String, String> values = new LinkedHashMap<>();
         boolean insideAssets = false;
 
-        for (String rawLine : Files.readAllLines(file)) {
+        for (String rawLine : lines) {
             String withoutComment = stripComment(rawLine);
             if (withoutComment.isBlank()) {
                 continue;

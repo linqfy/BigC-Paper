@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoMenu;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -449,7 +450,7 @@ public final class FightPit extends Attraction {
 
     private void titleAll(String title, String subtitle, Sound sound) {
         for (Player player : context.playersNear(frame.origin(), context.settings().ambientRadius())) {
-            player.showTitle(Title.title(CasinoText.legacy(title), CasinoText.legacy(subtitle),
+            TitleSlot.show(player, Title.title(CasinoText.legacy(title), CasinoText.legacy(subtitle),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(900), Duration.ofMillis(200))));
             player.playSound(player.getLocation(), sound, 0.8f, 1f);
         }

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.forex;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -114,7 +115,7 @@ final class ForexAnnouncer {
                     + ForexFormat.duration(warning.millisLeft()) + "§7. ¿Vendés o aguantás?");
                 for (Player player : server.getOnlinePlayers()) {
                     if (warning.holders().contains(player.getUniqueId())) {
-                        player.showTitle(title("§c⚠ $" + warning.ticker(), "§750/50 en §f"
+                        TitleSlot.show(player, title("§c⚠ $" + warning.ticker(), "§750/50 en §f"
                             + ForexFormat.duration(warning.millisLeft()), 3));
                         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.MASTER, 1f, 0.6f);
                     }
@@ -175,7 +176,7 @@ final class ForexAnnouncer {
         var online = server.getOnlinePlayers().stream()
             .filter(player -> victims.contains(player.getUniqueId())).toList();
         for (Player player : online) {
-            player.showTitle(title(headline, subtitle, 5));
+            TitleSlot.show(player, title(headline, subtitle, 5));
         }
         long at = 60;
         for (Note note : FUNERAL_MARCH) {

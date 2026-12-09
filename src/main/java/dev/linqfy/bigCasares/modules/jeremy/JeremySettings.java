@@ -19,11 +19,13 @@ record JeremySettings(
     JeremyRepositionSettings reposition,
     JeremyLootSettings loot,
     JeremySoundSettings sounds,
+    JeremyModelSettings model,
     boolean debug
 ) {
     JeremySettings {
         displayName = displayName == null || displayName.isBlank() ? "Jeremy" : displayName;
         loot = loot == null ? JeremyLootSettings.defaults() : loot;
+        model = model == null ? JeremyModelSettings.defaults() : model;
     }
 
     static JeremySettings defaults() {
@@ -43,6 +45,7 @@ record JeremySettings(
             JeremyRepositionSettings.defaults(),
             JeremyLootSettings.defaults(),
             JeremySoundSettings.defaults(),
+            JeremyModelSettings.defaults(),
             false
         );
     }
@@ -53,7 +56,8 @@ record JeremySettings(
             false, defaults.displayName(), defaults.timing(), defaults.targeting(), defaults.spawn(),
             defaults.movement(), defaults.health(), defaults.damage(), defaults.goldenHelmet(),
             defaults.pathfinding(), JeremyUltrasoundSettings.disabled(), defaults.celebration(),
-            defaults.reposition(), JeremyLootSettings.disabled(), defaults.sounds(), defaults.debug()
+            defaults.reposition(), JeremyLootSettings.disabled(), defaults.sounds(), defaults.model(),
+            defaults.debug()
         );
     }
 }
@@ -215,18 +219,39 @@ record JeremySoundSettings(
     String ultrasoundCharge,
     String ultrasoundFire,
     String celebration,
+    String motor,
+    String hurt,
+    String death,
     float volume,
     float pitch
 ) {
     static JeremySoundSettings defaults() {
         return new JeremySoundSettings(
             true,
-            "entity.zombie.converted_to_drowned",
+            "block.beacon.activate",
             "entity.warden.sonic_charge",
             "entity.warden.sonic_boom",
-            "entity.zombie_villager.cure",
+            "block.beacon.power_select",
+            "block.grindstone.use",
+            "entity.iron_golem.hurt",
+            "entity.iron_golem.death",
             1.0f,
             0.9f
         );
+    }
+}
+
+/**
+ * The BetterModel robot drawn over the spider base. {@code scale} sizes the
+ * model: at 0.38 the 41-pixel-long robot is 0.97 blocks long, 0.88 wide and
+ * 0.52 high, inside one block like the shrunk spider it rides.
+ */
+record JeremyModelSettings(boolean enabled, float scale) {
+    static final String MODEL_KEY = "bigcasares_jeremy";
+    /** Headlights and reflectors, drawn at full brightness so the robot is seen coming in the dark. */
+    static final List<String> GLOW_BONES = List.of("luces");
+
+    static JeremyModelSettings defaults() {
+        return new JeremyModelSettings(true, 0.38f);
     }
 }

@@ -5,10 +5,12 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.components.EquippableComponent;
 import org.bukkit.inventory.meta.components.FoodComponent;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -65,6 +67,7 @@ public final class CatalogItemStackFactory {
         }
         definition.foodDefinition().ifPresent(food -> applyFood(meta, food));
         definition.combatDefinition().ifPresent(combat -> applyCombat(meta, definition.id(), combat));
+        definition.equippableDefinition().ifPresent(equippable -> applyEquippable(meta, equippable));
         if (definition.maxDamage() != null) {
             if (!(meta instanceof Damageable damageable)) {
                 throw new IllegalArgumentException(
@@ -143,6 +146,15 @@ public final class CatalogItemStackFactory {
         food.setSaturation(definition.saturation());
         food.setCanAlwaysEat(definition.canAlwaysEat());
         meta.setFood(food);
+    }
+
+    /** Worn with its own model (and its own view over the screen, if it has one) instead of the base material's. */
+    private static void applyEquippable(ItemMeta meta, ItemEquippableDefinition definition) {
+        EquippableComponent worn = meta.getEquippable();
+        worn.setSlot(EquipmentSlot.valueOf(definition.slot()));
+        worn.setModel(NamespacedKey.fromString(definition.model()));
+        worn.setCameraOverlay(definition.cameraOverlayKey().map(NamespacedKey::fromString).orElse(null));
+        meta.setEquippable(worn);
     }
 
     static void applyCombat(ItemMeta meta, String itemId, ItemCombatDefinition combat) {

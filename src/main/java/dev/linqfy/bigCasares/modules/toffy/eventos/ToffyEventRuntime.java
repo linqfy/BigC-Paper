@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.dimension.DimensionStatus;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -593,7 +594,7 @@ final class ToffyEventRuntime implements Listener {
             case CHAT -> {
                 if (!text.text().isBlank()) player.sendMessage(text.text());
             }
-            case TITLE -> player.sendTitle(text.text(), text.subtitle(), TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
+            case TITLE -> TitleSlot.send(player, text.text(), text.subtitle(), TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
             case ACTIONBAR -> player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(text.text()));
             case NONE -> {
             }

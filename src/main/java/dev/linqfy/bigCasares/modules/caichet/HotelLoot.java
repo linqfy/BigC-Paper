@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
@@ -408,7 +409,7 @@ public final class HotelLoot implements Listener {
                 Component phrase = bedrock
                         ? Component.text(MemoryFrames.BEDROCK_TEXT.get(frame), NamedTextColor.LIGHT_PURPLE)
                         : Component.empty();
-                player.showTitle(Title.title(image, phrase, times));
+                TitleSlot.show(player, Title.title(image, phrase, times));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 0.5f + frame * 0.1f);
             }, 2 + i * MEMORY_TICKS);
         }
@@ -425,7 +426,7 @@ public final class HotelLoot implements Listener {
             } else {
                 owedFood.put(id, owed - JAR_FOOD);
             }
-            player.clearTitle();
+            TitleSlot.clear(player);
             feed(player, JAR_FOOD);
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_BURP, 1f, 1f);
         }, 2 + MemoryFrames.COUNT * MEMORY_TICKS + 2);

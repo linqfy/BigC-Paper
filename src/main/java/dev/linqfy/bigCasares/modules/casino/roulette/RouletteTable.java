@@ -10,6 +10,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.EntityGroup;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -245,7 +246,7 @@ public final class RouletteTable extends Attraction {
         lastPocket = -1;
         announce("§6§l¡No va más!");
         for (Player player : context.playersNear(frame.origin(), context.settings().ambientRadius())) {
-            player.showTitle(Title.title(Component.empty(), CasinoText.legacy("§6§l¡No va más!"),
+            TitleSlot.show(player, Title.title(Component.empty(), CasinoText.legacy("§6§l¡No va más!"),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1200), Duration.ofMillis(300))));
         }
         context.sound(frame.origin(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.2f, 0.6f);

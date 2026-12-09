@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.duels;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -586,7 +587,7 @@ final class DuelService implements InventoryCustody {
             } else {
                 headline = Component.text("Derrota", NamedTextColor.RED);
             }
-            player.showTitle(Title.title(headline, Component.text(reason, NamedTextColor.GRAY),
+            TitleSlot.show(player, Title.title(headline, Component.text(reason, NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(150), Duration.ofSeconds(2), Duration.ofMillis(400))));
             String money = session.wager() <= 0 ? ""
                 : escrow.needsReconciliation() ? " La apuesta requiere revisión del staff."
@@ -749,13 +750,13 @@ final class DuelService implements InventoryCustody {
         if (now >= session.phaseEndsAt()) {
             session.phase(DuelSession.Phase.FIGHT, now + settings.maxDurationSeconds() * 1000L);
             forEachOnline(session, player -> {
-                player.showTitle(Title.title(Component.text("¡PELEEN!", NamedTextColor.RED), Component.empty(),
+                TitleSlot.show(player, Title.title(Component.text("¡PELEEN!", NamedTextColor.RED), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(800), Duration.ofMillis(300))));
                 player.playSound(player.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.4f);
             });
             return;
         }
-        forEachOnline(session, player -> player.showTitle(Title.title(
+        forEachOnline(session, player -> TitleSlot.show(player, Title.title(
             Component.text(String.valueOf(left), NamedTextColor.GOLD), Component.text("Preparate", NamedTextColor.GRAY),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO))));
     }

@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.bloodmoon;
 import dev.linqfy.bigCasares.modules.environment.EnvironmentalVisualProfile;
 import dev.linqfy.bigCasares.modules.environment.EnvironmentalVisualService;
 import dev.linqfy.bigCasares.modules.loot.DeathLootGuard;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -253,7 +254,7 @@ final class BloodMoonRuntime {
         bossBars.put(world.getName(), bossBar);
         for (Player player : world.getPlayers()) {
             bossBar.addPlayer(player);
-            player.showTitle(Title.title(
+            TitleSlot.show(player, Title.title(
                 Component.text("☾ BLOOD MOON ☾"),
                 Component.text("La noche se vuelve hostil..."),
                 Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofSeconds(1))));

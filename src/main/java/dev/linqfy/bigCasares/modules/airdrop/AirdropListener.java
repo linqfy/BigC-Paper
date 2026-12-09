@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.List;
 import java.util.Map;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 
 public final class AirdropListener implements Listener {
 
@@ -88,7 +89,7 @@ public final class AirdropListener implements Listener {
         }
 
         player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.15f);
-        player.sendTitle("§a§lAIRDROP RECLAMADO",
+        TitleSlot.send(player, "§a§lAIRDROP RECLAMADO",
             "§7" + (current == null ? "Recompensa obtenida"
                 : current.quality().color() + current.quality().displayName()
                     + " §7- " + current.type().displayName()), 5, 35, 10);
