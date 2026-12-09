@@ -97,9 +97,13 @@ commands:
     aliases: [ cripto, crypto ]
     permission: bigcasares.forex
   ah:
-    description: Casa de subastas (comprar y vender items entre jugadores)
+    description: Mercado de jugadores (comprar y vender items a precio fijo entre jugadores)
     usage: /<command> [vender <precio>|mis|reclamar|quitar <id>]
-    aliases: [ subastas, auctionhouse ]
+    aliases: [ mercado, auctionhouse ]
+  subastas:
+    description: Subastas con pujas (lotes de los admins, de a uno, se cobra al ganador)
+    usage: /<command> [pujar <monto>|reclamar|salir|lotes|lote agregar <base>|lote quitar <id>|abrir|cerrar]
+    aliases: [ subasta ]
   glider:
     description: Give one of the six BigCasares Glider tiers
     usage: /<command> give <1-6> [player] [amount]
@@ -282,6 +286,8 @@ permissions:
       bigcasares.forex.admin: true
       bigcasares.auctionhouse.use: true
       bigcasares.auctionhouse.admin: true
+      bigcasares.subastas.use: true
+      bigcasares.subastas.admin: true
       bigcasares.glider.admin: true
       bigcasares.glider.give: true
       bigcasares.dimension.admin: true
@@ -502,6 +508,16 @@ permissions:
     default: op
     children:
       bigcasares.auctionhouse.use: true
+
+  bigcasares.subastas.use:
+    description: Join the live auction and bid with /subastas
+    default: true
+
+  bigcasares.subastas.admin:
+    description: Queue lots, open and close the live auction and resolve sales under review with /subastas
+    default: op
+    children:
+      bigcasares.subastas.use: true
 
   bigcasares.glider.admin:
     description: Full Glider administration

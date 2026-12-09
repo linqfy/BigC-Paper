@@ -99,17 +99,38 @@ dupe-restore:
   # El origen debe ser un bloque waterlogged adyacente al hilo.
   string-duplication: true
 
-# Casa de subastas (/ah). Usa la moneda de Vault (hace falta Vault y un proveedor de economía).
-# Las subastas y los items por reclamar se guardan en data/auction-house.yml.
+# Mercado de jugadores (/ah): ventas a precio fijo entre jugadores. Usa la moneda de Vault (hace falta Vault y un proveedor de economía).
+# Las publicaciones y los items por reclamar se guardan en data/auction-house.yml.
 auction-house:
-  # Máximo 45 (una página de "Mis subastas").
+  # Máximo 45 (una página de "Mis publicaciones").
   max-listings-per-player: 10
   min-price: 1
   max-price: 1000000000
   # Porcentaje del precio que se descuenta al vendedor cuando se vende.
   tax-percent: 5
-  # Horas antes de que una subasta vuelva al vendedor como item por reclamar.
+  # Horas antes de que una publicación vuelva al vendedor como item por reclamar.
   duration-hours: 48
+
+# Subastas con pujas (/subastas). Los lotes los cargan los admins (/subastas lote agregar <base>) y salen de a uno:
+# el siguiente no se ve hasta que se decide el actual. Se cobra al ganador cuando termina el lote; si no le alcanza,
+# el lote pasa al siguiente que pujó. Lo ganado va a la caja de reclamos del mercado. Usa el mismo Vault que /ah.
+# La cola de lotes se guarda en data/live-auction.yml.
+live-auction:
+  # Segundos entre /subastas abrir (o un horario) y el primer lote.
+  countdown-seconds: 30
+  # Duración de cada lote, y a cuántos segundos vuelve si alguien puja sobre el final.
+  lot-seconds: 60
+  extend-seconds: 15
+  # Pausa para mostrar el resultado antes de revelar el siguiente lote.
+  pause-seconds: 5
+  # Cada puja supera a la anterior por el mayor entre este porcentaje y este monto.
+  min-increment-percent: 5
+  min-increment: 10
+  max-bid: 1000000000
+  # Quien gana y no puede pagar no puede volver a pujar en lo que queda de esa subasta.
+  block-non-payers: true
+  # Horarios (HH:mm, hora del servidor) en que se abre sola si hay lotes; vacío: solo con /subastas abrir.
+  schedule: []
 
 # Misiones de armadura de netherita. Cada activacion gasta 1 Alma de Boss (el top 3 de daño de un boss se lleva
 # una) y niveles: la primera es gratis y cada una cuesta level-cost-step niveles mas que la anterior.

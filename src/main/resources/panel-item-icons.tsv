@@ -1,0 +1,1491 @@
+# Item icons of the tideframe-ui panels, measured from the Minecraft 26.2 client jar by
+# tools/extract_panel_icons.py. Nothing is copied: the pack names minecraft:<texture>.png and the client draws
+# its own file. Columns: item, kind (cube: top,left,right | flat: layers, bottom first), ink, frames, textures,
+# flags (a = approximation of a non-cube or special model), tints (- none, c fixed colour, or the item's own
+# d dye, p potion, f firework, m map colour, each with the game's default).
+acacia_boat	flat	16	1	item/acacia_boat		-
+acacia_button	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_chest_boat	flat	16	1	item/acacia_chest_boat		-
+acacia_door	flat	13	1	item/acacia_door		-
+acacia_fence	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_fence_gate	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_hanging_sign	flat	15	1	item/acacia_hanging_sign		-
+acacia_leaves	cube	16	1,1,1	block/acacia_leaves,block/acacia_leaves,block/acacia_leaves	a	c48b518,c48b518,c48b518
+acacia_log	cube	16	1,1,1	block/acacia_log_top,block/acacia_log,block/acacia_log		-,-,-
+acacia_planks	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks		-,-,-
+acacia_pressure_plate	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_sapling	flat	14	1	block/acacia_sapling		-
+acacia_shelf	cube	16	1,1,1	block/acacia_shelf,block/acacia_shelf,block/acacia_shelf	a	-,-,-
+acacia_sign	flat	15	1	item/acacia_sign		-
+acacia_slab	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_stairs	cube	16	1,1,1	block/acacia_planks,block/acacia_planks,block/acacia_planks	a	-,-,-
+acacia_trapdoor	cube	16	1,1,1	block/acacia_trapdoor,block/acacia_trapdoor,block/acacia_trapdoor	a	-,-,-
+acacia_wood	cube	16	1,1,1	block/acacia_log,block/acacia_log,block/acacia_log		-,-,-
+activator_rail	flat	15	1	block/activator_rail		-
+allay_spawn_egg	flat	16	1	item/allay_spawn_egg		-
+allium	flat	11	1	block/allium		-
+amethyst_block	cube	16	1,1,1	block/amethyst_block,block/amethyst_block,block/amethyst_block		-,-,-
+amethyst_cluster	flat	16	1	block/amethyst_cluster		-
+amethyst_shard	flat	14	1	item/amethyst_shard		-
+ancient_debris	cube	16	1,1,1	block/ancient_debris_top,block/ancient_debris_side,block/ancient_debris_side		-,-,-
+andesite	cube	16	1,1,1	block/andesite,block/andesite,block/andesite		-,-,-
+andesite_slab	cube	16	1,1,1	block/andesite,block/andesite,block/andesite	a	-,-,-
+andesite_stairs	cube	16	1,1,1	block/andesite,block/andesite,block/andesite	a	-,-,-
+andesite_wall	cube	16	1,1,1	block/andesite,block/andesite,block/andesite	a	-,-,-
+angler_pottery_sherd	flat	15	1	item/angler_pottery_sherd		-
+anvil	cube	13	1,1,1	block/anvil_top,block/anvil_top,block/anvil_top	a	-,-,-
+apple	flat	14	1	item/apple		-
+archer_pottery_sherd	flat	15	1	item/archer_pottery_sherd		-
+armadillo_scute	flat	13	1	item/armadillo_scute		-
+armadillo_spawn_egg	flat	14	1	item/armadillo_spawn_egg		-
+armor_stand	flat	12	1	item/armor_stand		-
+arms_up_pottery_sherd	flat	15	1	item/arms_up_pottery_sherd		-
+arrow	flat	15	1	item/arrow		-
+axolotl_bucket	flat	14	1	item/axolotl_bucket		-
+axolotl_spawn_egg	flat	16	1	item/axolotl_spawn_egg		-
+azalea	cube	16	1,1,1	block/azalea_top,block/azalea_side,block/azalea_side	a	-,-,-
+azalea_leaves	cube	16	1,1,1	block/azalea_leaves,block/azalea_leaves,block/azalea_leaves		-,-,-
+azure_bluet	flat	12	1	block/azure_bluet		-
+baked_potato	flat	15	1	item/baked_potato		-
+bamboo	flat	15	1	item/bamboo		-
+bamboo_block	cube	16	1,1,1	block/bamboo_block_top,block/bamboo_block,block/bamboo_block		-,-,-
+bamboo_button	cube	16	1,1,1	block/bamboo_planks,block/bamboo_planks,block/bamboo_planks	a	-,-,-
+bamboo_chest_raft	flat	16	1	item/bamboo_chest_raft		-
+bamboo_door	flat	13	1	item/bamboo_door		-
+bamboo_fence	cube	16	1,1,1	block/bamboo_fence,block/bamboo_fence,block/bamboo_fence	a	-,-,-
+bamboo_fence_gate	cube	16	1,1,1	block/bamboo_fence_gate,block/bamboo_fence_gate,block/bamboo_fence_gate	a	-,-,-
+bamboo_hanging_sign	flat	15	1	item/bamboo_hanging_sign		-
+bamboo_mosaic	cube	16	1,1,1	block/bamboo_mosaic,block/bamboo_mosaic,block/bamboo_mosaic		-,-,-
+bamboo_mosaic_slab	cube	16	1,1,1	block/bamboo_mosaic,block/bamboo_mosaic,block/bamboo_mosaic	a	-,-,-
+bamboo_mosaic_stairs	cube	16	1,1,1	block/bamboo_mosaic,block/bamboo_mosaic,block/bamboo_mosaic	a	-,-,-
+bamboo_planks	cube	16	1,1,1	block/bamboo_planks,block/bamboo_planks,block/bamboo_planks		-,-,-
+bamboo_pressure_plate	cube	16	1,1,1	block/bamboo_planks,block/bamboo_planks,block/bamboo_planks	a	-,-,-
+bamboo_raft	flat	16	1	item/bamboo_raft		-
+bamboo_shelf	cube	16	1,1,1	block/bamboo_shelf,block/bamboo_shelf,block/bamboo_shelf	a	-,-,-
+bamboo_sign	flat	15	1	item/bamboo_sign		-
+bamboo_slab	cube	16	1,1,1	block/bamboo_planks,block/bamboo_planks,block/bamboo_planks	a	-,-,-
+bamboo_stairs	cube	16	1,1,1	block/bamboo_planks,block/bamboo_planks,block/bamboo_planks	a	-,-,-
+bamboo_trapdoor	cube	16	1,1,1	block/bamboo_trapdoor,block/bamboo_trapdoor,block/bamboo_trapdoor	a	-,-,-
+barrel	cube	16	1,1,1	block/barrel_top,block/barrel_side,block/barrel_side		-,-,-
+barrier	flat	15	1	item/barrier		-
+basalt	cube	16	1,1,1	block/basalt_top,block/basalt_side,block/basalt_side		-,-,-
+bat_spawn_egg	flat	16	1	item/bat_spawn_egg		-
+beacon	cube	16	1,1,1	block/glass,block/glass,block/glass	a	-,-,-
+bedrock	cube	16	1,1,1	block/bedrock,block/bedrock,block/bedrock		-,-,-
+bee_nest	cube	16	1,1,1	block/bee_nest_top,block/bee_nest_side,block/bee_nest_front		-,-,-
+bee_spawn_egg	flat	16	1	item/bee_spawn_egg		-
+beef	flat	15	1	item/beef		-
+beehive	cube	16	1,1,1	block/beehive_end,block/beehive_side,block/beehive_front		-,-,-
+beetroot	flat	13	1	item/beetroot		-
+beetroot_seeds	flat	14	1	item/beetroot_seeds		-
+beetroot_soup	flat	14	1	item/beetroot_soup		-
+bell	flat	14	1	item/bell		-
+big_dripleaf	cube	16,3,3	1,1,1	block/big_dripleaf_top,block/big_dripleaf_side,block/big_dripleaf_side	a	-,-,-
+birch_boat	flat	16	1	item/birch_boat		-
+birch_button	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_chest_boat	flat	16	1	item/birch_chest_boat		-
+birch_door	flat	13	1	item/birch_door		-
+birch_fence	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_fence_gate	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_hanging_sign	flat	15	1	item/birch_hanging_sign		-
+birch_leaves	cube	16	1,1,1	block/birch_leaves,block/birch_leaves,block/birch_leaves	a	c80a755,c80a755,c80a755
+birch_log	cube	16	1,1,1	block/birch_log_top,block/birch_log,block/birch_log		-,-,-
+birch_planks	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks		-,-,-
+birch_pressure_plate	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_sapling	flat	14	1	block/birch_sapling		-
+birch_shelf	cube	16	1,1,1	block/birch_shelf,block/birch_shelf,block/birch_shelf	a	-,-,-
+birch_sign	flat	15	1	item/birch_sign		-
+birch_slab	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_stairs	cube	16	1,1,1	block/birch_planks,block/birch_planks,block/birch_planks	a	-,-,-
+birch_trapdoor	cube	16	1,1,1	block/birch_trapdoor,block/birch_trapdoor,block/birch_trapdoor	a	-,-,-
+birch_wood	cube	16	1,1,1	block/birch_log,block/birch_log,block/birch_log		-,-,-
+black_bundle	flat	14	1	item/black_bundle		-
+black_candle	flat	12	1	item/black_candle		-
+black_carpet	cube	16	1,1,1	block/black_wool,block/black_wool,block/black_wool	a	-,-,-
+black_concrete	cube	16	1,1,1	block/black_concrete,block/black_concrete,block/black_concrete		-,-,-
+black_concrete_powder	cube	16	1,1,1	block/black_concrete_powder,block/black_concrete_powder,block/black_concrete_powder		-,-,-
+black_dye	flat	16	1	item/black_dye		-
+black_glazed_terracotta	cube	16	1,1,1	block/black_glazed_terracotta,block/black_glazed_terracotta,block/black_glazed_terracotta	a	-,-,-
+black_harness	flat	16	1	item/black_harness		-
+black_shulker_box	cube	16	1,1,1	block/black_shulker_box,block/black_shulker_box,block/black_shulker_box	a	-,-,-
+black_stained_glass	cube	16	1,1,1	block/black_stained_glass,block/black_stained_glass,block/black_stained_glass		-,-,-
+black_stained_glass_pane	flat	16	1	block/black_stained_glass		-
+black_terracotta	cube	16	1,1,1	block/black_terracotta,block/black_terracotta,block/black_terracotta		-,-,-
+black_wool	cube	16	1,1,1	block/black_wool,block/black_wool,block/black_wool		-,-,-
+blackstone	cube	16	1,1,1	block/blackstone_top,block/blackstone,block/blackstone		-,-,-
+blackstone_slab	cube	16	1,1,1	block/blackstone_top,block/blackstone,block/blackstone	a	-,-,-
+blackstone_stairs	cube	16	1,1,1	block/blackstone_top,block/blackstone,block/blackstone	a	-,-,-
+blackstone_wall	cube	16	1,1,1	block/blackstone,block/blackstone,block/blackstone	a	-,-,-
+blade_pottery_sherd	flat	15	1	item/blade_pottery_sherd		-
+blast_furnace	cube	16	1,1,1	block/blast_furnace_top,block/blast_furnace_side,block/blast_furnace_front		-,-,-
+blaze_powder	flat	15	1	item/blaze_powder		-
+blaze_rod	flat	15	1	item/blaze_rod		-
+blaze_spawn_egg	flat	14	1	item/blaze_spawn_egg		-
+blue_bundle	flat	14	1	item/blue_bundle		-
+blue_candle	flat	12	1	item/blue_candle		-
+blue_carpet	cube	16	1,1,1	block/blue_wool,block/blue_wool,block/blue_wool	a	-,-,-
+blue_concrete	cube	16	1,1,1	block/blue_concrete,block/blue_concrete,block/blue_concrete		-,-,-
+blue_concrete_powder	cube	16	1,1,1	block/blue_concrete_powder,block/blue_concrete_powder,block/blue_concrete_powder		-,-,-
+blue_dye	flat	16	1	item/blue_dye		-
+blue_egg	flat	13	1	item/blue_egg		-
+blue_glazed_terracotta	cube	16	1,1,1	block/blue_glazed_terracotta,block/blue_glazed_terracotta,block/blue_glazed_terracotta	a	-,-,-
+blue_harness	flat	16	1	item/blue_harness		-
+blue_ice	cube	16	1,1,1	block/blue_ice,block/blue_ice,block/blue_ice		-,-,-
+blue_orchid	flat	15	1	block/blue_orchid		-
+blue_shulker_box	cube	16	1,1,1	block/blue_shulker_box,block/blue_shulker_box,block/blue_shulker_box	a	-,-,-
+blue_stained_glass	cube	16	1,1,1	block/blue_stained_glass,block/blue_stained_glass,block/blue_stained_glass		-,-,-
+blue_stained_glass_pane	flat	16	1	block/blue_stained_glass		-
+blue_terracotta	cube	16	1,1,1	block/blue_terracotta,block/blue_terracotta,block/blue_terracotta		-,-,-
+blue_wool	cube	16	1,1,1	block/blue_wool,block/blue_wool,block/blue_wool		-,-,-
+bogged_spawn_egg	flat	15	1	item/bogged_spawn_egg		-
+bolt_armor_trim_smithing_template	flat	16	1	item/bolt_armor_trim_smithing_template		-
+bone	flat	16	1	item/bone		-
+bone_block	cube	16	1,1,1	block/bone_block_top,block/bone_block_side,block/bone_block_side		-,-,-
+bone_meal	flat	15	1	item/bone_meal		-
+book	flat	16	1	item/book		-
+bookshelf	cube	16	1,1,1	block/oak_planks,block/bookshelf,block/bookshelf		-,-,-
+bordure_indented_banner_pattern	flat	15	1	item/bordure_indented_banner_pattern		-
+bow	flat	16	1	item/bow		-
+bowl	flat	14	1	item/bowl		-
+brain_coral	flat	16	1	block/brain_coral		-
+brain_coral_block	cube	16	1,1,1	block/brain_coral_block,block/brain_coral_block,block/brain_coral_block		-,-,-
+brain_coral_fan	flat	16	1	block/brain_coral_fan		-
+bread	flat	15	1	item/bread		-
+breeze_rod	flat	15	1	item/breeze_rod		-
+breeze_spawn_egg	flat	15	1	item/breeze_spawn_egg		-
+brewer_pottery_sherd	flat	15	1	item/brewer_pottery_sherd		-
+brewing_stand	flat	14	1	item/brewing_stand		-
+brick	flat	16	1	item/brick		-
+brick_slab	cube	16	1,1,1	block/bricks,block/bricks,block/bricks	a	-,-,-
+brick_stairs	cube	16	1,1,1	block/bricks,block/bricks,block/bricks	a	-,-,-
+brick_wall	cube	16	1,1,1	block/bricks,block/bricks,block/bricks	a	-,-,-
+bricks	cube	16	1,1,1	block/bricks,block/bricks,block/bricks		-,-,-
+brown_bundle	flat	14	1	item/brown_bundle		-
+brown_candle	flat	12	1	item/brown_candle		-
+brown_carpet	cube	16	1,1,1	block/brown_wool,block/brown_wool,block/brown_wool	a	-,-,-
+brown_concrete	cube	16	1,1,1	block/brown_concrete,block/brown_concrete,block/brown_concrete		-,-,-
+brown_concrete_powder	cube	16	1,1,1	block/brown_concrete_powder,block/brown_concrete_powder,block/brown_concrete_powder		-,-,-
+brown_dye	flat	16	1	item/brown_dye		-
+brown_egg	flat	13	1	item/brown_egg		-
+brown_glazed_terracotta	cube	16	1,1,1	block/brown_glazed_terracotta,block/brown_glazed_terracotta,block/brown_glazed_terracotta	a	-,-,-
+brown_harness	flat	16	1	item/brown_harness		-
+brown_mushroom	flat	12	1	block/brown_mushroom		-
+brown_mushroom_block	cube	16	1,1,1	block/brown_mushroom_block,block/brown_mushroom_block,block/brown_mushroom_block		-,-,-
+brown_shulker_box	cube	16	1,1,1	block/brown_shulker_box,block/brown_shulker_box,block/brown_shulker_box	a	-,-,-
+brown_stained_glass	cube	16	1,1,1	block/brown_stained_glass,block/brown_stained_glass,block/brown_stained_glass		-,-,-
+brown_stained_glass_pane	flat	16	1	block/brown_stained_glass		-
+brown_terracotta	cube	16	1,1,1	block/brown_terracotta,block/brown_terracotta,block/brown_terracotta		-,-,-
+brown_wool	cube	16	1,1,1	block/brown_wool,block/brown_wool,block/brown_wool		-,-,-
+brush	flat	15	1	item/brush		-
+bubble_coral	flat	16	1	block/bubble_coral		-
+bubble_coral_block	cube	16	1,1,1	block/bubble_coral_block,block/bubble_coral_block,block/bubble_coral_block		-,-,-
+bubble_coral_fan	flat	16	1	block/bubble_coral_fan		-
+bucket	flat	14	1	item/bucket		-
+budding_amethyst	cube	16	1,1,1	block/budding_amethyst,block/budding_amethyst,block/budding_amethyst		-,-,-
+bundle	flat	14	1	item/bundle		-
+burn_pottery_sherd	flat	15	1	item/burn_pottery_sherd		-
+bush	flat	16	1	block/bush		c7cbd6b
+cactus	cube	15,16,16	1,1,1	block/cactus_top,block/cactus_side,block/cactus_side	a	-,-,-
+cactus_flower	flat	15	1	block/cactus_flower		-
+cake	flat	16	1	item/cake		-
+calcite	cube	16	1,1,1	block/calcite,block/calcite,block/calcite		-,-,-
+calibrated_sculk_sensor	cube	16	1,1,1	block/calibrated_sculk_sensor_top,block/sculk_sensor_side,block/sculk_sensor_side	a	-,-,-
+camel_husk_spawn_egg	flat	16	1	item/camel_husk_spawn_egg		-
+camel_spawn_egg	flat	16	1	item/camel_spawn_egg		-
+campfire	flat	15	1	item/campfire		-
+candle	flat	12	1	item/candle		-
+carrot	flat	16	1	item/carrot		-
+carrot_on_a_stick	flat	15	1	item/carrot_on_a_stick		-
+cartography_table	cube	16	1,1,1	block/cartography_table_top,block/cartography_table_side3,block/cartography_table_side3		-,-,-
+carved_pumpkin	cube	16	1,1,1	block/pumpkin_top,block/pumpkin_side,block/carved_pumpkin		-,-,-
+cat_spawn_egg	flat	13	1	item/cat_spawn_egg		-
+cauldron	flat	13	1	item/cauldron		-
+cave_spider_spawn_egg	flat	16	1	item/cave_spider_spawn_egg		-
+chain_command_block	cube	16	4,4,4	block/chain_command_block_side,block/chain_command_block_side,block/chain_command_block_front	a	-,-,-
+chainmail_boots	flat	15	1	item/chainmail_boots		-
+chainmail_chestplate	flat	15	1	item/chainmail_chestplate		-
+chainmail_helmet	flat	13	1	item/chainmail_helmet		-
+chainmail_leggings	flat	13	1	item/chainmail_leggings		-
+charcoal	flat	15	1	item/charcoal		-
+cherry_boat	flat	16	1	item/cherry_boat		-
+cherry_button	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_chest_boat	flat	16	1	item/cherry_chest_boat		-
+cherry_door	flat	13	1	item/cherry_door		-
+cherry_fence	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_fence_gate	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_hanging_sign	flat	15	1	item/cherry_hanging_sign		-
+cherry_leaves	cube	16	1,1,1	block/cherry_leaves,block/cherry_leaves,block/cherry_leaves	a	-,-,-
+cherry_log	cube	16	1,1,1	block/cherry_log_top,block/cherry_log,block/cherry_log		-,-,-
+cherry_planks	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks		-,-,-
+cherry_pressure_plate	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_sapling	flat	15	1	block/cherry_sapling		-
+cherry_shelf	cube	16	1,1,1	block/cherry_shelf,block/cherry_shelf,block/cherry_shelf	a	-,-,-
+cherry_sign	flat	15	1	item/cherry_sign		-
+cherry_slab	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_stairs	cube	16	1,1,1	block/cherry_planks,block/cherry_planks,block/cherry_planks	a	-,-,-
+cherry_trapdoor	cube	16	1,1,1	block/cherry_trapdoor,block/cherry_trapdoor,block/cherry_trapdoor	a	-,-,-
+cherry_wood	cube	16	1,1,1	block/cherry_log,block/cherry_log,block/cherry_log		-,-,-
+chest	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+chest_minecart	flat	15	1	item/chest_minecart		-
+chicken	flat	15	1	item/chicken		-
+chicken_spawn_egg	flat	13	1	item/chicken_spawn_egg		-
+chipped_anvil	cube	13	1,1,1	block/chipped_anvil_top,block/chipped_anvil_top,block/chipped_anvil_top	a	-,-,-
+chiseled_bookshelf	cube	16	1,1,1	block/chiseled_bookshelf_top,block/chiseled_bookshelf_side,block/chiseled_bookshelf_empty	a	-,-,-
+chiseled_cinnabar	cube	16	1,1,1	block/chiseled_cinnabar,block/chiseled_cinnabar,block/chiseled_cinnabar		-,-,-
+chiseled_copper	cube	16	1,1,1	block/chiseled_copper,block/chiseled_copper,block/chiseled_copper		-,-,-
+chiseled_deepslate	cube	16	1,1,1	block/chiseled_deepslate,block/chiseled_deepslate,block/chiseled_deepslate		-,-,-
+chiseled_nether_bricks	cube	16	1,1,1	block/chiseled_nether_bricks,block/chiseled_nether_bricks,block/chiseled_nether_bricks		-,-,-
+chiseled_polished_blackstone	cube	16	1,1,1	block/chiseled_polished_blackstone,block/chiseled_polished_blackstone,block/chiseled_polished_blackstone		-,-,-
+chiseled_quartz_block	cube	16	1,1,1	block/chiseled_quartz_block_top,block/chiseled_quartz_block,block/chiseled_quartz_block		-,-,-
+chiseled_red_sandstone	cube	16	1,1,1	block/red_sandstone_top,block/chiseled_red_sandstone,block/chiseled_red_sandstone		-,-,-
+chiseled_resin_bricks	cube	16	1,1,1	block/chiseled_resin_bricks,block/chiseled_resin_bricks,block/chiseled_resin_bricks		-,-,-
+chiseled_sandstone	cube	16	1,1,1	block/sandstone_top,block/chiseled_sandstone,block/chiseled_sandstone		-,-,-
+chiseled_stone_bricks	cube	16	1,1,1	block/chiseled_stone_bricks,block/chiseled_stone_bricks,block/chiseled_stone_bricks		-,-,-
+chiseled_sulfur	cube	16	1,1,1	block/chiseled_sulfur,block/chiseled_sulfur,block/chiseled_sulfur		-,-,-
+chiseled_tuff	cube	16	1,1,1	block/chiseled_tuff_top,block/chiseled_tuff,block/chiseled_tuff		-,-,-
+chiseled_tuff_bricks	cube	16	1,1,1	block/chiseled_tuff_bricks_top,block/chiseled_tuff_bricks,block/chiseled_tuff_bricks		-,-,-
+chorus_flower	cube	16	1,1,1	block/chorus_flower,block/chorus_flower,block/chorus_flower	a	-,-,-
+chorus_fruit	flat	15	1	item/chorus_fruit		-
+chorus_plant	cube	16	1,1,1	block/chorus_plant,block/chorus_plant,block/chorus_plant	a	-,-,-
+cinnabar	cube	16	1,1,1	block/cinnabar,block/cinnabar,block/cinnabar		-,-,-
+cinnabar_brick_slab	cube	16	1,1,1	block/cinnabar_bricks,block/cinnabar_bricks,block/cinnabar_bricks	a	-,-,-
+cinnabar_brick_stairs	cube	16	1,1,1	block/cinnabar_bricks,block/cinnabar_bricks,block/cinnabar_bricks	a	-,-,-
+cinnabar_brick_wall	cube	16	1,1,1	block/cinnabar_bricks,block/cinnabar_bricks,block/cinnabar_bricks	a	-,-,-
+cinnabar_bricks	cube	16	1,1,1	block/cinnabar_bricks,block/cinnabar_bricks,block/cinnabar_bricks		-,-,-
+cinnabar_slab	cube	16	1,1,1	block/cinnabar,block/cinnabar,block/cinnabar	a	-,-,-
+cinnabar_stairs	cube	16	1,1,1	block/cinnabar,block/cinnabar,block/cinnabar	a	-,-,-
+cinnabar_wall	cube	16	1,1,1	block/cinnabar,block/cinnabar,block/cinnabar	a	-,-,-
+clay	cube	16	1,1,1	block/clay,block/clay,block/clay		-,-,-
+clay_ball	flat	14	1	item/clay_ball		-
+clock	flat	15	1	item/clock_00		-
+closed_eyeblossom	flat	12	1	block/closed_eyeblossom		-
+coal	flat	15	1	item/coal		-
+coal_block	cube	16	1,1,1	block/coal_block,block/coal_block,block/coal_block		-,-,-
+coal_ore	cube	16	1,1,1	block/coal_ore,block/coal_ore,block/coal_ore		-,-,-
+coarse_dirt	cube	16	1,1,1	block/coarse_dirt,block/coarse_dirt,block/coarse_dirt		-,-,-
+coast_armor_trim_smithing_template	flat	16	1	item/coast_armor_trim_smithing_template		-
+cobbled_deepslate	cube	16	1,1,1	block/cobbled_deepslate,block/cobbled_deepslate,block/cobbled_deepslate		-,-,-
+cobbled_deepslate_slab	cube	16	1,1,1	block/cobbled_deepslate,block/cobbled_deepslate,block/cobbled_deepslate	a	-,-,-
+cobbled_deepslate_stairs	cube	16	1,1,1	block/cobbled_deepslate,block/cobbled_deepslate,block/cobbled_deepslate	a	-,-,-
+cobbled_deepslate_wall	cube	16	1,1,1	block/cobbled_deepslate,block/cobbled_deepslate,block/cobbled_deepslate	a	-,-,-
+cobblestone	cube	16	1,1,1	block/cobblestone,block/cobblestone,block/cobblestone		-,-,-
+cobblestone_slab	cube	16	1,1,1	block/cobblestone,block/cobblestone,block/cobblestone	a	-,-,-
+cobblestone_stairs	cube	16	1,1,1	block/cobblestone,block/cobblestone,block/cobblestone	a	-,-,-
+cobblestone_wall	cube	16	1,1,1	block/cobblestone,block/cobblestone,block/cobblestone	a	-,-,-
+cobweb	flat	16	1	block/cobweb		-
+cocoa_beans	flat	14	1	item/cocoa_beans		-
+cod	flat	15	1	item/cod		-
+cod_bucket	flat	14	1	item/cod_bucket		-
+cod_spawn_egg	flat	15	1	item/cod_spawn_egg		-
+command_block	cube	16	4,4,4	block/command_block_side,block/command_block_side,block/command_block_front	a	-,-,-
+command_block_minecart	flat	15	1	item/command_block_minecart		-
+comparator	flat	14	1	item/comparator		-
+compass	flat	15	1	item/compass_16		-
+composter	cube	16	1,1,1	block/composter_top,block/composter_side,block/composter_side	a	-,-,-
+cooked_beef	flat	15	1	item/cooked_beef		-
+cooked_chicken	flat	15	1	item/cooked_chicken		-
+cooked_cod	flat	15	1	item/cooked_cod		-
+cooked_mutton	flat	14	1	item/cooked_mutton		-
+cooked_porkchop	flat	15	1	item/cooked_porkchop		-
+cooked_rabbit	flat	16	1	item/cooked_rabbit		-
+cooked_salmon	flat	15	1	item/cooked_salmon		-
+cookie	flat	15	1	item/cookie		-
+copper_axe	flat	14	1	item/copper_axe		-
+copper_bars	flat	16	1	block/copper_bars		-
+copper_block	cube	16	1,1,1	block/copper_block,block/copper_block,block/copper_block		-,-,-
+copper_boots	flat	15	1	item/copper_boots		-
+copper_bulb	cube	16	1,1,1	block/copper_bulb,block/copper_bulb,block/copper_bulb		-,-,-
+copper_chain	flat	9	1	item/copper_chain		-
+copper_chest	cube	16	1,1,1	block/copper_block,block/copper_block,block/copper_block	a	-,-,-
+copper_chestplate	flat	15	1	item/copper_chestplate		-
+copper_door	flat	13	1	item/copper_door		-
+copper_golem_spawn_egg	flat	13	1	item/copper_golem_spawn_egg		-
+copper_grate	cube	16	1,1,1	block/copper_grate,block/copper_grate,block/copper_grate		-,-,-
+copper_helmet	flat	13	1	item/copper_helmet		-
+copper_hoe	flat	14	1	item/copper_hoe		-
+copper_horse_armor	flat	15	1	item/copper_horse_armor		-
+copper_ingot	flat	16	1	item/copper_ingot		-
+copper_lantern	flat	11	1	item/copper_lantern		-
+copper_leggings	flat	13	1	item/copper_leggings		-
+copper_nautilus_armor	flat	16	1	item/copper_nautilus_armor		-
+copper_nugget	flat	11	1	item/copper_nugget		-
+copper_ore	cube	16	1,1,1	block/copper_ore,block/copper_ore,block/copper_ore		-,-,-
+copper_pickaxe	flat	15	1	item/copper_pickaxe		-
+copper_shovel	flat	15	1	item/copper_shovel		-
+copper_spear	flat	16	1	item/copper_spear_in_hand		-
+copper_sword	flat	16	1	item/copper_sword		-
+copper_torch	flat	9	1	block/copper_torch		-
+copper_trapdoor	cube	16	1,1,1	block/copper_trapdoor,block/copper_trapdoor,block/copper_trapdoor	a	-,-,-
+cornflower	flat	11	1	block/cornflower		-
+cow_spawn_egg	flat	15	1	item/cow_spawn_egg		-
+cracked_deepslate_bricks	cube	16	1,1,1	block/cracked_deepslate_bricks,block/cracked_deepslate_bricks,block/cracked_deepslate_bricks		-,-,-
+cracked_deepslate_tiles	cube	16	1,1,1	block/cracked_deepslate_tiles,block/cracked_deepslate_tiles,block/cracked_deepslate_tiles		-,-,-
+cracked_nether_bricks	cube	16	1,1,1	block/cracked_nether_bricks,block/cracked_nether_bricks,block/cracked_nether_bricks		-,-,-
+cracked_polished_blackstone_bricks	cube	16	1,1,1	block/cracked_polished_blackstone_bricks,block/cracked_polished_blackstone_bricks,block/cracked_polished_blackstone_bricks		-,-,-
+cracked_stone_bricks	cube	16	1,1,1	block/cracked_stone_bricks,block/cracked_stone_bricks,block/cracked_stone_bricks		-,-,-
+crafter	cube	16	1,1,1	block/crafter_top,block/crafter_top,block/crafter_top	a	-,-,-
+crafting_table	cube	16	1,1,1	block/crafting_table_top,block/crafting_table_side,block/crafting_table_front		-,-,-
+creaking_heart	cube	16	1,1,1	block/creaking_heart_top,block/creaking_heart,block/creaking_heart		-,-,-
+creaking_spawn_egg	flat	16	1	item/creaking_spawn_egg		-
+creeper_banner_pattern	flat	15	1	item/creeper_banner_pattern		-
+creeper_spawn_egg	flat	14	1	item/creeper_spawn_egg		-
+crimson_button	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_door	flat	13	1	item/crimson_door		-
+crimson_fence	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_fence_gate	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_fungus	flat	13	1	block/crimson_fungus		-
+crimson_hanging_sign	flat	15	1	item/crimson_hanging_sign		-
+crimson_hyphae	cube	16	5,5,5	block/crimson_stem,block/crimson_stem,block/crimson_stem		-,-,-
+crimson_nylium	cube	16	1,1,1	block/crimson_nylium,block/crimson_nylium_side,block/crimson_nylium_side		-,-,-
+crimson_planks	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks		-,-,-
+crimson_pressure_plate	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_roots	flat	15	1	block/crimson_roots		-
+crimson_shelf	cube	16	1,1,1	block/crimson_shelf,block/crimson_shelf,block/crimson_shelf	a	-,-,-
+crimson_sign	flat	15	1	item/crimson_sign		-
+crimson_slab	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_stairs	cube	16	1,1,1	block/crimson_planks,block/crimson_planks,block/crimson_planks	a	-,-,-
+crimson_stem	cube	16	1,5,5	block/crimson_stem_top,block/crimson_stem,block/crimson_stem		-,-,-
+crimson_trapdoor	cube	16	1,1,1	block/crimson_trapdoor,block/crimson_trapdoor,block/crimson_trapdoor	a	-,-,-
+crossbow	flat	16	1	item/crossbow_standby		-
+crying_obsidian	cube	16	1,1,1	block/crying_obsidian,block/crying_obsidian,block/crying_obsidian		-,-,-
+cut_copper	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper		-,-,-
+cut_copper_slab	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper	a	-,-,-
+cut_copper_stairs	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper	a	-,-,-
+cut_red_sandstone	cube	16	1,1,1	block/red_sandstone_top,block/cut_red_sandstone,block/cut_red_sandstone		-,-,-
+cut_red_sandstone_slab	cube	16	1,1,1	block/red_sandstone_top,block/cut_red_sandstone,block/cut_red_sandstone	a	-,-,-
+cut_sandstone	cube	16	1,1,1	block/sandstone_top,block/cut_sandstone,block/cut_sandstone		-,-,-
+cut_sandstone_slab	cube	16	1,1,1	block/sandstone_top,block/cut_sandstone,block/cut_sandstone	a	-,-,-
+cyan_bundle	flat	14	1	item/cyan_bundle		-
+cyan_candle	flat	12	1	item/cyan_candle		-
+cyan_carpet	cube	16	1,1,1	block/cyan_wool,block/cyan_wool,block/cyan_wool	a	-,-,-
+cyan_concrete	cube	16	1,1,1	block/cyan_concrete,block/cyan_concrete,block/cyan_concrete		-,-,-
+cyan_concrete_powder	cube	16	1,1,1	block/cyan_concrete_powder,block/cyan_concrete_powder,block/cyan_concrete_powder		-,-,-
+cyan_dye	flat	16	1	item/cyan_dye		-
+cyan_glazed_terracotta	cube	16	1,1,1	block/cyan_glazed_terracotta,block/cyan_glazed_terracotta,block/cyan_glazed_terracotta	a	-,-,-
+cyan_harness	flat	16	1	item/cyan_harness		-
+cyan_shulker_box	cube	16	1,1,1	block/cyan_shulker_box,block/cyan_shulker_box,block/cyan_shulker_box	a	-,-,-
+cyan_stained_glass	cube	16	1,1,1	block/cyan_stained_glass,block/cyan_stained_glass,block/cyan_stained_glass		-,-,-
+cyan_stained_glass_pane	flat	16	1	block/cyan_stained_glass		-
+cyan_terracotta	cube	16	1,1,1	block/cyan_terracotta,block/cyan_terracotta,block/cyan_terracotta		-,-,-
+cyan_wool	cube	16	1,1,1	block/cyan_wool,block/cyan_wool,block/cyan_wool		-,-,-
+damaged_anvil	cube	13	1,1,1	block/damaged_anvil_top,block/damaged_anvil_top,block/damaged_anvil_top	a	-,-,-
+dandelion	flat	11	1	block/dandelion		-
+danger_pottery_sherd	flat	15	1	item/danger_pottery_sherd		-
+dark_oak_boat	flat	16	1	item/dark_oak_boat		-
+dark_oak_button	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_chest_boat	flat	16	1	item/dark_oak_chest_boat		-
+dark_oak_door	flat	13	1	item/dark_oak_door		-
+dark_oak_fence	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_fence_gate	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_hanging_sign	flat	15	1	item/dark_oak_hanging_sign		-
+dark_oak_leaves	cube	16	1,1,1	block/dark_oak_leaves,block/dark_oak_leaves,block/dark_oak_leaves	a	c48b518,c48b518,c48b518
+dark_oak_log	cube	16	1,1,1	block/dark_oak_log_top,block/dark_oak_log,block/dark_oak_log		-,-,-
+dark_oak_planks	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks		-,-,-
+dark_oak_pressure_plate	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_sapling	flat	15	1	block/dark_oak_sapling		-
+dark_oak_shelf	cube	16	1,1,1	block/dark_oak_shelf,block/dark_oak_shelf,block/dark_oak_shelf	a	-,-,-
+dark_oak_sign	flat	15	1	item/dark_oak_sign		-
+dark_oak_slab	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_stairs	cube	16	1,1,1	block/dark_oak_planks,block/dark_oak_planks,block/dark_oak_planks	a	-,-,-
+dark_oak_trapdoor	cube	16	1,1,1	block/dark_oak_trapdoor,block/dark_oak_trapdoor,block/dark_oak_trapdoor	a	-,-,-
+dark_oak_wood	cube	16	1,1,1	block/dark_oak_log,block/dark_oak_log,block/dark_oak_log		-,-,-
+dark_prismarine	cube	16	1,1,1	block/dark_prismarine,block/dark_prismarine,block/dark_prismarine		-,-,-
+dark_prismarine_slab	cube	16	1,1,1	block/dark_prismarine,block/dark_prismarine,block/dark_prismarine	a	-,-,-
+dark_prismarine_stairs	cube	16	1,1,1	block/dark_prismarine,block/dark_prismarine,block/dark_prismarine	a	-,-,-
+daylight_detector	cube	16	1,1,1	block/daylight_detector_top,block/daylight_detector_side,block/daylight_detector_side	a	-,-,-
+dead_brain_coral	flat	16	1	block/dead_brain_coral		-
+dead_brain_coral_block	cube	16	1,1,1	block/dead_brain_coral_block,block/dead_brain_coral_block,block/dead_brain_coral_block		-,-,-
+dead_brain_coral_fan	flat	16	1	block/dead_brain_coral_fan		-
+dead_bubble_coral	flat	16	1	block/dead_bubble_coral		-
+dead_bubble_coral_block	cube	16	1,1,1	block/dead_bubble_coral_block,block/dead_bubble_coral_block,block/dead_bubble_coral_block		-,-,-
+dead_bubble_coral_fan	flat	16	1	block/dead_bubble_coral_fan		-
+dead_bush	flat	15	1	block/dead_bush		-
+dead_fire_coral	flat	16	1	block/dead_fire_coral		-
+dead_fire_coral_block	cube	16	1,1,1	block/dead_fire_coral_block,block/dead_fire_coral_block,block/dead_fire_coral_block		-,-,-
+dead_fire_coral_fan	flat	16	1	block/dead_fire_coral_fan		-
+dead_horn_coral	flat	15	1	block/dead_horn_coral		-
+dead_horn_coral_block	cube	16	1,1,1	block/dead_horn_coral_block,block/dead_horn_coral_block,block/dead_horn_coral_block		-,-,-
+dead_horn_coral_fan	flat	16	1	block/dead_horn_coral_fan		-
+dead_tube_coral	flat	16	1	block/dead_tube_coral		-
+dead_tube_coral_block	cube	16	1,1,1	block/dead_tube_coral_block,block/dead_tube_coral_block,block/dead_tube_coral_block		-,-,-
+dead_tube_coral_fan	flat	16	1	block/dead_tube_coral_fan		-
+debug_stick	flat	15	1	item/stick		-
+deepslate	cube	16	1,1,1	block/deepslate_top,block/deepslate,block/deepslate		-,-,-
+deepslate_brick_slab	cube	16	1,1,1	block/deepslate_bricks,block/deepslate_bricks,block/deepslate_bricks	a	-,-,-
+deepslate_brick_stairs	cube	16	1,1,1	block/deepslate_bricks,block/deepslate_bricks,block/deepslate_bricks	a	-,-,-
+deepslate_brick_wall	cube	16	1,1,1	block/deepslate_bricks,block/deepslate_bricks,block/deepslate_bricks	a	-,-,-
+deepslate_bricks	cube	16	1,1,1	block/deepslate_bricks,block/deepslate_bricks,block/deepslate_bricks		-,-,-
+deepslate_coal_ore	cube	16	1,1,1	block/deepslate_coal_ore,block/deepslate_coal_ore,block/deepslate_coal_ore		-,-,-
+deepslate_copper_ore	cube	16	1,1,1	block/deepslate_copper_ore,block/deepslate_copper_ore,block/deepslate_copper_ore		-,-,-
+deepslate_diamond_ore	cube	16	1,1,1	block/deepslate_diamond_ore,block/deepslate_diamond_ore,block/deepslate_diamond_ore		-,-,-
+deepslate_emerald_ore	cube	16	1,1,1	block/deepslate_emerald_ore,block/deepslate_emerald_ore,block/deepslate_emerald_ore		-,-,-
+deepslate_gold_ore	cube	16	1,1,1	block/deepslate_gold_ore,block/deepslate_gold_ore,block/deepslate_gold_ore		-,-,-
+deepslate_iron_ore	cube	16	1,1,1	block/deepslate_iron_ore,block/deepslate_iron_ore,block/deepslate_iron_ore		-,-,-
+deepslate_lapis_ore	cube	16	1,1,1	block/deepslate_lapis_ore,block/deepslate_lapis_ore,block/deepslate_lapis_ore		-,-,-
+deepslate_redstone_ore	cube	16	1,1,1	block/deepslate_redstone_ore,block/deepslate_redstone_ore,block/deepslate_redstone_ore		-,-,-
+deepslate_tile_slab	cube	16	1,1,1	block/deepslate_tiles,block/deepslate_tiles,block/deepslate_tiles	a	-,-,-
+deepslate_tile_stairs	cube	16	1,1,1	block/deepslate_tiles,block/deepslate_tiles,block/deepslate_tiles	a	-,-,-
+deepslate_tile_wall	cube	16	1,1,1	block/deepslate_tiles,block/deepslate_tiles,block/deepslate_tiles	a	-,-,-
+deepslate_tiles	cube	16	1,1,1	block/deepslate_tiles,block/deepslate_tiles,block/deepslate_tiles		-,-,-
+detector_rail	flat	15	1	block/detector_rail		-
+diamond	flat	14	1	item/diamond		-
+diamond_axe	flat	14	1	item/diamond_axe		-
+diamond_block	cube	16	1,1,1	block/diamond_block,block/diamond_block,block/diamond_block		-,-,-
+diamond_boots	flat	15	1	item/diamond_boots		-
+diamond_chestplate	flat	15	1	item/diamond_chestplate		-
+diamond_helmet	flat	13	1	item/diamond_helmet		-
+diamond_hoe	flat	14	1	item/diamond_hoe		-
+diamond_horse_armor	flat	15	1	item/diamond_horse_armor		-
+diamond_leggings	flat	13	1	item/diamond_leggings		-
+diamond_nautilus_armor	flat	16	1	item/diamond_nautilus_armor		-
+diamond_ore	cube	16	1,1,1	block/diamond_ore,block/diamond_ore,block/diamond_ore		-,-,-
+diamond_pickaxe	flat	15	1	item/diamond_pickaxe		-
+diamond_shovel	flat	15	1	item/diamond_shovel		-
+diamond_spear	flat	16	1	item/diamond_spear_in_hand		-
+diamond_sword	flat	16	1	item/diamond_sword		-
+diorite	cube	16	1,1,1	block/diorite,block/diorite,block/diorite		-,-,-
+diorite_slab	cube	16	1,1,1	block/diorite,block/diorite,block/diorite	a	-,-,-
+diorite_stairs	cube	16	1,1,1	block/diorite,block/diorite,block/diorite	a	-,-,-
+diorite_wall	cube	16	1,1,1	block/diorite,block/diorite,block/diorite	a	-,-,-
+dirt	cube	16	1,1,1	block/dirt,block/dirt,block/dirt		-,-,-
+dirt_path	cube	16	1,1,1	block/dirt_path_top,block/dirt_path_side,block/dirt_path_side	a	-,-,-
+disc_fragment_5	flat	12	1	item/disc_fragment_5		-
+dispenser	cube	16	1,1,1	block/furnace_top,block/furnace_side,block/dispenser_front		-,-,-
+dolphin_spawn_egg	flat	16	1	item/dolphin_spawn_egg		-
+donkey_spawn_egg	flat	15	1	item/donkey_spawn_egg		-
+dragon_breath	flat	13	1	item/dragon_breath		-
+dragon_egg	cube	16	1,1,1	block/dragon_egg,block/dragon_egg,block/dragon_egg	a	-,-,-
+dried_ghast	cube	16	1,1,1	block/dried_ghast_hydration_0_top,block/dried_ghast_hydration_0_top,block/dried_ghast_hydration_0_top	a	-,-,-
+dried_kelp	flat	16	1	item/dried_kelp		-
+dried_kelp_block	cube	16	1,1,1	block/dried_kelp_side,block/dried_kelp_side,block/dried_kelp_side	a	-,-,-
+dripstone_block	cube	16	1,1,1	block/dripstone_block,block/dripstone_block,block/dripstone_block		-,-,-
+dropper	cube	16	1,1,1	block/furnace_top,block/furnace_side,block/dropper_front		-,-,-
+drowned_spawn_egg	flat	14	1	item/drowned_spawn_egg		-
+dune_armor_trim_smithing_template	flat	16	1	item/dune_armor_trim_smithing_template		-
+echo_shard	flat	15	1	item/echo_shard		-
+egg	flat	13	1	item/egg		-
+elder_guardian_spawn_egg	flat	16	1	item/elder_guardian_spawn_egg		-
+elytra	flat	15	1	item/elytra		-
+emerald	flat	13	1	item/emerald		-
+emerald_block	cube	16	1,1,1	block/emerald_block,block/emerald_block,block/emerald_block		-,-,-
+emerald_ore	cube	16	1,1,1	block/emerald_ore,block/emerald_ore,block/emerald_ore		-,-,-
+enchanted_book	flat	16	1	item/enchanted_book		-
+enchanted_golden_apple	flat	14	1	item/golden_apple		-
+enchanting_table	cube	16	1,1,1	block/enchanting_table_top,block/enchanting_table_side,block/enchanting_table_side	a	-,-,-
+end_crystal	flat	15	1	item/end_crystal		-
+end_portal_frame	cube	16	1,1,1	block/end_portal_frame_top,block/end_portal_frame_side,block/end_portal_frame_side	a	-,-,-
+end_rod	cube	6	1,1,1	block/end_rod,block/end_rod,block/end_rod	a	-,-,-
+end_stone	cube	16	1,1,1	block/end_stone,block/end_stone,block/end_stone		-,-,-
+end_stone_brick_slab	cube	16	1,1,1	block/end_stone_bricks,block/end_stone_bricks,block/end_stone_bricks	a	-,-,-
+end_stone_brick_stairs	cube	16	1,1,1	block/end_stone_bricks,block/end_stone_bricks,block/end_stone_bricks	a	-,-,-
+end_stone_brick_wall	cube	16	1,1,1	block/end_stone_bricks,block/end_stone_bricks,block/end_stone_bricks	a	-,-,-
+end_stone_bricks	cube	16	1,1,1	block/end_stone_bricks,block/end_stone_bricks,block/end_stone_bricks		-,-,-
+ender_chest	cube	16	1,1,1	block/obsidian,block/obsidian,block/obsidian	a	-,-,-
+ender_dragon_spawn_egg	flat	15	1	item/ender_dragon_spawn_egg		-
+ender_eye	flat	15	1	item/ender_eye		-
+ender_pearl	flat	15	1	item/ender_pearl		-
+enderman_spawn_egg	flat	15	1	item/enderman_spawn_egg		-
+endermite_spawn_egg	flat	13	1	item/endermite_spawn_egg		-
+evoker_spawn_egg	flat	14	1	item/evoker_spawn_egg		-
+experience_bottle	flat	14	1	item/experience_bottle		-
+explorer_pottery_sherd	flat	15	1	item/explorer_pottery_sherd		-
+exposed_chiseled_copper	cube	16	1,1,1	block/exposed_chiseled_copper,block/exposed_chiseled_copper,block/exposed_chiseled_copper		-,-,-
+exposed_copper	cube	16	1,1,1	block/exposed_copper,block/exposed_copper,block/exposed_copper		-,-,-
+exposed_copper_bars	flat	16	1	block/exposed_copper_bars		-
+exposed_copper_bulb	cube	16	1,1,1	block/exposed_copper_bulb,block/exposed_copper_bulb,block/exposed_copper_bulb		-,-,-
+exposed_copper_chain	flat	9	1	item/exposed_copper_chain		-
+exposed_copper_chest	cube	16	1,1,1	block/exposed_copper,block/exposed_copper,block/exposed_copper	a	-,-,-
+exposed_copper_door	flat	13	1	item/exposed_copper_door		-
+exposed_copper_grate	cube	16	1,1,1	block/exposed_copper_grate,block/exposed_copper_grate,block/exposed_copper_grate		-,-,-
+exposed_copper_lantern	flat	11	1	item/exposed_copper_lantern		-
+exposed_copper_trapdoor	cube	16	1,1,1	block/exposed_copper_trapdoor,block/exposed_copper_trapdoor,block/exposed_copper_trapdoor	a	-,-,-
+exposed_cut_copper	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper		-,-,-
+exposed_cut_copper_slab	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper	a	-,-,-
+exposed_cut_copper_stairs	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper	a	-,-,-
+exposed_lightning_rod	cube	4	1,1,1	block/exposed_lightning_rod,block/exposed_lightning_rod,block/exposed_lightning_rod	a	-,-,-
+eye_armor_trim_smithing_template	flat	16	1	item/eye_armor_trim_smithing_template		-
+farmland	cube	16	1,1,1	block/farmland,block/farmland,block/farmland	a	-,-,-
+feather	flat	15	1	item/feather		-
+fermented_spider_eye	flat	14	1	item/fermented_spider_eye		-
+fern	flat	15	1	block/fern		c7cbd6b
+field_masoned_banner_pattern	flat	15	1	item/field_masoned_banner_pattern		-
+filled_map	flat	16,11	1,1	item/filled_map,item/filled_map_markings		-,m46402e
+fire_charge	flat	14	1	item/fire_charge		-
+fire_coral	flat	16	1	block/fire_coral		-
+fire_coral_block	cube	16	1,1,1	block/fire_coral_block,block/fire_coral_block,block/fire_coral_block		-,-,-
+fire_coral_fan	flat	16	1	block/fire_coral_fan		-
+firefly_bush	flat	16	1	item/firefly_bush		-
+firework_rocket	flat	14	1	item/firework_rocket		-
+firework_star	flat	14,13	1,1	item/firework_star,item/firework_star_overlay		-,f8a8a8a
+fishing_rod	flat	15	1	item/fishing_rod		-
+fletching_table	cube	16	1,1,1	block/fletching_table_top,block/fletching_table_side,block/fletching_table_front		-,-,-
+flint	flat	15	1	item/flint		-
+flint_and_steel	flat	15	1	item/flint_and_steel		-
+flow_armor_trim_smithing_template	flat	16	1	item/flow_armor_trim_smithing_template		-
+flow_banner_pattern	flat	15	1	item/flow_banner_pattern		-
+flow_pottery_sherd	flat	15	1	item/flow_pottery_sherd		-
+flower_banner_pattern	flat	15	1	item/flower_banner_pattern		-
+flower_pot	flat	13	1	item/flower_pot		-
+flowering_azalea	cube	16	1,1,1	block/flowering_azalea_top,block/flowering_azalea_side,block/flowering_azalea_side	a	-,-,-
+flowering_azalea_leaves	cube	16	1,1,1	block/flowering_azalea_leaves,block/flowering_azalea_leaves,block/flowering_azalea_leaves		-,-,-
+fox_spawn_egg	flat	14	1	item/fox_spawn_egg		-
+friend_pottery_sherd	flat	15	1	item/friend_pottery_sherd		-
+frog_spawn_egg	flat	15	1	item/frog_spawn_egg		-
+frogspawn	flat	16	1	block/frogspawn		-
+furnace	cube	16	1,1,1	block/furnace_top,block/furnace_side,block/furnace_front		-,-,-
+furnace_minecart	flat	15	1	item/furnace_minecart		-
+ghast_spawn_egg	flat	15	1	item/ghast_spawn_egg		-
+ghast_tear	flat	11	1	item/ghast_tear		-
+gilded_blackstone	cube	16	1,1,1	block/gilded_blackstone,block/gilded_blackstone,block/gilded_blackstone		-,-,-
+glass	cube	16	1,1,1	block/glass,block/glass,block/glass		-,-,-
+glass_bottle	flat	13	1	item/glass_bottle		-
+glass_pane	flat	16	1	block/glass		-
+glistering_melon_slice	flat	15	1	item/glistering_melon_slice		-
+globe_banner_pattern	flat	15	1	item/globe_banner_pattern		-
+glow_berries	flat	14	1	item/glow_berries		-
+glow_ink_sac	flat	14	1	item/glow_ink_sac		-
+glow_item_frame	flat	15	1	item/glow_item_frame		-
+glow_lichen	flat	16	1	block/glow_lichen		-
+glow_squid_spawn_egg	flat	15	1	item/glow_squid_spawn_egg		-
+glowstone	cube	16	1,1,1	block/glowstone,block/glowstone,block/glowstone		-,-,-
+glowstone_dust	flat	14	1	item/glowstone_dust		-
+goat_horn	flat	15	1	item/goat_horn		-
+goat_spawn_egg	flat	16	1	item/goat_spawn_egg		-
+gold_block	cube	16	1,1,1	block/gold_block,block/gold_block,block/gold_block		-,-,-
+gold_ingot	flat	16	1	item/gold_ingot		-
+gold_nugget	flat	11	1	item/gold_nugget		-
+gold_ore	cube	16	1,1,1	block/gold_ore,block/gold_ore,block/gold_ore		-,-,-
+golden_apple	flat	14	1	item/golden_apple		-
+golden_axe	flat	14	1	item/golden_axe		-
+golden_boots	flat	15	1	item/golden_boots		-
+golden_carrot	flat	16	1	item/golden_carrot		-
+golden_chestplate	flat	15	1	item/golden_chestplate		-
+golden_dandelion	flat	11	1	block/golden_dandelion		-
+golden_helmet	flat	13	1	item/golden_helmet		-
+golden_hoe	flat	14	1	item/golden_hoe		-
+golden_horse_armor	flat	15	1	item/golden_horse_armor		-
+golden_leggings	flat	13	1	item/golden_leggings		-
+golden_nautilus_armor	flat	16	1	item/golden_nautilus_armor		-
+golden_pickaxe	flat	15	1	item/golden_pickaxe		-
+golden_shovel	flat	15	1	item/golden_shovel		-
+golden_spear	flat	16	1	item/golden_spear_in_hand		-
+golden_sword	flat	16	1	item/golden_sword		-
+granite	cube	16	1,1,1	block/granite,block/granite,block/granite		-,-,-
+granite_slab	cube	16	1,1,1	block/granite,block/granite,block/granite	a	-,-,-
+granite_stairs	cube	16	1,1,1	block/granite,block/granite,block/granite	a	-,-,-
+granite_wall	cube	16	1,1,1	block/granite,block/granite,block/granite	a	-,-,-
+grass_block	cube	16	1,1,1	block/grass_block_top,block/grass_block_side,block/grass_block_side	a	c7cbd6b,-,-
+gravel	cube	16	1,1,1	block/gravel,block/gravel,block/gravel		-,-,-
+gray_bundle	flat	14	1	item/gray_bundle		-
+gray_candle	flat	12	1	item/gray_candle		-
+gray_carpet	cube	16	1,1,1	block/gray_wool,block/gray_wool,block/gray_wool	a	-,-,-
+gray_concrete	cube	16	1,1,1	block/gray_concrete,block/gray_concrete,block/gray_concrete		-,-,-
+gray_concrete_powder	cube	16	1,1,1	block/gray_concrete_powder,block/gray_concrete_powder,block/gray_concrete_powder		-,-,-
+gray_dye	flat	16	1	item/gray_dye		-
+gray_glazed_terracotta	cube	16	1,1,1	block/gray_glazed_terracotta,block/gray_glazed_terracotta,block/gray_glazed_terracotta	a	-,-,-
+gray_harness	flat	16	1	item/gray_harness		-
+gray_shulker_box	cube	16	1,1,1	block/gray_shulker_box,block/gray_shulker_box,block/gray_shulker_box	a	-,-,-
+gray_stained_glass	cube	16	1,1,1	block/gray_stained_glass,block/gray_stained_glass,block/gray_stained_glass		-,-,-
+gray_stained_glass_pane	flat	16	1	block/gray_stained_glass		-
+gray_terracotta	cube	16	1,1,1	block/gray_terracotta,block/gray_terracotta,block/gray_terracotta		-,-,-
+gray_wool	cube	16	1,1,1	block/gray_wool,block/gray_wool,block/gray_wool		-,-,-
+green_bundle	flat	14	1	item/green_bundle		-
+green_candle	flat	12	1	item/green_candle		-
+green_carpet	cube	16	1,1,1	block/green_wool,block/green_wool,block/green_wool	a	-,-,-
+green_concrete	cube	16	1,1,1	block/green_concrete,block/green_concrete,block/green_concrete		-,-,-
+green_concrete_powder	cube	16	1,1,1	block/green_concrete_powder,block/green_concrete_powder,block/green_concrete_powder		-,-,-
+green_dye	flat	16	1	item/green_dye		-
+green_glazed_terracotta	cube	16	1,1,1	block/green_glazed_terracotta,block/green_glazed_terracotta,block/green_glazed_terracotta	a	-,-,-
+green_harness	flat	16	1	item/green_harness		-
+green_shulker_box	cube	16	1,1,1	block/green_shulker_box,block/green_shulker_box,block/green_shulker_box	a	-,-,-
+green_stained_glass	cube	16	1,1,1	block/green_stained_glass,block/green_stained_glass,block/green_stained_glass		-,-,-
+green_stained_glass_pane	flat	16	1	block/green_stained_glass		-
+green_terracotta	cube	16	1,1,1	block/green_terracotta,block/green_terracotta,block/green_terracotta		-,-,-
+green_wool	cube	16	1,1,1	block/green_wool,block/green_wool,block/green_wool		-,-,-
+grindstone	cube	12	1,1,1	block/grindstone_side,block/grindstone_side,block/grindstone_side	a	-,-,-
+guardian_spawn_egg	flat	16	1	item/guardian_spawn_egg		-
+gunpowder	flat	14	1	item/gunpowder		-
+guster_banner_pattern	flat	15	1	item/guster_banner_pattern		-
+guster_pottery_sherd	flat	15	1	item/guster_pottery_sherd		-
+hanging_roots	flat	16	1	block/hanging_roots		-
+happy_ghast_spawn_egg	flat	15	1	item/happy_ghast_spawn_egg		-
+hay_block	cube	16	1,1,1	block/hay_block_top,block/hay_block_side,block/hay_block_side		-,-,-
+heart_of_the_sea	flat	15	1	item/heart_of_the_sea		-
+heart_pottery_sherd	flat	15	1	item/heart_pottery_sherd		-
+heartbreak_pottery_sherd	flat	15	1	item/heartbreak_pottery_sherd		-
+heavy_core	cube	16	1,1,1	block/heavy_core,block/heavy_core,block/heavy_core	a	-,-,-
+heavy_weighted_pressure_plate	cube	16	1,1,1	block/iron_block,block/iron_block,block/iron_block	a	-,-,-
+hoglin_spawn_egg	flat	16	1	item/hoglin_spawn_egg		-
+honey_block	cube	16	1,1,1	block/honey_block_side,block/honey_block_side,block/honey_block_side	a	-,-,-
+honey_bottle	flat	13	1	item/honey_bottle		-
+honeycomb	flat	14	1	item/honeycomb		-
+honeycomb_block	cube	16	1,1,1	block/honeycomb_block,block/honeycomb_block,block/honeycomb_block		-,-,-
+hopper	flat	15	1	item/hopper		-
+hopper_minecart	flat	15	1	item/hopper_minecart		-
+horn_coral	flat	15	1	block/horn_coral		-
+horn_coral_block	cube	16	1,1,1	block/horn_coral_block,block/horn_coral_block,block/horn_coral_block		-,-,-
+horn_coral_fan	flat	16	1	block/horn_coral_fan		-
+horse_spawn_egg	flat	15	1	item/horse_spawn_egg		-
+host_armor_trim_smithing_template	flat	16	1	item/host_armor_trim_smithing_template		-
+howl_pottery_sherd	flat	15	1	item/howl_pottery_sherd		-
+husk_spawn_egg	flat	14	1	item/husk_spawn_egg		-
+ice	cube	16	1,1,1	block/ice,block/ice,block/ice		-,-,-
+infested_chiseled_stone_bricks	cube	16	1,1,1	block/chiseled_stone_bricks,block/chiseled_stone_bricks,block/chiseled_stone_bricks		-,-,-
+infested_cobblestone	cube	16	1,1,1	block/cobblestone,block/cobblestone,block/cobblestone		-,-,-
+infested_cracked_stone_bricks	cube	16	1,1,1	block/cracked_stone_bricks,block/cracked_stone_bricks,block/cracked_stone_bricks		-,-,-
+infested_deepslate	cube	16	1,1,1	block/deepslate_top,block/deepslate,block/deepslate		-,-,-
+infested_mossy_stone_bricks	cube	16	1,1,1	block/mossy_stone_bricks,block/mossy_stone_bricks,block/mossy_stone_bricks		-,-,-
+infested_stone	cube	16	1,1,1	block/stone,block/stone,block/stone		-,-,-
+infested_stone_bricks	cube	16	1,1,1	block/stone_bricks,block/stone_bricks,block/stone_bricks		-,-,-
+ink_sac	flat	14	1	item/ink_sac		-
+iron_axe	flat	14	1	item/iron_axe		-
+iron_bars	flat	16	1	block/iron_bars		-
+iron_block	cube	16	1,1,1	block/iron_block,block/iron_block,block/iron_block		-,-,-
+iron_boots	flat	15	1	item/iron_boots		-
+iron_chain	flat	9	1	item/iron_chain		-
+iron_chestplate	flat	15	1	item/iron_chestplate		-
+iron_door	flat	13	1	item/iron_door		-
+iron_golem_spawn_egg	flat	15	1	item/iron_golem_spawn_egg		-
+iron_helmet	flat	13	1	item/iron_helmet		-
+iron_hoe	flat	14	1	item/iron_hoe		-
+iron_horse_armor	flat	15	1	item/iron_horse_armor		-
+iron_ingot	flat	16	1	item/iron_ingot		-
+iron_leggings	flat	13	1	item/iron_leggings		-
+iron_nautilus_armor	flat	16	1	item/iron_nautilus_armor		-
+iron_nugget	flat	12	1	item/iron_nugget		-
+iron_ore	cube	16	1,1,1	block/iron_ore,block/iron_ore,block/iron_ore		-,-,-
+iron_pickaxe	flat	15	1	item/iron_pickaxe		-
+iron_shovel	flat	15	1	item/iron_shovel		-
+iron_spear	flat	16	1	item/iron_spear_in_hand		-
+iron_sword	flat	16	1	item/iron_sword		-
+iron_trapdoor	cube	16	1,1,1	block/iron_trapdoor,block/iron_trapdoor,block/iron_trapdoor	a	-,-,-
+item_frame	flat	15	1	item/item_frame		-
+jack_o_lantern	cube	16	1,1,1	block/pumpkin_top,block/pumpkin_side,block/jack_o_lantern		-,-,-
+jigsaw	cube	16	1,1,1	block/jigsaw_top,block/jigsaw_top,block/jigsaw_top	a	-,-,-
+jukebox	cube	16	1,1,1	block/jukebox_top,block/jukebox_side,block/jukebox_side		-,-,-
+jungle_boat	flat	16	1	item/jungle_boat		-
+jungle_button	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_chest_boat	flat	16	1	item/jungle_chest_boat		-
+jungle_door	flat	13	1	item/jungle_door		-
+jungle_fence	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_fence_gate	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_hanging_sign	flat	15	1	item/jungle_hanging_sign		-
+jungle_leaves	cube	16	1,1,1	block/jungle_leaves,block/jungle_leaves,block/jungle_leaves	a	c48b518,c48b518,c48b518
+jungle_log	cube	16	1,1,1	block/jungle_log_top,block/jungle_log,block/jungle_log		-,-,-
+jungle_planks	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks		-,-,-
+jungle_pressure_plate	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_sapling	flat	12	1	block/jungle_sapling		-
+jungle_shelf	cube	16	1,1,1	block/jungle_shelf,block/jungle_shelf,block/jungle_shelf	a	-,-,-
+jungle_sign	flat	15	1	item/jungle_sign		-
+jungle_slab	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_stairs	cube	16	1,1,1	block/jungle_planks,block/jungle_planks,block/jungle_planks	a	-,-,-
+jungle_trapdoor	cube	16	1,1,1	block/jungle_trapdoor,block/jungle_trapdoor,block/jungle_trapdoor	a	-,-,-
+jungle_wood	cube	16	1,1,1	block/jungle_log,block/jungle_log,block/jungle_log		-,-,-
+kelp	flat	15	1	item/kelp		-
+knowledge_book	flat	16	1	item/knowledge_book		-
+ladder	flat	15	1	block/ladder		-
+lantern	flat	11	1	item/lantern		-
+lapis_block	cube	16	1,1,1	block/lapis_block,block/lapis_block,block/lapis_block		-,-,-
+lapis_lazuli	flat	14	1	item/lapis_lazuli		-
+lapis_ore	cube	16	1,1,1	block/lapis_ore,block/lapis_ore,block/lapis_ore		-,-,-
+large_amethyst_bud	flat	14	1	block/large_amethyst_bud		-
+large_fern	flat	14	1	block/large_fern_top		c7cbd6b
+lava_bucket	flat	14	1	item/lava_bucket		-
+lead	flat	14	1	item/lead		-
+leaf_litter	flat	16	1	item/leaf_litter		-
+leather	flat	14	1	item/leather		-
+leather_boots	flat	13,15	1,1	item/leather_boots,item/leather_boots_overlay		da06540,-
+leather_chestplate	flat	15	1	item/leather_chestplate		da06540
+leather_helmet	flat	13,10	1,1	item/leather_helmet,item/leather_helmet_overlay		da06540,-
+leather_horse_armor	flat	15	1,1	item/leather_horse_armor,item/leather_horse_armor_overlay		da06540,-
+leather_leggings	flat	13	1,1	item/leather_leggings,item/leather_leggings_overlay		da06540,-
+lectern	cube	16	1,1,1	block/lectern_top,block/lectern_front,block/lectern_front	a	-,-,-
+lever	flat	9	1	block/lever		-
+light	flat	15	1	item/light		-
+light_blue_bundle	flat	14	1	item/light_blue_bundle		-
+light_blue_candle	flat	12	1	item/light_blue_candle		-
+light_blue_carpet	cube	16	1,1,1	block/light_blue_wool,block/light_blue_wool,block/light_blue_wool	a	-,-,-
+light_blue_concrete	cube	16	1,1,1	block/light_blue_concrete,block/light_blue_concrete,block/light_blue_concrete		-,-,-
+light_blue_concrete_powder	cube	16	1,1,1	block/light_blue_concrete_powder,block/light_blue_concrete_powder,block/light_blue_concrete_powder		-,-,-
+light_blue_dye	flat	16	1	item/light_blue_dye		-
+light_blue_glazed_terracotta	cube	16	1,1,1	block/light_blue_glazed_terracotta,block/light_blue_glazed_terracotta,block/light_blue_glazed_terracotta	a	-,-,-
+light_blue_harness	flat	16	1	item/light_blue_harness		-
+light_blue_shulker_box	cube	16	1,1,1	block/light_blue_shulker_box,block/light_blue_shulker_box,block/light_blue_shulker_box	a	-,-,-
+light_blue_stained_glass	cube	16	1,1,1	block/light_blue_stained_glass,block/light_blue_stained_glass,block/light_blue_stained_glass		-,-,-
+light_blue_stained_glass_pane	flat	16	1	block/light_blue_stained_glass		-
+light_blue_terracotta	cube	16	1,1,1	block/light_blue_terracotta,block/light_blue_terracotta,block/light_blue_terracotta		-,-,-
+light_blue_wool	cube	16	1,1,1	block/light_blue_wool,block/light_blue_wool,block/light_blue_wool		-,-,-
+light_gray_bundle	flat	14	1	item/light_gray_bundle		-
+light_gray_candle	flat	12	1	item/light_gray_candle		-
+light_gray_carpet	cube	16	1,1,1	block/light_gray_wool,block/light_gray_wool,block/light_gray_wool	a	-,-,-
+light_gray_concrete	cube	16	1,1,1	block/light_gray_concrete,block/light_gray_concrete,block/light_gray_concrete		-,-,-
+light_gray_concrete_powder	cube	16	1,1,1	block/light_gray_concrete_powder,block/light_gray_concrete_powder,block/light_gray_concrete_powder		-,-,-
+light_gray_dye	flat	16	1	item/light_gray_dye		-
+light_gray_glazed_terracotta	cube	16	1,1,1	block/light_gray_glazed_terracotta,block/light_gray_glazed_terracotta,block/light_gray_glazed_terracotta	a	-,-,-
+light_gray_harness	flat	16	1	item/light_gray_harness		-
+light_gray_shulker_box	cube	16	1,1,1	block/light_gray_shulker_box,block/light_gray_shulker_box,block/light_gray_shulker_box	a	-,-,-
+light_gray_stained_glass	cube	16	1,1,1	block/light_gray_stained_glass,block/light_gray_stained_glass,block/light_gray_stained_glass		-,-,-
+light_gray_stained_glass_pane	flat	16	1	block/light_gray_stained_glass		-
+light_gray_terracotta	cube	16	1,1,1	block/light_gray_terracotta,block/light_gray_terracotta,block/light_gray_terracotta		-,-,-
+light_gray_wool	cube	16	1,1,1	block/light_gray_wool,block/light_gray_wool,block/light_gray_wool		-,-,-
+light_weighted_pressure_plate	cube	16	1,1,1	block/gold_block,block/gold_block,block/gold_block	a	-,-,-
+lightning_rod	cube	4	1,1,1	block/lightning_rod,block/lightning_rod,block/lightning_rod	a	-,-,-
+lilac	flat	14	1	block/lilac_top		-
+lily_of_the_valley	flat	13	1	block/lily_of_the_valley		-
+lily_pad	flat	15	1	block/lily_pad		c71c35c
+lime_bundle	flat	14	1	item/lime_bundle		-
+lime_candle	flat	12	1	item/lime_candle		-
+lime_carpet	cube	16	1,1,1	block/lime_wool,block/lime_wool,block/lime_wool	a	-,-,-
+lime_concrete	cube	16	1,1,1	block/lime_concrete,block/lime_concrete,block/lime_concrete		-,-,-
+lime_concrete_powder	cube	16	1,1,1	block/lime_concrete_powder,block/lime_concrete_powder,block/lime_concrete_powder		-,-,-
+lime_dye	flat	16	1	item/lime_dye		-
+lime_glazed_terracotta	cube	16	1,1,1	block/lime_glazed_terracotta,block/lime_glazed_terracotta,block/lime_glazed_terracotta	a	-,-,-
+lime_harness	flat	16	1	item/lime_harness		-
+lime_shulker_box	cube	16	1,1,1	block/lime_shulker_box,block/lime_shulker_box,block/lime_shulker_box	a	-,-,-
+lime_stained_glass	cube	16	1,1,1	block/lime_stained_glass,block/lime_stained_glass,block/lime_stained_glass		-,-,-
+lime_stained_glass_pane	flat	16	1	block/lime_stained_glass		-
+lime_terracotta	cube	16	1,1,1	block/lime_terracotta,block/lime_terracotta,block/lime_terracotta		-,-,-
+lime_wool	cube	16	1,1,1	block/lime_wool,block/lime_wool,block/lime_wool		-,-,-
+lingering_potion	flat	12,13	1,1	item/potion_overlay,item/lingering_potion		p385dc6,-
+llama_spawn_egg	flat	15	1	item/llama_spawn_egg		-
+lodestone	cube	16	1,1,1	block/lodestone_top,block/lodestone_side,block/lodestone_side		-,-,-
+loom	cube	16	1,1,1	block/loom_top,block/loom_side,block/loom_front		-,-,-
+mace	flat	16	1	item/mace		-
+magenta_bundle	flat	14	1	item/magenta_bundle		-
+magenta_candle	flat	12	1	item/magenta_candle		-
+magenta_carpet	cube	16	1,1,1	block/magenta_wool,block/magenta_wool,block/magenta_wool	a	-,-,-
+magenta_concrete	cube	16	1,1,1	block/magenta_concrete,block/magenta_concrete,block/magenta_concrete		-,-,-
+magenta_concrete_powder	cube	16	1,1,1	block/magenta_concrete_powder,block/magenta_concrete_powder,block/magenta_concrete_powder		-,-,-
+magenta_dye	flat	16	1	item/magenta_dye		-
+magenta_glazed_terracotta	cube	16	1,1,1	block/magenta_glazed_terracotta,block/magenta_glazed_terracotta,block/magenta_glazed_terracotta	a	-,-,-
+magenta_harness	flat	16	1	item/magenta_harness		-
+magenta_shulker_box	cube	16	1,1,1	block/magenta_shulker_box,block/magenta_shulker_box,block/magenta_shulker_box	a	-,-,-
+magenta_stained_glass	cube	16	1,1,1	block/magenta_stained_glass,block/magenta_stained_glass,block/magenta_stained_glass		-,-,-
+magenta_stained_glass_pane	flat	16	1	block/magenta_stained_glass		-
+magenta_terracotta	cube	16	1,1,1	block/magenta_terracotta,block/magenta_terracotta,block/magenta_terracotta		-,-,-
+magenta_wool	cube	16	1,1,1	block/magenta_wool,block/magenta_wool,block/magenta_wool		-,-,-
+magma_block	cube	16	3,3,3	block/magma,block/magma,block/magma		-,-,-
+magma_cream	flat	14	1	item/magma_cream		-
+magma_cube_spawn_egg	flat	15	1	item/magma_cube_spawn_egg		-
+mangrove_boat	flat	16	1	item/mangrove_boat		-
+mangrove_button	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_chest_boat	flat	16	1	item/mangrove_chest_boat		-
+mangrove_door	flat	13	1	item/mangrove_door		-
+mangrove_fence	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_fence_gate	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_hanging_sign	flat	15	1	item/mangrove_hanging_sign		-
+mangrove_leaves	cube	16	1,1,1	block/mangrove_leaves,block/mangrove_leaves,block/mangrove_leaves	a	c92c648,c92c648,c92c648
+mangrove_log	cube	16	1,1,1	block/mangrove_log_top,block/mangrove_log,block/mangrove_log		-,-,-
+mangrove_planks	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks		-,-,-
+mangrove_pressure_plate	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_propagule	flat	11	1	item/mangrove_propagule		-
+mangrove_roots	cube	16	1,1,1	block/mangrove_roots_top,block/mangrove_roots_side,block/mangrove_roots_side	a	-,-,-
+mangrove_shelf	cube	16	1,1,1	block/mangrove_shelf,block/mangrove_shelf,block/mangrove_shelf	a	-,-,-
+mangrove_sign	flat	15	1	item/mangrove_sign		-
+mangrove_slab	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_stairs	cube	16	1,1,1	block/mangrove_planks,block/mangrove_planks,block/mangrove_planks	a	-,-,-
+mangrove_trapdoor	cube	16	1,1,1	block/mangrove_trapdoor,block/mangrove_trapdoor,block/mangrove_trapdoor	a	-,-,-
+mangrove_wood	cube	16	1,1,1	block/mangrove_log,block/mangrove_log,block/mangrove_log		-,-,-
+map	flat	16	1	item/map		-
+medium_amethyst_bud	flat	13	1	block/medium_amethyst_bud		-
+melon	cube	16	1,1,1	block/melon_top,block/melon_side,block/melon_side		-,-,-
+melon_seeds	flat	14	1	item/melon_seeds		-
+melon_slice	flat	14	1	item/melon_slice		-
+milk_bucket	flat	14	1	item/milk_bucket		-
+minecart	flat	15	1	item/minecart		-
+miner_pottery_sherd	flat	15	1	item/miner_pottery_sherd		-
+mojang_banner_pattern	flat	15	1	item/mojang_banner_pattern		-
+mooshroom_spawn_egg	flat	15	1	item/mooshroom_spawn_egg		-
+moss_block	cube	16	1,1,1	block/moss_block,block/moss_block,block/moss_block		-,-,-
+moss_carpet	cube	16	1,1,1	block/moss_block,block/moss_block,block/moss_block	a	-,-,-
+mossy_cobblestone	cube	16	1,1,1	block/mossy_cobblestone,block/mossy_cobblestone,block/mossy_cobblestone		-,-,-
+mossy_cobblestone_slab	cube	16	1,1,1	block/mossy_cobblestone,block/mossy_cobblestone,block/mossy_cobblestone	a	-,-,-
+mossy_cobblestone_stairs	cube	16	1,1,1	block/mossy_cobblestone,block/mossy_cobblestone,block/mossy_cobblestone	a	-,-,-
+mossy_cobblestone_wall	cube	16	1,1,1	block/mossy_cobblestone,block/mossy_cobblestone,block/mossy_cobblestone	a	-,-,-
+mossy_stone_brick_slab	cube	16	1,1,1	block/mossy_stone_bricks,block/mossy_stone_bricks,block/mossy_stone_bricks	a	-,-,-
+mossy_stone_brick_stairs	cube	16	1,1,1	block/mossy_stone_bricks,block/mossy_stone_bricks,block/mossy_stone_bricks	a	-,-,-
+mossy_stone_brick_wall	cube	16	1,1,1	block/mossy_stone_bricks,block/mossy_stone_bricks,block/mossy_stone_bricks	a	-,-,-
+mossy_stone_bricks	cube	16	1,1,1	block/mossy_stone_bricks,block/mossy_stone_bricks,block/mossy_stone_bricks		-,-,-
+mourner_pottery_sherd	flat	15	1	item/mourner_pottery_sherd		-
+mud	cube	16	1,1,1	block/mud,block/mud,block/mud		-,-,-
+mud_brick_slab	cube	16	1,1,1	block/mud_bricks,block/mud_bricks,block/mud_bricks	a	-,-,-
+mud_brick_stairs	cube	16	1,1,1	block/mud_bricks,block/mud_bricks,block/mud_bricks	a	-,-,-
+mud_brick_wall	cube	16	1,1,1	block/mud_bricks,block/mud_bricks,block/mud_bricks	a	-,-,-
+mud_bricks	cube	16	1,1,1	block/mud_bricks,block/mud_bricks,block/mud_bricks		-,-,-
+muddy_mangrove_roots	cube	16	1,1,1	block/muddy_mangrove_roots_top,block/muddy_mangrove_roots_side,block/muddy_mangrove_roots_side		-,-,-
+mule_spawn_egg	flat	15	1	item/mule_spawn_egg		-
+mushroom_stem	cube	16	1,1,1	block/mushroom_stem,block/mushroom_stem,block/mushroom_stem		-,-,-
+mushroom_stew	flat	14	1	item/mushroom_stew		-
+music_disc_11	flat	15	1	item/music_disc_11		-
+music_disc_13	flat	15	1	item/music_disc_13		-
+music_disc_5	flat	15	1	item/music_disc_5		-
+music_disc_blocks	flat	15	1	item/music_disc_blocks		-
+music_disc_bounce	flat	15	1	item/music_disc_bounce		-
+music_disc_cat	flat	15	1	item/music_disc_cat		-
+music_disc_chirp	flat	15	1	item/music_disc_chirp		-
+music_disc_creator	flat	15	1	item/music_disc_creator		-
+music_disc_creator_music_box	flat	15	1	item/music_disc_creator_music_box		-
+music_disc_far	flat	15	1	item/music_disc_far		-
+music_disc_lava_chicken	flat	15	1	item/music_disc_lava_chicken		-
+music_disc_mall	flat	15	1	item/music_disc_mall		-
+music_disc_mellohi	flat	15	1	item/music_disc_mellohi		-
+music_disc_otherside	flat	15	1	item/music_disc_otherside		-
+music_disc_pigstep	flat	15	1	item/music_disc_pigstep		-
+music_disc_precipice	flat	15	1	item/music_disc_precipice		-
+music_disc_relic	flat	15	1	item/music_disc_relic		-
+music_disc_stal	flat	15	1	item/music_disc_stal		-
+music_disc_strad	flat	15	1	item/music_disc_strad		-
+music_disc_tears	flat	15	1	item/music_disc_tears		-
+music_disc_wait	flat	15	1	item/music_disc_wait		-
+music_disc_ward	flat	15	1	item/music_disc_ward		-
+mutton	flat	14	1	item/mutton		-
+mycelium	cube	16	1,1,1	block/mycelium_top,block/mycelium_side,block/mycelium_side		-,-,-
+name_tag	flat	15	1	item/name_tag		-
+nautilus_shell	flat	15	1	item/nautilus_shell		-
+nautilus_spawn_egg	flat	16	1	item/nautilus_spawn_egg		-
+nether_brick	flat	16	1	item/nether_brick		-
+nether_brick_fence	cube	16	1,1,1	block/nether_bricks,block/nether_bricks,block/nether_bricks	a	-,-,-
+nether_brick_slab	cube	16	1,1,1	block/nether_bricks,block/nether_bricks,block/nether_bricks	a	-,-,-
+nether_brick_stairs	cube	16	1,1,1	block/nether_bricks,block/nether_bricks,block/nether_bricks	a	-,-,-
+nether_brick_wall	cube	16	1,1,1	block/nether_bricks,block/nether_bricks,block/nether_bricks	a	-,-,-
+nether_bricks	cube	16	1,1,1	block/nether_bricks,block/nether_bricks,block/nether_bricks		-,-,-
+nether_gold_ore	cube	16	1,1,1	block/nether_gold_ore,block/nether_gold_ore,block/nether_gold_ore		-,-,-
+nether_quartz_ore	cube	16	1,1,1	block/nether_quartz_ore,block/nether_quartz_ore,block/nether_quartz_ore		-,-,-
+nether_sprouts	flat	15	1	item/nether_sprouts		-
+nether_star	flat	15	1	item/nether_star		-
+nether_wart	flat	12	1	item/nether_wart		-
+nether_wart_block	cube	16	1,1,1	block/nether_wart_block,block/nether_wart_block,block/nether_wart_block		-,-,-
+netherite_axe	flat	14	1	item/netherite_axe		-
+netherite_block	cube	16	1,1,1	block/netherite_block,block/netherite_block,block/netherite_block		-,-,-
+netherite_boots	flat	15	1	item/netherite_boots		-
+netherite_chestplate	flat	15	1	item/netherite_chestplate		-
+netherite_helmet	flat	13	1	item/netherite_helmet		-
+netherite_hoe	flat	14	1	item/netherite_hoe		-
+netherite_horse_armor	flat	15	1	item/netherite_horse_armor		-
+netherite_ingot	flat	16	1	item/netherite_ingot		-
+netherite_leggings	flat	13	1	item/netherite_leggings		-
+netherite_nautilus_armor	flat	16	1	item/netherite_nautilus_armor		-
+netherite_pickaxe	flat	15	1	item/netherite_pickaxe		-
+netherite_scrap	flat	15	1	item/netherite_scrap		-
+netherite_shovel	flat	15	1	item/netherite_shovel		-
+netherite_spear	flat	16	1	item/netherite_spear_in_hand		-
+netherite_sword	flat	16	1	item/netherite_sword		-
+netherite_upgrade_smithing_template	flat	14	1	item/netherite_upgrade_smithing_template		-
+netherrack	cube	16	1,1,1	block/netherrack,block/netherrack,block/netherrack		-,-,-
+note_block	cube	16	1,1,1	block/note_block,block/note_block,block/note_block		-,-,-
+oak_boat	flat	16	1	item/oak_boat		-
+oak_button	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_chest_boat	flat	16	1	item/oak_chest_boat		-
+oak_door	flat	13	1	item/oak_door		-
+oak_fence	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_fence_gate	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_hanging_sign	flat	15	1	item/oak_hanging_sign		-
+oak_leaves	cube	16	1,1,1	block/oak_leaves,block/oak_leaves,block/oak_leaves	a	c48b518,c48b518,c48b518
+oak_log	cube	16	1,1,1	block/oak_log_top,block/oak_log,block/oak_log		-,-,-
+oak_planks	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks		-,-,-
+oak_pressure_plate	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_sapling	flat	15	1	block/oak_sapling		-
+oak_shelf	cube	16	1,1,1	block/oak_shelf,block/oak_shelf,block/oak_shelf	a	-,-,-
+oak_sign	flat	15	1	item/oak_sign		-
+oak_slab	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_stairs	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+oak_trapdoor	cube	16	1,1,1	block/oak_trapdoor,block/oak_trapdoor,block/oak_trapdoor	a	-,-,-
+oak_wood	cube	16	1,1,1	block/oak_log,block/oak_log,block/oak_log		-,-,-
+observer	cube	16	1,1,1	block/observer_top,block/observer_side,block/observer_front	a	-,-,-
+obsidian	cube	16	1,1,1	block/obsidian,block/obsidian,block/obsidian		-,-,-
+ocelot_spawn_egg	flat	13	1	item/ocelot_spawn_egg		-
+ochre_froglight	cube	16	1,1,1	block/ochre_froglight_top,block/ochre_froglight_side,block/ochre_froglight_side		-,-,-
+ominous_bottle	flat	13	1	item/ominous_bottle		-
+ominous_trial_key	flat	14	1	item/ominous_trial_key		-
+open_eyeblossom	flat	13,10	1,1	block/open_eyeblossom,block/open_eyeblossom_emissive		-,-
+orange_bundle	flat	14	1	item/orange_bundle		-
+orange_candle	flat	12	1	item/orange_candle		-
+orange_carpet	cube	16	1,1,1	block/orange_wool,block/orange_wool,block/orange_wool	a	-,-,-
+orange_concrete	cube	16	1,1,1	block/orange_concrete,block/orange_concrete,block/orange_concrete		-,-,-
+orange_concrete_powder	cube	16	1,1,1	block/orange_concrete_powder,block/orange_concrete_powder,block/orange_concrete_powder		-,-,-
+orange_dye	flat	16	1	item/orange_dye		-
+orange_glazed_terracotta	cube	16	1,1,1	block/orange_glazed_terracotta,block/orange_glazed_terracotta,block/orange_glazed_terracotta	a	-,-,-
+orange_harness	flat	16	1	item/orange_harness		-
+orange_shulker_box	cube	16	1,1,1	block/orange_shulker_box,block/orange_shulker_box,block/orange_shulker_box	a	-,-,-
+orange_stained_glass	cube	16	1,1,1	block/orange_stained_glass,block/orange_stained_glass,block/orange_stained_glass		-,-,-
+orange_stained_glass_pane	flat	16	1	block/orange_stained_glass		-
+orange_terracotta	cube	16	1,1,1	block/orange_terracotta,block/orange_terracotta,block/orange_terracotta		-,-,-
+orange_tulip	flat	10	1	block/orange_tulip		-
+orange_wool	cube	16	1,1,1	block/orange_wool,block/orange_wool,block/orange_wool		-,-,-
+oxeye_daisy	flat	11	1	block/oxeye_daisy		-
+oxidized_chiseled_copper	cube	16	1,1,1	block/oxidized_chiseled_copper,block/oxidized_chiseled_copper,block/oxidized_chiseled_copper		-,-,-
+oxidized_copper	cube	16	1,1,1	block/oxidized_copper,block/oxidized_copper,block/oxidized_copper		-,-,-
+oxidized_copper_bars	flat	16	1	block/oxidized_copper_bars		-
+oxidized_copper_bulb	cube	16	1,1,1	block/oxidized_copper_bulb,block/oxidized_copper_bulb,block/oxidized_copper_bulb		-,-,-
+oxidized_copper_chain	flat	9	1	item/oxidized_copper_chain		-
+oxidized_copper_chest	cube	16	1,1,1	block/oxidized_copper,block/oxidized_copper,block/oxidized_copper	a	-,-,-
+oxidized_copper_door	flat	13	1	item/oxidized_copper_door		-
+oxidized_copper_grate	cube	16	1,1,1	block/oxidized_copper_grate,block/oxidized_copper_grate,block/oxidized_copper_grate		-,-,-
+oxidized_copper_lantern	flat	11	1	item/oxidized_copper_lantern		-
+oxidized_copper_trapdoor	cube	16	1,1,1	block/oxidized_copper_trapdoor,block/oxidized_copper_trapdoor,block/oxidized_copper_trapdoor	a	-,-,-
+oxidized_cut_copper	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper		-,-,-
+oxidized_cut_copper_slab	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper	a	-,-,-
+oxidized_cut_copper_stairs	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper	a	-,-,-
+oxidized_lightning_rod	cube	4	1,1,1	block/oxidized_lightning_rod,block/oxidized_lightning_rod,block/oxidized_lightning_rod	a	-,-,-
+packed_ice	cube	16	1,1,1	block/packed_ice,block/packed_ice,block/packed_ice		-,-,-
+packed_mud	cube	16	1,1,1	block/packed_mud,block/packed_mud,block/packed_mud		-,-,-
+painting	flat	15	1	item/painting		-
+pale_hanging_moss	flat	16	1	block/pale_hanging_moss		-
+pale_moss_block	cube	16	1,1,1	block/pale_moss_block,block/pale_moss_block,block/pale_moss_block		-,-,-
+pale_moss_carpet	cube	16	1,1,1	block/pale_moss_carpet,block/pale_moss_carpet,block/pale_moss_carpet	a	-,-,-
+pale_oak_boat	flat	16	1	item/pale_oak_boat		-
+pale_oak_button	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_chest_boat	flat	16	1	item/pale_oak_chest_boat		-
+pale_oak_door	flat	13	1	item/pale_oak_door		-
+pale_oak_fence	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_fence_gate	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_hanging_sign	flat	15	1	item/pale_oak_hanging_sign		-
+pale_oak_leaves	cube	16	1,1,1	block/pale_oak_leaves,block/pale_oak_leaves,block/pale_oak_leaves	a	-,-,-
+pale_oak_log	cube	16	1,1,1	block/pale_oak_log_top,block/pale_oak_log,block/pale_oak_log		-,-,-
+pale_oak_planks	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks		-,-,-
+pale_oak_pressure_plate	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_sapling	flat	14	1	block/pale_oak_sapling		-
+pale_oak_shelf	cube	16	1,1,1	block/pale_oak_shelf,block/pale_oak_shelf,block/pale_oak_shelf	a	-,-,-
+pale_oak_sign	flat	15	1	item/pale_oak_sign		-
+pale_oak_slab	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_stairs	cube	16	1,1,1	block/pale_oak_planks,block/pale_oak_planks,block/pale_oak_planks	a	-,-,-
+pale_oak_trapdoor	cube	16	1,1,1	block/pale_oak_trapdoor,block/pale_oak_trapdoor,block/pale_oak_trapdoor	a	-,-,-
+pale_oak_wood	cube	16	1,1,1	block/pale_oak_log,block/pale_oak_log,block/pale_oak_log		-,-,-
+panda_spawn_egg	flat	16	1	item/panda_spawn_egg		-
+paper	flat	16	1	item/paper		-
+parched_spawn_egg	flat	14	1	item/parched_spawn_egg		-
+parrot_spawn_egg	flat	13	1	item/parrot_spawn_egg		-
+pearlescent_froglight	cube	16	1,1,1	block/pearlescent_froglight_top,block/pearlescent_froglight_side,block/pearlescent_froglight_side		-,-,-
+peony	flat	14	1	block/peony_top		-
+petrified_oak_slab	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+phantom_membrane	flat	16	1	item/phantom_membrane		-
+phantom_spawn_egg	flat	14	1	item/phantom_spawn_egg		-
+pig_spawn_egg	flat	14	1	item/pig_spawn_egg		-
+piglin_banner_pattern	flat	15	1	item/piglin_banner_pattern		-
+piglin_brute_spawn_egg	flat	15	1	item/piglin_brute_spawn_egg		-
+piglin_spawn_egg	flat	15	1	item/piglin_spawn_egg		-
+pillager_spawn_egg	flat	14	1	item/pillager_spawn_egg		-
+pink_bundle	flat	14	1	item/pink_bundle		-
+pink_candle	flat	12	1	item/pink_candle		-
+pink_carpet	cube	16	1,1,1	block/pink_wool,block/pink_wool,block/pink_wool	a	-,-,-
+pink_concrete	cube	16	1,1,1	block/pink_concrete,block/pink_concrete,block/pink_concrete		-,-,-
+pink_concrete_powder	cube	16	1,1,1	block/pink_concrete_powder,block/pink_concrete_powder,block/pink_concrete_powder		-,-,-
+pink_dye	flat	16	1	item/pink_dye		-
+pink_glazed_terracotta	cube	16	1,1,1	block/pink_glazed_terracotta,block/pink_glazed_terracotta,block/pink_glazed_terracotta	a	-,-,-
+pink_harness	flat	16	1	item/pink_harness		-
+pink_petals	flat	16	1	item/pink_petals		-
+pink_shulker_box	cube	16	1,1,1	block/pink_shulker_box,block/pink_shulker_box,block/pink_shulker_box	a	-,-,-
+pink_stained_glass	cube	16	1,1,1	block/pink_stained_glass,block/pink_stained_glass,block/pink_stained_glass		-,-,-
+pink_stained_glass_pane	flat	16	1	block/pink_stained_glass		-
+pink_terracotta	cube	16	1,1,1	block/pink_terracotta,block/pink_terracotta,block/pink_terracotta		-,-,-
+pink_tulip	flat	10	1	block/pink_tulip		-
+pink_wool	cube	16	1,1,1	block/pink_wool,block/pink_wool,block/pink_wool		-,-,-
+piston	cube	16	1,1,1	block/piston_top,block/piston_side,block/piston_side		-,-,-
+pitcher_plant	flat	13	1	item/pitcher_plant		-
+pitcher_pod	flat	15	1	item/pitcher_pod		-
+plenty_pottery_sherd	flat	15	1	item/plenty_pottery_sherd		-
+podzol	cube	16	1,1,1	block/podzol_top,block/podzol_side,block/podzol_side		-,-,-
+pointed_dripstone	flat	12	1	item/pointed_dripstone		-
+poisonous_potato	flat	14	1	item/poisonous_potato		-
+polar_bear_spawn_egg	flat	15	1	item/polar_bear_spawn_egg		-
+polished_andesite	cube	16	1,1,1	block/polished_andesite,block/polished_andesite,block/polished_andesite		-,-,-
+polished_andesite_slab	cube	16	1,1,1	block/polished_andesite,block/polished_andesite,block/polished_andesite	a	-,-,-
+polished_andesite_stairs	cube	16	1,1,1	block/polished_andesite,block/polished_andesite,block/polished_andesite	a	-,-,-
+polished_basalt	cube	16	1,1,1	block/polished_basalt_top,block/polished_basalt_side,block/polished_basalt_side		-,-,-
+polished_blackstone	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone		-,-,-
+polished_blackstone_brick_slab	cube	16	1,1,1	block/polished_blackstone_bricks,block/polished_blackstone_bricks,block/polished_blackstone_bricks	a	-,-,-
+polished_blackstone_brick_stairs	cube	16	1,1,1	block/polished_blackstone_bricks,block/polished_blackstone_bricks,block/polished_blackstone_bricks	a	-,-,-
+polished_blackstone_brick_wall	cube	16	1,1,1	block/polished_blackstone_bricks,block/polished_blackstone_bricks,block/polished_blackstone_bricks	a	-,-,-
+polished_blackstone_bricks	cube	16	1,1,1	block/polished_blackstone_bricks,block/polished_blackstone_bricks,block/polished_blackstone_bricks		-,-,-
+polished_blackstone_button	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone	a	-,-,-
+polished_blackstone_pressure_plate	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone	a	-,-,-
+polished_blackstone_slab	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone	a	-,-,-
+polished_blackstone_stairs	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone	a	-,-,-
+polished_blackstone_wall	cube	16	1,1,1	block/polished_blackstone,block/polished_blackstone,block/polished_blackstone	a	-,-,-
+polished_cinnabar	cube	16	1,1,1	block/polished_cinnabar,block/polished_cinnabar,block/polished_cinnabar		-,-,-
+polished_cinnabar_slab	cube	16	1,1,1	block/polished_cinnabar,block/polished_cinnabar,block/polished_cinnabar	a	-,-,-
+polished_cinnabar_stairs	cube	16	1,1,1	block/polished_cinnabar,block/polished_cinnabar,block/polished_cinnabar	a	-,-,-
+polished_cinnabar_wall	cube	16	1,1,1	block/polished_cinnabar,block/polished_cinnabar,block/polished_cinnabar	a	-,-,-
+polished_deepslate	cube	16	1,1,1	block/polished_deepslate,block/polished_deepslate,block/polished_deepslate		-,-,-
+polished_deepslate_slab	cube	16	1,1,1	block/polished_deepslate,block/polished_deepslate,block/polished_deepslate	a	-,-,-
+polished_deepslate_stairs	cube	16	1,1,1	block/polished_deepslate,block/polished_deepslate,block/polished_deepslate	a	-,-,-
+polished_deepslate_wall	cube	16	1,1,1	block/polished_deepslate,block/polished_deepslate,block/polished_deepslate	a	-,-,-
+polished_diorite	cube	16	1,1,1	block/polished_diorite,block/polished_diorite,block/polished_diorite		-,-,-
+polished_diorite_slab	cube	16	1,1,1	block/polished_diorite,block/polished_diorite,block/polished_diorite	a	-,-,-
+polished_diorite_stairs	cube	16	1,1,1	block/polished_diorite,block/polished_diorite,block/polished_diorite	a	-,-,-
+polished_granite	cube	16	1,1,1	block/polished_granite,block/polished_granite,block/polished_granite		-,-,-
+polished_granite_slab	cube	16	1,1,1	block/polished_granite,block/polished_granite,block/polished_granite	a	-,-,-
+polished_granite_stairs	cube	16	1,1,1	block/polished_granite,block/polished_granite,block/polished_granite	a	-,-,-
+polished_sulfur	cube	16	1,1,1	block/polished_sulfur,block/polished_sulfur,block/polished_sulfur		-,-,-
+polished_sulfur_slab	cube	16	1,1,1	block/polished_sulfur,block/polished_sulfur,block/polished_sulfur	a	-,-,-
+polished_sulfur_stairs	cube	16	1,1,1	block/polished_sulfur,block/polished_sulfur,block/polished_sulfur	a	-,-,-
+polished_sulfur_wall	cube	16	1,1,1	block/polished_sulfur,block/polished_sulfur,block/polished_sulfur	a	-,-,-
+polished_tuff	cube	16	1,1,1	block/polished_tuff,block/polished_tuff,block/polished_tuff		-,-,-
+polished_tuff_slab	cube	16	1,1,1	block/polished_tuff,block/polished_tuff,block/polished_tuff	a	-,-,-
+polished_tuff_stairs	cube	16	1,1,1	block/polished_tuff,block/polished_tuff,block/polished_tuff	a	-,-,-
+polished_tuff_wall	cube	16	1,1,1	block/polished_tuff,block/polished_tuff,block/polished_tuff	a	-,-,-
+popped_chorus_fruit	flat	15	1	item/popped_chorus_fruit		-
+poppy	flat	12	1	block/poppy		-
+porkchop	flat	15	1	item/porkchop		-
+potato	flat	14	1	item/potato		-
+potent_sulfur	cube	16	1,1,1	block/potent_sulfur,block/potent_sulfur,block/potent_sulfur		-,-,-
+potion	flat	12,13	1,1	item/potion_overlay,item/potion		p385dc6,-
+powder_snow_bucket	flat	14	1	item/powder_snow_bucket		-
+powered_rail	flat	15	1	block/powered_rail		-
+prismarine	cube	16	4,4,4	block/prismarine,block/prismarine,block/prismarine		-,-,-
+prismarine_brick_slab	cube	16	1,1,1	block/prismarine_bricks,block/prismarine_bricks,block/prismarine_bricks	a	-,-,-
+prismarine_brick_stairs	cube	16	1,1,1	block/prismarine_bricks,block/prismarine_bricks,block/prismarine_bricks	a	-,-,-
+prismarine_bricks	cube	16	1,1,1	block/prismarine_bricks,block/prismarine_bricks,block/prismarine_bricks		-,-,-
+prismarine_crystals	flat	15	1	item/prismarine_crystals		-
+prismarine_shard	flat	15	1	item/prismarine_shard		-
+prismarine_slab	cube	16	4,4,4	block/prismarine,block/prismarine,block/prismarine	a	-,-,-
+prismarine_stairs	cube	16	4,4,4	block/prismarine,block/prismarine,block/prismarine	a	-,-,-
+prismarine_wall	cube	16	4,4,4	block/prismarine,block/prismarine,block/prismarine	a	-,-,-
+prize_pottery_sherd	flat	15	1	item/prize_pottery_sherd		-
+pufferfish	flat	16	1	item/pufferfish		-
+pufferfish_bucket	flat	15	1	item/pufferfish_bucket		-
+pufferfish_spawn_egg	flat	15	1	item/pufferfish_spawn_egg		-
+pumpkin	cube	16	1,1,1	block/pumpkin_top,block/pumpkin_side,block/pumpkin_side		-,-,-
+pumpkin_pie	flat	15	1	item/pumpkin_pie		-
+pumpkin_seeds	flat	14	1	item/pumpkin_seeds		-
+purple_bundle	flat	14	1	item/purple_bundle		-
+purple_candle	flat	12	1	item/purple_candle		-
+purple_carpet	cube	16	1,1,1	block/purple_wool,block/purple_wool,block/purple_wool	a	-,-,-
+purple_concrete	cube	16	1,1,1	block/purple_concrete,block/purple_concrete,block/purple_concrete		-,-,-
+purple_concrete_powder	cube	16	1,1,1	block/purple_concrete_powder,block/purple_concrete_powder,block/purple_concrete_powder		-,-,-
+purple_dye	flat	16	1	item/purple_dye		-
+purple_glazed_terracotta	cube	16	1,1,1	block/purple_glazed_terracotta,block/purple_glazed_terracotta,block/purple_glazed_terracotta	a	-,-,-
+purple_harness	flat	16	1	item/purple_harness		-
+purple_shulker_box	cube	16	1,1,1	block/purple_shulker_box,block/purple_shulker_box,block/purple_shulker_box	a	-,-,-
+purple_stained_glass	cube	16	1,1,1	block/purple_stained_glass,block/purple_stained_glass,block/purple_stained_glass		-,-,-
+purple_stained_glass_pane	flat	16	1	block/purple_stained_glass		-
+purple_terracotta	cube	16	1,1,1	block/purple_terracotta,block/purple_terracotta,block/purple_terracotta		-,-,-
+purple_wool	cube	16	1,1,1	block/purple_wool,block/purple_wool,block/purple_wool		-,-,-
+purpur_block	cube	16	1,1,1	block/purpur_block,block/purpur_block,block/purpur_block		-,-,-
+purpur_pillar	cube	16	1,1,1	block/purpur_pillar_top,block/purpur_pillar_side,block/purpur_pillar_side		-,-,-
+purpur_slab	cube	16	1,1,1	block/purpur_block,block/purpur_block,block/purpur_block	a	-,-,-
+purpur_stairs	cube	16	1,1,1	block/purpur_block,block/purpur_block,block/purpur_block	a	-,-,-
+quartz	flat	15	1	item/quartz		-
+quartz_block	cube	16	1,1,1	block/quartz_block_top,block/quartz_block_side,block/quartz_block_side		-,-,-
+quartz_bricks	cube	16	1,1,1	block/quartz_bricks,block/quartz_bricks,block/quartz_bricks		-,-,-
+quartz_pillar	cube	16	1,1,1	block/quartz_pillar_top,block/quartz_pillar_side,block/quartz_pillar_side		-,-,-
+quartz_slab	cube	16	1,1,1	block/quartz_block_top,block/quartz_block_side,block/quartz_block_side	a	-,-,-
+quartz_stairs	cube	16	1,1,1	block/quartz_block_top,block/quartz_block_side,block/quartz_block_side	a	-,-,-
+rabbit	flat	16	1	item/rabbit		-
+rabbit_foot	flat	14	1	item/rabbit_foot		-
+rabbit_hide	flat	13	1	item/rabbit_hide		-
+rabbit_spawn_egg	flat	13	1	item/rabbit_spawn_egg		-
+rabbit_stew	flat	14	1	item/rabbit_stew		-
+rail	flat	15	1	block/rail		-
+raiser_armor_trim_smithing_template	flat	16	1	item/raiser_armor_trim_smithing_template		-
+ravager_spawn_egg	flat	16	1	item/ravager_spawn_egg		-
+raw_copper	flat	16	1	item/raw_copper		-
+raw_copper_block	cube	16	1,1,1	block/raw_copper_block,block/raw_copper_block,block/raw_copper_block		-,-,-
+raw_gold	flat	16	1	item/raw_gold		-
+raw_gold_block	cube	16	1,1,1	block/raw_gold_block,block/raw_gold_block,block/raw_gold_block		-,-,-
+raw_iron	flat	16	1	item/raw_iron		-
+raw_iron_block	cube	16	1,1,1	block/raw_iron_block,block/raw_iron_block,block/raw_iron_block		-,-,-
+recovery_compass	flat	16	1	item/recovery_compass_16		-
+red_bundle	flat	14	1	item/red_bundle		-
+red_candle	flat	12	1	item/red_candle		-
+red_carpet	cube	16	1,1,1	block/red_wool,block/red_wool,block/red_wool	a	-,-,-
+red_concrete	cube	16	1,1,1	block/red_concrete,block/red_concrete,block/red_concrete		-,-,-
+red_concrete_powder	cube	16	1,1,1	block/red_concrete_powder,block/red_concrete_powder,block/red_concrete_powder		-,-,-
+red_dye	flat	16	1	item/red_dye		-
+red_glazed_terracotta	cube	16	1,1,1	block/red_glazed_terracotta,block/red_glazed_terracotta,block/red_glazed_terracotta	a	-,-,-
+red_harness	flat	16	1	item/red_harness		-
+red_mushroom	flat	12	1	block/red_mushroom		-
+red_mushroom_block	cube	16	1,1,1	block/red_mushroom_block,block/red_mushroom_block,block/red_mushroom_block		-,-,-
+red_nether_brick_slab	cube	16	1,1,1	block/red_nether_bricks,block/red_nether_bricks,block/red_nether_bricks	a	-,-,-
+red_nether_brick_stairs	cube	16	1,1,1	block/red_nether_bricks,block/red_nether_bricks,block/red_nether_bricks	a	-,-,-
+red_nether_brick_wall	cube	16	1,1,1	block/red_nether_bricks,block/red_nether_bricks,block/red_nether_bricks	a	-,-,-
+red_nether_bricks	cube	16	1,1,1	block/red_nether_bricks,block/red_nether_bricks,block/red_nether_bricks		-,-,-
+red_sand	cube	16	1,1,1	block/red_sand,block/red_sand,block/red_sand		-,-,-
+red_sandstone	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone,block/red_sandstone		-,-,-
+red_sandstone_slab	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone,block/red_sandstone	a	-,-,-
+red_sandstone_stairs	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone,block/red_sandstone	a	-,-,-
+red_sandstone_wall	cube	16	1,1,1	block/red_sandstone,block/red_sandstone,block/red_sandstone	a	-,-,-
+red_shulker_box	cube	16	1,1,1	block/red_shulker_box,block/red_shulker_box,block/red_shulker_box	a	-,-,-
+red_stained_glass	cube	16	1,1,1	block/red_stained_glass,block/red_stained_glass,block/red_stained_glass		-,-,-
+red_stained_glass_pane	flat	16	1	block/red_stained_glass		-
+red_terracotta	cube	16	1,1,1	block/red_terracotta,block/red_terracotta,block/red_terracotta		-,-,-
+red_tulip	flat	12	1	block/red_tulip		-
+red_wool	cube	16	1,1,1	block/red_wool,block/red_wool,block/red_wool		-,-,-
+redstone	flat	14	1	item/redstone		-
+redstone_block	cube	16	1,1,1	block/redstone_block,block/redstone_block,block/redstone_block		-,-,-
+redstone_lamp	cube	16	1,1,1	block/redstone_lamp,block/redstone_lamp,block/redstone_lamp		-,-,-
+redstone_ore	cube	16	1,1,1	block/redstone_ore,block/redstone_ore,block/redstone_ore		-,-,-
+redstone_torch	flat	10	1	block/redstone_torch		-
+reinforced_deepslate	cube	16	1,1,1	block/reinforced_deepslate_top,block/reinforced_deepslate_side,block/reinforced_deepslate_side		-,-,-
+repeater	flat	14	1	item/repeater		-
+repeating_command_block	cube	16	4,4,4	block/repeating_command_block_side,block/repeating_command_block_side,block/repeating_command_block_front	a	-,-,-
+resin_block	cube	16	1,1,1	block/resin_block,block/resin_block,block/resin_block		-,-,-
+resin_brick	flat	16	1	item/resin_brick		-
+resin_brick_slab	cube	16	1,1,1	block/resin_bricks,block/resin_bricks,block/resin_bricks	a	-,-,-
+resin_brick_stairs	cube	16	1,1,1	block/resin_bricks,block/resin_bricks,block/resin_bricks	a	-,-,-
+resin_brick_wall	cube	16	1,1,1	block/resin_bricks,block/resin_bricks,block/resin_bricks	a	-,-,-
+resin_bricks	cube	16	1,1,1	block/resin_bricks,block/resin_bricks,block/resin_bricks		-,-,-
+resin_clump	flat	16	1	item/resin_clump		-
+respawn_anchor	cube	16	1,1,1	block/respawn_anchor_top_off,block/respawn_anchor_side0,block/respawn_anchor_side0		-,-,-
+rib_armor_trim_smithing_template	flat	16	1	item/rib_armor_trim_smithing_template		-
+rooted_dirt	cube	16	1,1,1	block/rooted_dirt,block/rooted_dirt,block/rooted_dirt		-,-,-
+rose_bush	flat	15	1	block/rose_bush_top		-
+rotten_flesh	flat	16	1	item/rotten_flesh		-
+saddle	flat	15	1	item/saddle		-
+salmon	flat	15	1	item/salmon		-
+salmon_bucket	flat	14	1	item/salmon_bucket		-
+salmon_spawn_egg	flat	15	1	item/salmon_spawn_egg		-
+sand	cube	16	1,1,1	block/sand,block/sand,block/sand		-,-,-
+sandstone	cube	16	1,1,1	block/sandstone_top,block/sandstone,block/sandstone		-,-,-
+sandstone_slab	cube	16	1,1,1	block/sandstone_top,block/sandstone,block/sandstone	a	-,-,-
+sandstone_stairs	cube	16	1,1,1	block/sandstone_top,block/sandstone,block/sandstone	a	-,-,-
+sandstone_wall	cube	16	1,1,1	block/sandstone,block/sandstone,block/sandstone	a	-,-,-
+scaffolding	cube	16	1,1,1	block/scaffolding_top,block/scaffolding_side,block/scaffolding_side	a	-,-,-
+scrape_pottery_sherd	flat	15	1	item/scrape_pottery_sherd		-
+sculk	cube	16	4,4,4	block/sculk,block/sculk,block/sculk		-,-,-
+sculk_catalyst	cube	16	1,1,1	block/sculk_catalyst_top,block/sculk_catalyst_side,block/sculk_catalyst_side		-,-,-
+sculk_sensor	cube	16	1,1,1	block/sculk_sensor_top,block/sculk_sensor_side,block/sculk_sensor_side	a	-,-,-
+sculk_shrieker	cube	15,16,16	1,1,1	block/sculk_shrieker_top,block/sculk_shrieker_side,block/sculk_shrieker_side	a	-,-,-
+sculk_vein	flat	16	4	block/sculk_vein		-
+sea_lantern	cube	16	5,5,5	block/sea_lantern,block/sea_lantern,block/sea_lantern		-,-,-
+sea_pickle	flat	10	1	item/sea_pickle		-
+seagrass	flat	15	1	item/seagrass		-
+sentry_armor_trim_smithing_template	flat	16	1	item/sentry_armor_trim_smithing_template		-
+shaper_armor_trim_smithing_template	flat	16	1	item/shaper_armor_trim_smithing_template		-
+sheaf_pottery_sherd	flat	15	1	item/sheaf_pottery_sherd		-
+shears	flat	14	1	item/shears		-
+sheep_spawn_egg	flat	14	1	item/sheep_spawn_egg		-
+shelter_pottery_sherd	flat	15	1	item/shelter_pottery_sherd		-
+short_dry_grass	flat	14	1	block/short_dry_grass		-
+short_grass	flat	16	1	block/short_grass		c7cbd6b
+shroomlight	cube	16	1,1,1	block/shroomlight,block/shroomlight,block/shroomlight		-,-,-
+shulker_box	cube	16	1,1,1	block/shulker_box,block/shulker_box,block/shulker_box	a	-,-,-
+shulker_shell	flat	15	1	item/shulker_shell		-
+shulker_spawn_egg	flat	14	1	item/shulker_spawn_egg		-
+silence_armor_trim_smithing_template	flat	16	1	item/silence_armor_trim_smithing_template		-
+silverfish_spawn_egg	flat	15	1	item/silverfish_spawn_egg		-
+skeleton_horse_spawn_egg	flat	15	1	item/skeleton_horse_spawn_egg		-
+skeleton_spawn_egg	flat	14	1	item/skeleton_spawn_egg		-
+skull_banner_pattern	flat	15	1	item/skull_banner_pattern		-
+skull_pottery_sherd	flat	15	1	item/skull_pottery_sherd		-
+slime_ball	flat	14	1	item/slime_ball		-
+slime_block	cube	16	1,1,1	block/slime_block,block/slime_block,block/slime_block	a	-,-,-
+slime_spawn_egg	flat	15	1	item/slime_spawn_egg		-
+small_amethyst_bud	flat	13	1	block/small_amethyst_bud		-
+small_dripleaf	cube	8	1,1,1	block/small_dripleaf_top,block/small_dripleaf_side,block/small_dripleaf_side	a	-,-,-
+smithing_table	cube	16	1,1,1	block/smithing_table_top,block/smithing_table_side,block/smithing_table_front		-,-,-
+smoker	cube	16	1,1,1	block/smoker_top,block/smoker_side,block/smoker_front		-,-,-
+smooth_basalt	cube	16	1,1,1	block/smooth_basalt,block/smooth_basalt,block/smooth_basalt		-,-,-
+smooth_quartz	cube	16	1,1,1	block/quartz_block_bottom,block/quartz_block_bottom,block/quartz_block_bottom		-,-,-
+smooth_quartz_slab	cube	16	1,1,1	block/quartz_block_bottom,block/quartz_block_bottom,block/quartz_block_bottom	a	-,-,-
+smooth_quartz_stairs	cube	16	1,1,1	block/quartz_block_bottom,block/quartz_block_bottom,block/quartz_block_bottom	a	-,-,-
+smooth_red_sandstone	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone_top,block/red_sandstone_top		-,-,-
+smooth_red_sandstone_slab	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone_top,block/red_sandstone_top	a	-,-,-
+smooth_red_sandstone_stairs	cube	16	1,1,1	block/red_sandstone_top,block/red_sandstone_top,block/red_sandstone_top	a	-,-,-
+smooth_sandstone	cube	16	1,1,1	block/sandstone_top,block/sandstone_top,block/sandstone_top		-,-,-
+smooth_sandstone_slab	cube	16	1,1,1	block/sandstone_top,block/sandstone_top,block/sandstone_top	a	-,-,-
+smooth_sandstone_stairs	cube	16	1,1,1	block/sandstone_top,block/sandstone_top,block/sandstone_top	a	-,-,-
+smooth_stone	cube	16	1,1,1	block/smooth_stone,block/smooth_stone,block/smooth_stone		-,-,-
+smooth_stone_slab	cube	16	1,1,1	block/smooth_stone,block/smooth_stone_slab_side,block/smooth_stone_slab_side	a	-,-,-
+sniffer_egg	flat	16	1	item/sniffer_egg		-
+sniffer_spawn_egg	flat	15	1	item/sniffer_spawn_egg		-
+snort_pottery_sherd	flat	15	1	item/snort_pottery_sherd		-
+snout_armor_trim_smithing_template	flat	16	1	item/snout_armor_trim_smithing_template		-
+snow	cube	16	1,1,1	block/snow,block/snow,block/snow	a	-,-,-
+snow_block	cube	16	1,1,1	block/snow,block/snow,block/snow		-,-,-
+snow_golem_spawn_egg	flat	16	1	item/snow_golem_spawn_egg		-
+snowball	flat	14	1	item/snowball		-
+soul_campfire	flat	15	1	item/soul_campfire		-
+soul_lantern	flat	11	1	item/soul_lantern		-
+soul_sand	cube	16	1,1,1	block/soul_sand,block/soul_sand,block/soul_sand		-,-,-
+soul_soil	cube	16	1,1,1	block/soul_soil,block/soul_soil,block/soul_soil		-,-,-
+soul_torch	flat	9	1	block/soul_torch		-
+spawner	cube	16	1,1,1	block/spawner,block/spawner,block/spawner	a	-,-,-
+spectral_arrow	flat	15	1	item/spectral_arrow		-
+spider_eye	flat	12	1	item/spider_eye		-
+spider_spawn_egg	flat	16	1	item/spider_spawn_egg		-
+spire_armor_trim_smithing_template	flat	16	1	item/spire_armor_trim_smithing_template		-
+splash_potion	flat	12,13	1,1	item/potion_overlay,item/splash_potion		p385dc6,-
+sponge	cube	16	1,1,1	block/sponge,block/sponge,block/sponge		-,-,-
+spore_blossom	cube	15	1,1,1	block/spore_blossom,block/spore_blossom,block/spore_blossom	a	-,-,-
+spruce_boat	flat	16	1	item/spruce_boat		-
+spruce_button	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_chest_boat	flat	16	1	item/spruce_chest_boat		-
+spruce_door	flat	13	1	item/spruce_door		-
+spruce_fence	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_fence_gate	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_hanging_sign	flat	15	1	item/spruce_hanging_sign		-
+spruce_leaves	cube	16	1,1,1	block/spruce_leaves,block/spruce_leaves,block/spruce_leaves	a	c619961,c619961,c619961
+spruce_log	cube	16	1,1,1	block/spruce_log_top,block/spruce_log,block/spruce_log		-,-,-
+spruce_planks	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks		-,-,-
+spruce_pressure_plate	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_sapling	flat	13	1	block/spruce_sapling		-
+spruce_shelf	cube	16	1,1,1	block/spruce_shelf,block/spruce_shelf,block/spruce_shelf	a	-,-,-
+spruce_sign	flat	15	1	item/spruce_sign		-
+spruce_slab	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_stairs	cube	16	1,1,1	block/spruce_planks,block/spruce_planks,block/spruce_planks	a	-,-,-
+spruce_trapdoor	cube	16	1,1,1	block/spruce_trapdoor,block/spruce_trapdoor,block/spruce_trapdoor	a	-,-,-
+spruce_wood	cube	16	1,1,1	block/spruce_log,block/spruce_log,block/spruce_log		-,-,-
+spyglass	flat	15	1	item/spyglass		-
+squid_spawn_egg	flat	15	1	item/squid_spawn_egg		-
+stick	flat	15	1	item/stick		-
+sticky_piston	cube	16	1,1,1	block/piston_top_sticky,block/piston_side,block/piston_side		-,-,-
+stone	cube	16	1,1,1	block/stone,block/stone,block/stone		-,-,-
+stone_axe	flat	14	1	item/stone_axe		-
+stone_brick_slab	cube	16	1,1,1	block/stone_bricks,block/stone_bricks,block/stone_bricks	a	-,-,-
+stone_brick_stairs	cube	16	1,1,1	block/stone_bricks,block/stone_bricks,block/stone_bricks	a	-,-,-
+stone_brick_wall	cube	16	1,1,1	block/stone_bricks,block/stone_bricks,block/stone_bricks	a	-,-,-
+stone_bricks	cube	16	1,1,1	block/stone_bricks,block/stone_bricks,block/stone_bricks		-,-,-
+stone_button	cube	16	1,1,1	block/stone,block/stone,block/stone	a	-,-,-
+stone_hoe	flat	14	1	item/stone_hoe		-
+stone_pickaxe	flat	15	1	item/stone_pickaxe		-
+stone_pressure_plate	cube	16	1,1,1	block/stone,block/stone,block/stone	a	-,-,-
+stone_shovel	flat	15	1	item/stone_shovel		-
+stone_slab	cube	16	1,1,1	block/stone,block/stone,block/stone	a	-,-,-
+stone_spear	flat	16	1	item/stone_spear_in_hand		-
+stone_stairs	cube	16	1,1,1	block/stone,block/stone,block/stone	a	-,-,-
+stone_sword	flat	16	1	item/stone_sword		-
+stonecutter	cube	16	1,1,1	block/stonecutter_top,block/stonecutter_side,block/stonecutter_side	a	-,-,-
+stray_spawn_egg	flat	14	1	item/stray_spawn_egg		-
+strider_spawn_egg	flat	16	1	item/strider_spawn_egg		-
+string	flat	15	1	item/string		-
+stripped_acacia_log	cube	16	1,1,1	block/stripped_acacia_log_top,block/stripped_acacia_log,block/stripped_acacia_log		-,-,-
+stripped_acacia_wood	cube	16	1,1,1	block/stripped_acacia_log,block/stripped_acacia_log,block/stripped_acacia_log		-,-,-
+stripped_bamboo_block	cube	16	1,1,1	block/stripped_bamboo_block_top,block/stripped_bamboo_block,block/stripped_bamboo_block		-,-,-
+stripped_birch_log	cube	16	1,1,1	block/stripped_birch_log_top,block/stripped_birch_log,block/stripped_birch_log		-,-,-
+stripped_birch_wood	cube	16	1,1,1	block/stripped_birch_log,block/stripped_birch_log,block/stripped_birch_log		-,-,-
+stripped_cherry_log	cube	16	1,1,1	block/stripped_cherry_log_top,block/stripped_cherry_log,block/stripped_cherry_log		-,-,-
+stripped_cherry_wood	cube	16	1,1,1	block/stripped_cherry_log,block/stripped_cherry_log,block/stripped_cherry_log		-,-,-
+stripped_crimson_hyphae	cube	16	1,1,1	block/stripped_crimson_stem,block/stripped_crimson_stem,block/stripped_crimson_stem		-,-,-
+stripped_crimson_stem	cube	16	1,1,1	block/stripped_crimson_stem_top,block/stripped_crimson_stem,block/stripped_crimson_stem		-,-,-
+stripped_dark_oak_log	cube	16	1,1,1	block/stripped_dark_oak_log_top,block/stripped_dark_oak_log,block/stripped_dark_oak_log		-,-,-
+stripped_dark_oak_wood	cube	16	1,1,1	block/stripped_dark_oak_log,block/stripped_dark_oak_log,block/stripped_dark_oak_log		-,-,-
+stripped_jungle_log	cube	16	1,1,1	block/stripped_jungle_log_top,block/stripped_jungle_log,block/stripped_jungle_log		-,-,-
+stripped_jungle_wood	cube	16	1,1,1	block/stripped_jungle_log,block/stripped_jungle_log,block/stripped_jungle_log		-,-,-
+stripped_mangrove_log	cube	16	1,1,1	block/stripped_mangrove_log_top,block/stripped_mangrove_log,block/stripped_mangrove_log		-,-,-
+stripped_mangrove_wood	cube	16	1,1,1	block/stripped_mangrove_log,block/stripped_mangrove_log,block/stripped_mangrove_log		-,-,-
+stripped_oak_log	cube	16	1,1,1	block/stripped_oak_log_top,block/stripped_oak_log,block/stripped_oak_log		-,-,-
+stripped_oak_wood	cube	16	1,1,1	block/stripped_oak_log,block/stripped_oak_log,block/stripped_oak_log		-,-,-
+stripped_pale_oak_log	cube	16	1,1,1	block/stripped_pale_oak_log_top,block/stripped_pale_oak_log,block/stripped_pale_oak_log		-,-,-
+stripped_pale_oak_wood	cube	16	1,1,1	block/stripped_pale_oak_log,block/stripped_pale_oak_log,block/stripped_pale_oak_log		-,-,-
+stripped_spruce_log	cube	16	1,1,1	block/stripped_spruce_log_top,block/stripped_spruce_log,block/stripped_spruce_log		-,-,-
+stripped_spruce_wood	cube	16	1,1,1	block/stripped_spruce_log,block/stripped_spruce_log,block/stripped_spruce_log		-,-,-
+stripped_warped_hyphae	cube	16	1,1,1	block/stripped_warped_stem,block/stripped_warped_stem,block/stripped_warped_stem		-,-,-
+stripped_warped_stem	cube	16	1,1,1	block/stripped_warped_stem_top,block/stripped_warped_stem,block/stripped_warped_stem		-,-,-
+structure_block	cube	16	1,1,1	block/structure_block,block/structure_block,block/structure_block		-,-,-
+structure_void	flat	15	1	item/structure_void		-
+sugar	flat	14	1	item/sugar		-
+sugar_cane	flat	15	1	item/sugar_cane		-
+sulfur	cube	16	1,1,1	block/sulfur,block/sulfur,block/sulfur		-,-,-
+sulfur_brick_slab	cube	16	1,1,1	block/sulfur_bricks,block/sulfur_bricks,block/sulfur_bricks	a	-,-,-
+sulfur_brick_stairs	cube	16	1,1,1	block/sulfur_bricks,block/sulfur_bricks,block/sulfur_bricks	a	-,-,-
+sulfur_brick_wall	cube	16	1,1,1	block/sulfur_bricks,block/sulfur_bricks,block/sulfur_bricks	a	-,-,-
+sulfur_bricks	cube	16	1,1,1	block/sulfur_bricks,block/sulfur_bricks,block/sulfur_bricks		-,-,-
+sulfur_cube_bucket	flat	14	1	item/sulfur_cube_bucket		-
+sulfur_cube_spawn_egg	flat	14	1	item/sulfur_cube_spawn_egg		-
+sulfur_slab	cube	16	1,1,1	block/sulfur,block/sulfur,block/sulfur	a	-,-,-
+sulfur_spike	flat	13	1	item/sulfur_spike		-
+sulfur_stairs	cube	16	1,1,1	block/sulfur,block/sulfur,block/sulfur	a	-,-,-
+sulfur_wall	cube	16	1,1,1	block/sulfur,block/sulfur,block/sulfur	a	-,-,-
+sunflower	flat	12	1	block/sunflower_front		-
+suspicious_gravel	cube	16	1,1,1	block/suspicious_gravel_0,block/suspicious_gravel_0,block/suspicious_gravel_0		-,-,-
+suspicious_sand	cube	16	1,1,1	block/suspicious_sand_0,block/suspicious_sand_0,block/suspicious_sand_0		-,-,-
+suspicious_stew	flat	14	1	item/suspicious_stew		-
+sweet_berries	flat	15	1	item/sweet_berries		-
+tadpole_bucket	flat	14	1	item/tadpole_bucket		-
+tadpole_spawn_egg	flat	14	1	item/tadpole_spawn_egg		-
+tall_dry_grass	flat	15	1	block/tall_dry_grass		-
+tall_grass	flat	15	1	block/tall_grass_top		c7cbd6b
+target	cube	16	1,1,1	block/target_top,block/target_side,block/target_side		-,-,-
+terracotta	cube	16	1,1,1	block/terracotta,block/terracotta,block/terracotta		-,-,-
+test_block	cube	16	1,1,1	block/test_block_start,block/test_block_start,block/test_block_start		-,-,-
+test_instance_block	cube	16	1,1,1	block/test_instance_block,block/test_instance_block,block/test_instance_block		-,-,-
+tide_armor_trim_smithing_template	flat	16	1	item/tide_armor_trim_smithing_template		-
+tinted_glass	cube	16	1,1,1	block/tinted_glass,block/tinted_glass,block/tinted_glass		-,-,-
+tipped_arrow	flat	15,12	1,1	item/tipped_arrow_head,item/tipped_arrow_base		p385dc6,-
+tnt	cube	16	1,1,1	block/tnt_top,block/tnt_side,block/tnt_side		-,-,-
+tnt_minecart	flat	15	1	item/tnt_minecart		-
+torch	flat	9	1	block/torch		-
+torchflower	flat	16	1	block/torchflower		-
+torchflower_seeds	flat	15	1	item/torchflower_seeds		-
+totem_of_undying	flat	15	1	item/totem_of_undying		-
+trader_llama_spawn_egg	flat	15	1	item/trader_llama_spawn_egg		-
+trapped_chest	cube	16	1,1,1	block/oak_planks,block/oak_planks,block/oak_planks	a	-,-,-
+trial_key	flat	12	1	item/trial_key		-
+trial_spawner	cube	16	1,1,1	block/trial_spawner_top_inactive,block/trial_spawner_side_inactive,block/trial_spawner_side_inactive	a	-,-,-
+trident	flat	15	1	item/trident		-
+tripwire_hook	flat	11	1	block/tripwire_hook		-
+tropical_fish	flat	15	1	item/tropical_fish		-
+tropical_fish_bucket	flat	14	1	item/tropical_fish_bucket		-
+tropical_fish_spawn_egg	flat	15	1	item/tropical_fish_spawn_egg		-
+tube_coral	flat	16	1	block/tube_coral		-
+tube_coral_block	cube	16	1,1,1	block/tube_coral_block,block/tube_coral_block,block/tube_coral_block		-,-,-
+tube_coral_fan	flat	16	1	block/tube_coral_fan		-
+tuff	cube	16	1,1,1	block/tuff,block/tuff,block/tuff		-,-,-
+tuff_brick_slab	cube	16	1,1,1	block/tuff_bricks,block/tuff_bricks,block/tuff_bricks	a	-,-,-
+tuff_brick_stairs	cube	16	1,1,1	block/tuff_bricks,block/tuff_bricks,block/tuff_bricks	a	-,-,-
+tuff_brick_wall	cube	16	1,1,1	block/tuff_bricks,block/tuff_bricks,block/tuff_bricks	a	-,-,-
+tuff_bricks	cube	16	1,1,1	block/tuff_bricks,block/tuff_bricks,block/tuff_bricks		-,-,-
+tuff_slab	cube	16	1,1,1	block/tuff,block/tuff,block/tuff	a	-,-,-
+tuff_stairs	cube	16	1,1,1	block/tuff,block/tuff,block/tuff	a	-,-,-
+tuff_wall	cube	16	1,1,1	block/tuff,block/tuff,block/tuff	a	-,-,-
+turtle_egg	flat	14	1	item/turtle_egg		-
+turtle_helmet	flat	13	1	item/turtle_helmet		-
+turtle_scute	flat	14	1	item/turtle_scute		-
+turtle_spawn_egg	flat	16	1	item/turtle_spawn_egg		-
+twisting_vines	flat	13	1	block/twisting_vines_plant		-
+vault	cube	16	1,1,1	block/vault_top,block/vault_side_off,block/vault_front_off	a	-,-,-
+verdant_froglight	cube	16	1,1,1	block/verdant_froglight_top,block/verdant_froglight_side,block/verdant_froglight_side		-,-,-
+vex_armor_trim_smithing_template	flat	16	1	item/vex_armor_trim_smithing_template		-
+vex_spawn_egg	flat	16	1	item/vex_spawn_egg		-
+villager_spawn_egg	flat	14	1	item/villager_spawn_egg		-
+vindicator_spawn_egg	flat	14	1	item/vindicator_spawn_egg		-
+vine	flat	16	1	block/vine		c48b518
+wandering_trader_spawn_egg	flat	14	1	item/wandering_trader_spawn_egg		-
+ward_armor_trim_smithing_template	flat	16	1	item/ward_armor_trim_smithing_template		-
+warden_spawn_egg	flat	16	1	item/warden_spawn_egg		-
+warped_button	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_door	flat	13	1	item/warped_door		-
+warped_fence	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_fence_gate	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_fungus	flat	13	1	block/warped_fungus		-
+warped_fungus_on_a_stick	flat	15	1	item/warped_fungus_on_a_stick		-
+warped_hanging_sign	flat	15	1	item/warped_hanging_sign		-
+warped_hyphae	cube	16	5,5,5	block/warped_stem,block/warped_stem,block/warped_stem		-,-,-
+warped_nylium	cube	16	1,1,1	block/warped_nylium,block/warped_nylium_side,block/warped_nylium_side		-,-,-
+warped_planks	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks		-,-,-
+warped_pressure_plate	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_roots	flat	15	1	block/warped_roots		-
+warped_shelf	cube	16	1,1,1	block/warped_shelf,block/warped_shelf,block/warped_shelf	a	-,-,-
+warped_sign	flat	15	1	item/warped_sign		-
+warped_slab	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_stairs	cube	16	1,1,1	block/warped_planks,block/warped_planks,block/warped_planks	a	-,-,-
+warped_stem	cube	16	1,5,5	block/warped_stem_top,block/warped_stem,block/warped_stem		-,-,-
+warped_trapdoor	cube	16	1,1,1	block/warped_trapdoor,block/warped_trapdoor,block/warped_trapdoor	a	-,-,-
+warped_wart_block	cube	16	1,1,1	block/warped_wart_block,block/warped_wart_block,block/warped_wart_block		-,-,-
+water_bucket	flat	14	1	item/water_bucket		-
+waxed_chiseled_copper	cube	16	1,1,1	block/chiseled_copper,block/chiseled_copper,block/chiseled_copper		-,-,-
+waxed_copper_bars	flat	16	1	block/copper_bars		-
+waxed_copper_block	cube	16	1,1,1	block/copper_block,block/copper_block,block/copper_block		-,-,-
+waxed_copper_bulb	cube	16	1,1,1	block/copper_bulb,block/copper_bulb,block/copper_bulb		-,-,-
+waxed_copper_chain	flat	9	1	item/copper_chain		-
+waxed_copper_chest	cube	16	1,1,1	block/copper_block,block/copper_block,block/copper_block	a	-,-,-
+waxed_copper_door	flat	13	1	item/copper_door		-
+waxed_copper_grate	cube	16	1,1,1	block/copper_grate,block/copper_grate,block/copper_grate		-,-,-
+waxed_copper_lantern	flat	11	1	item/copper_lantern		-
+waxed_copper_trapdoor	cube	16	1,1,1	block/copper_trapdoor,block/copper_trapdoor,block/copper_trapdoor	a	-,-,-
+waxed_cut_copper	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper		-,-,-
+waxed_cut_copper_slab	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper	a	-,-,-
+waxed_cut_copper_stairs	cube	16	1,1,1	block/cut_copper,block/cut_copper,block/cut_copper	a	-,-,-
+waxed_exposed_chiseled_copper	cube	16	1,1,1	block/exposed_chiseled_copper,block/exposed_chiseled_copper,block/exposed_chiseled_copper		-,-,-
+waxed_exposed_copper	cube	16	1,1,1	block/exposed_copper,block/exposed_copper,block/exposed_copper		-,-,-
+waxed_exposed_copper_bars	flat	16	1	block/exposed_copper_bars		-
+waxed_exposed_copper_bulb	cube	16	1,1,1	block/exposed_copper_bulb,block/exposed_copper_bulb,block/exposed_copper_bulb		-,-,-
+waxed_exposed_copper_chain	flat	9	1	item/exposed_copper_chain		-
+waxed_exposed_copper_chest	cube	16	1,1,1	block/exposed_copper,block/exposed_copper,block/exposed_copper	a	-,-,-
+waxed_exposed_copper_door	flat	13	1	item/exposed_copper_door		-
+waxed_exposed_copper_grate	cube	16	1,1,1	block/exposed_copper_grate,block/exposed_copper_grate,block/exposed_copper_grate		-,-,-
+waxed_exposed_copper_lantern	flat	11	1	item/exposed_copper_lantern		-
+waxed_exposed_copper_trapdoor	cube	16	1,1,1	block/exposed_copper_trapdoor,block/exposed_copper_trapdoor,block/exposed_copper_trapdoor	a	-,-,-
+waxed_exposed_cut_copper	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper		-,-,-
+waxed_exposed_cut_copper_slab	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper	a	-,-,-
+waxed_exposed_cut_copper_stairs	cube	16	1,1,1	block/exposed_cut_copper,block/exposed_cut_copper,block/exposed_cut_copper	a	-,-,-
+waxed_exposed_lightning_rod	cube	4	1,1,1	block/exposed_lightning_rod,block/exposed_lightning_rod,block/exposed_lightning_rod	a	-,-,-
+waxed_lightning_rod	cube	4	1,1,1	block/lightning_rod,block/lightning_rod,block/lightning_rod	a	-,-,-
+waxed_oxidized_chiseled_copper	cube	16	1,1,1	block/oxidized_chiseled_copper,block/oxidized_chiseled_copper,block/oxidized_chiseled_copper		-,-,-
+waxed_oxidized_copper	cube	16	1,1,1	block/oxidized_copper,block/oxidized_copper,block/oxidized_copper		-,-,-
+waxed_oxidized_copper_bars	flat	16	1	block/oxidized_copper_bars		-
+waxed_oxidized_copper_bulb	cube	16	1,1,1	block/oxidized_copper_bulb,block/oxidized_copper_bulb,block/oxidized_copper_bulb		-,-,-
+waxed_oxidized_copper_chain	flat	9	1	item/oxidized_copper_chain		-
+waxed_oxidized_copper_chest	cube	16	1,1,1	block/oxidized_copper,block/oxidized_copper,block/oxidized_copper	a	-,-,-
+waxed_oxidized_copper_door	flat	13	1	item/oxidized_copper_door		-
+waxed_oxidized_copper_grate	cube	16	1,1,1	block/oxidized_copper_grate,block/oxidized_copper_grate,block/oxidized_copper_grate		-,-,-
+waxed_oxidized_copper_lantern	flat	11	1	item/oxidized_copper_lantern		-
+waxed_oxidized_copper_trapdoor	cube	16	1,1,1	block/oxidized_copper_trapdoor,block/oxidized_copper_trapdoor,block/oxidized_copper_trapdoor	a	-,-,-
+waxed_oxidized_cut_copper	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper		-,-,-
+waxed_oxidized_cut_copper_slab	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper	a	-,-,-
+waxed_oxidized_cut_copper_stairs	cube	16	1,1,1	block/oxidized_cut_copper,block/oxidized_cut_copper,block/oxidized_cut_copper	a	-,-,-
+waxed_oxidized_lightning_rod	cube	4	1,1,1	block/oxidized_lightning_rod,block/oxidized_lightning_rod,block/oxidized_lightning_rod	a	-,-,-
+waxed_weathered_chiseled_copper	cube	16	1,1,1	block/weathered_chiseled_copper,block/weathered_chiseled_copper,block/weathered_chiseled_copper		-,-,-
+waxed_weathered_copper	cube	16	1,1,1	block/weathered_copper,block/weathered_copper,block/weathered_copper		-,-,-
+waxed_weathered_copper_bars	flat	16	1	block/weathered_copper_bars		-
+waxed_weathered_copper_bulb	cube	16	1,1,1	block/weathered_copper_bulb,block/weathered_copper_bulb,block/weathered_copper_bulb		-,-,-
+waxed_weathered_copper_chain	flat	9	1	item/weathered_copper_chain		-
+waxed_weathered_copper_chest	cube	16	1,1,1	block/weathered_copper,block/weathered_copper,block/weathered_copper	a	-,-,-
+waxed_weathered_copper_door	flat	13	1	item/weathered_copper_door		-
+waxed_weathered_copper_grate	cube	16	1,1,1	block/weathered_copper_grate,block/weathered_copper_grate,block/weathered_copper_grate		-,-,-
+waxed_weathered_copper_lantern	flat	11	1	item/weathered_copper_lantern		-
+waxed_weathered_copper_trapdoor	cube	16	1,1,1	block/weathered_copper_trapdoor,block/weathered_copper_trapdoor,block/weathered_copper_trapdoor	a	-,-,-
+waxed_weathered_cut_copper	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper		-,-,-
+waxed_weathered_cut_copper_slab	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper	a	-,-,-
+waxed_weathered_cut_copper_stairs	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper	a	-,-,-
+waxed_weathered_lightning_rod	cube	4	1,1,1	block/weathered_lightning_rod,block/weathered_lightning_rod,block/weathered_lightning_rod	a	-,-,-
+wayfinder_armor_trim_smithing_template	flat	16	1	item/wayfinder_armor_trim_smithing_template		-
+weathered_chiseled_copper	cube	16	1,1,1	block/weathered_chiseled_copper,block/weathered_chiseled_copper,block/weathered_chiseled_copper		-,-,-
+weathered_copper	cube	16	1,1,1	block/weathered_copper,block/weathered_copper,block/weathered_copper		-,-,-
+weathered_copper_bars	flat	16	1	block/weathered_copper_bars		-
+weathered_copper_bulb	cube	16	1,1,1	block/weathered_copper_bulb,block/weathered_copper_bulb,block/weathered_copper_bulb		-,-,-
+weathered_copper_chain	flat	9	1	item/weathered_copper_chain		-
+weathered_copper_chest	cube	16	1,1,1	block/weathered_copper,block/weathered_copper,block/weathered_copper	a	-,-,-
+weathered_copper_door	flat	13	1	item/weathered_copper_door		-
+weathered_copper_grate	cube	16	1,1,1	block/weathered_copper_grate,block/weathered_copper_grate,block/weathered_copper_grate		-,-,-
+weathered_copper_lantern	flat	11	1	item/weathered_copper_lantern		-
+weathered_copper_trapdoor	cube	16	1,1,1	block/weathered_copper_trapdoor,block/weathered_copper_trapdoor,block/weathered_copper_trapdoor	a	-,-,-
+weathered_cut_copper	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper		-,-,-
+weathered_cut_copper_slab	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper	a	-,-,-
+weathered_cut_copper_stairs	cube	16	1,1,1	block/weathered_cut_copper,block/weathered_cut_copper,block/weathered_cut_copper	a	-,-,-
+weathered_lightning_rod	cube	4	1,1,1	block/weathered_lightning_rod,block/weathered_lightning_rod,block/weathered_lightning_rod	a	-,-,-
+weeping_vines	flat	15	1	block/weeping_vines_plant		-
+wet_sponge	cube	16	1,1,1	block/wet_sponge,block/wet_sponge,block/wet_sponge		-,-,-
+wheat	flat	16	1	item/wheat		-
+wheat_seeds	flat	14	1	item/wheat_seeds		-
+white_bundle	flat	14	1	item/white_bundle		-
+white_candle	flat	12	1	item/white_candle		-
+white_carpet	cube	16	1,1,1	block/white_wool,block/white_wool,block/white_wool	a	-,-,-
+white_concrete	cube	16	1,1,1	block/white_concrete,block/white_concrete,block/white_concrete		-,-,-
+white_concrete_powder	cube	16	1,1,1	block/white_concrete_powder,block/white_concrete_powder,block/white_concrete_powder		-,-,-
+white_dye	flat	16	1	item/white_dye		-
+white_glazed_terracotta	cube	16	1,1,1	block/white_glazed_terracotta,block/white_glazed_terracotta,block/white_glazed_terracotta	a	-,-,-
+white_harness	flat	16	1	item/white_harness		-
+white_shulker_box	cube	16	1,1,1	block/white_shulker_box,block/white_shulker_box,block/white_shulker_box	a	-,-,-
+white_stained_glass	cube	16	1,1,1	block/white_stained_glass,block/white_stained_glass,block/white_stained_glass		-,-,-
+white_stained_glass_pane	flat	16	1	block/white_stained_glass		-
+white_terracotta	cube	16	1,1,1	block/white_terracotta,block/white_terracotta,block/white_terracotta		-,-,-
+white_tulip	flat	11	1	block/white_tulip		-
+white_wool	cube	16	1,1,1	block/white_wool,block/white_wool,block/white_wool		-,-,-
+wild_armor_trim_smithing_template	flat	16	1	item/wild_armor_trim_smithing_template		-
+wildflowers	flat	16	1	item/wildflowers		-
+wind_charge	flat	14	1	item/wind_charge		-
+witch_spawn_egg	flat	14	1	item/witch_spawn_egg		-
+wither_rose	flat	12	1	block/wither_rose		-
+wither_skeleton_spawn_egg	flat	14	1	item/wither_skeleton_spawn_egg		-
+wither_spawn_egg	flat	15	1	item/wither_spawn_egg		-
+wolf_armor	flat	15	1	item/wolf_armor		-
+wolf_spawn_egg	flat	14	1	item/wolf_spawn_egg		-
+wooden_axe	flat	14	1	item/wooden_axe		-
+wooden_hoe	flat	14	1	item/wooden_hoe		-
+wooden_pickaxe	flat	15	1	item/wooden_pickaxe		-
+wooden_shovel	flat	15	1	item/wooden_shovel		-
+wooden_spear	flat	16	1	item/wooden_spear_in_hand		-
+wooden_sword	flat	16	1	item/wooden_sword		-
+writable_book	flat	16	1	item/writable_book		-
+written_book	flat	16	1	item/written_book		-
+yellow_bundle	flat	14	1	item/yellow_bundle		-
+yellow_candle	flat	12	1	item/yellow_candle		-
+yellow_carpet	cube	16	1,1,1	block/yellow_wool,block/yellow_wool,block/yellow_wool	a	-,-,-
+yellow_concrete	cube	16	1,1,1	block/yellow_concrete,block/yellow_concrete,block/yellow_concrete		-,-,-
+yellow_concrete_powder	cube	16	1,1,1	block/yellow_concrete_powder,block/yellow_concrete_powder,block/yellow_concrete_powder		-,-,-
+yellow_dye	flat	16	1	item/yellow_dye		-
+yellow_glazed_terracotta	cube	16	1,1,1	block/yellow_glazed_terracotta,block/yellow_glazed_terracotta,block/yellow_glazed_terracotta	a	-,-,-
+yellow_harness	flat	16	1	item/yellow_harness		-
+yellow_shulker_box	cube	16	1,1,1	block/yellow_shulker_box,block/yellow_shulker_box,block/yellow_shulker_box	a	-,-,-
+yellow_stained_glass	cube	16	1,1,1	block/yellow_stained_glass,block/yellow_stained_glass,block/yellow_stained_glass		-,-,-
+yellow_stained_glass_pane	flat	16	1	block/yellow_stained_glass		-
+yellow_terracotta	cube	16	1,1,1	block/yellow_terracotta,block/yellow_terracotta,block/yellow_terracotta		-,-,-
+yellow_wool	cube	16	1,1,1	block/yellow_wool,block/yellow_wool,block/yellow_wool		-,-,-
+zoglin_spawn_egg	flat	16	1	item/zoglin_spawn_egg		-
+zombie_horse_spawn_egg	flat	15	1	item/zombie_horse_spawn_egg		-
+zombie_nautilus_spawn_egg	flat	16	1	item/zombie_nautilus_spawn_egg		-
+zombie_spawn_egg	flat	14	1	item/zombie_spawn_egg		-
+zombie_villager_spawn_egg	flat	14	1	item/zombie_villager_spawn_egg		-
+zombified_piglin_spawn_egg	flat	15	1	item/zombified_piglin_spawn_egg		-
