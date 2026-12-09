@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.items.CustomItem;
 import dev.linqfy.bigCasares.modules.missions.MissionCommand;
 import dev.linqfy.bigCasares.modules.missions.MissionHudView;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
+import dev.linqfy.bigCasares.modules.missions.RewardLedger;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -14,9 +15,12 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
@@ -73,6 +77,15 @@ public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        // Reconciling payments is for admins, from the game or the console.
+        if (args.length >= 3 && "admin".equalsIgnoreCase(args[1]) && "pagos".equalsIgnoreCase(args[2])) {
+            if (!sender.hasPermission("bigcasares.missions.admin")) {
+                sender.sendMessage(ChatColor.RED + "No tenes permiso para administrar misiones.");
+                return true;
+            }
+            return handleUnsettledRewards(sender, args, missionModule);
+        }
+
         if (!(sender instanceof Player player)) {
             sender.sendMessage(ChatColor.RED + "Solo jugadores pueden usar misiones.");
             return true;
@@ -114,9 +127,72 @@ public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** {@code misiones admin pagos} lists the unreconciled payments; {@code pagos resolver <jugador> <mision>} closes one. */
+    private boolean handleUnsettledRewards(CommandSender sender, String[] args, MissionModule missionModule) {
+        if (args.length >= 4 && "resolver".equalsIgnoreCase(args[3])) {
+            if (args.length < 6) {
+                sender.sendMessage(ChatColor.RED + "Uso: /misiones admin pagos resolver <jugador|uuid> <mision>");
+                return true;
+            }
+            UUID playerId = playerId(args[4]);
+            if (playerId == null) {
+                sender.sendMessage(ChatColor.RED + "Jugador desconocido: " + args[4]);
+                return true;
+            }
+            DateTimeFormatter day = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+            RewardLedger.Settlement settlement = missionModule.settleReward(playerId, args[5]);
+            switch (settlement.resolution()) {
+                case NOT_FOUND -> sender.sendMessage(ChatColor.YELLOW + "No hay un cobro pendiente de " + args[5]
+                    + " para " + args[4] + ".");
+                case NOT_SAVED -> sender.sendMessage(ChatColor.RED + "No se pudo guardar el cierre del cobro de "
+                    + settlement.entry().missionId() + " para " + args[4]
+                    + ": sigue pendiente. Mirá el log del server y probá de nuevo.");
+                case CLOSED -> sender.sendMessage(ChatColor.GREEN + "Cobro de " + settlement.entry().missionId() + " del "
+                    + day.format(settlement.entry().since()) + " cerrado para " + args[4] + "."
+                    + (settlement.others() > 0 ? ChatColor.YELLOW + " Queda(n) " + settlement.others()
+                        + " más de esa misión (de otro día): revisalos y resolvelos uno por uno." : ""));
+            }
+            return true;
+        }
+
+        RewardLedger.Pending pending = missionModule.unsettledRewards();
+        List<RewardLedger.Entry> unsettled = pending.entries();
+        if (unsettled.isEmpty()) {
+            sender.sendMessage(ChatColor.GREEN + "No hay cobros de misiones sin conciliar.");
+            return true;
+        }
+        DateTimeFormatter when = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+        sender.sendMessage(ChatColor.GOLD + "Cobros de misiones sin conciliar (" + unsettled.size() + "):");
+        for (RewardLedger.Entry entry : unsettled) {
+            String name = Bukkit.getOfflinePlayer(entry.playerId()).getName();
+            String why = entry.state() == RewardLedger.State.UNCONFIRMED
+                ? "la economía falló sin confirmar el pago"
+                : "el server se detuvo antes de que la economía respondiera";
+            if (pending.unreadable().contains(entry.playerId())) why += " (no se pudo leer su archivo de misiones)";
+            sender.sendMessage(ChatColor.GRAY + "- " + ChatColor.WHITE + (name == null ? entry.playerId().toString() : name)
+                + ChatColor.GRAY + " · " + entry.title() + " (" + entry.missionId() + ") · "
+                + missionModule.formatReward(entry.reward()) + " · " + when.format(entry.since()) + " · " + why);
+        }
+        sender.sendMessage(ChatColor.YELLOW + "La misión figura cobrada. Revisá el saldo de cada jugador y, si no recibió"
+            + " el premio, pagalo a mano. Después: /misiones admin pagos resolver <jugador> <mision>");
+        return true;
+    }
+
+    private static UUID playerId(String nameOrId) {
+        try {
+            return UUID.fromString(nameOrId);
+        } catch (IllegalArgumentException notAnId) {
+            Player online = Bukkit.getPlayerExact(nameOrId);
+            if (online != null) return online.getUniqueId();
+            var known = Bukkit.getOfflinePlayerIfCached(nameOrId);
+            return known == null ? null : known.getUniqueId();
+        }
+    }
+
     private boolean handleMissionAdmin(Player player, CommandSender sender, String[] args, String label, MissionModule missionModule) {
         if (args.length < 4) {
             sender.sendMessage(ChatColor.RED + "Uso: /" + label + " misiones admin <reroll|reset|aprobar> <jugador> [mision]");
+            sender.sendMessage(ChatColor.RED + "Cobros sin conciliar: /misiones admin pagos [resolver <jugador> <mision>]");
             return true;
         }
 
@@ -311,9 +387,14 @@ public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 3 && "misiones".equalsIgnoreCase(args[0]) && "admin".equalsIgnoreCase(args[1])) {
-            return List.of("reroll", "reset", "aprobar").stream()
+            return List.of("reroll", "reset", "aprobar", "pagos").stream()
                 .filter(option -> option.startsWith(args[2].toLowerCase()))
                 .collect(Collectors.toList());
+        }
+
+        if (args.length == 4 && "misiones".equalsIgnoreCase(args[0]) && "admin".equalsIgnoreCase(args[1])
+            && "pagos".equalsIgnoreCase(args[2])) {
+            return "resolver".startsWith(args[3].toLowerCase()) ? List.of("resolver") : List.of();
         }
 
         if (args.length == 4 && "misiones".equalsIgnoreCase(args[0]) && "admin".equalsIgnoreCase(args[1])) {

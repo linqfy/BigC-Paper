@@ -40,10 +40,10 @@ final class AuctionMenus {
         int pages = Math.max(1, (listings.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = Math.clamp(requestedPage, 0, pages - 1);
         AuctionMenuHolder holder = new AuctionMenuHolder(AuctionMenuHolder.View.BROWSE, page);
-        Inventory inventory = Bukkit.createInventory(holder, 54, "Subastas (" + (page + 1) + "/" + pages + ")");
+        Inventory inventory = Bukkit.createInventory(holder, 54, "Mercado (" + (page + 1) + "/" + pages + ")");
         holder.inventory(inventory);
         fillListings(holder, inventory, listings, page, player,
-            "§eClick para comprar", "§8Es tu subasta (/ah mis para retirarla)");
+            "§eClick para comprar", "§8Es tu publicación (/ah mis para retirarla)");
         fillFooter(inventory);
         if (page > 0) {
             inventory.setItem(SLOT_PREVIOUS, button(Material.ARROW, "§fPágina anterior"));
@@ -51,10 +51,10 @@ final class AuctionMenus {
         if (page < pages - 1) {
             inventory.setItem(SLOT_NEXT, button(Material.ARROW, "§fPágina siguiente"));
         }
-        inventory.setItem(SLOT_MINE, button(Material.CHEST, "§bMis subastas",
+        inventory.setItem(SLOT_MINE, button(Material.CHEST, "§bMis publicaciones",
             "§7Publicadas: §f" + service.listingsOf(player.getUniqueId()).size()
                 + "§7/§f" + service.settings().maxListingsPerPlayer()));
-        inventory.setItem(SLOT_INFO, button(Material.GOLD_INGOT, "§6Casa de subastas",
+        inventory.setItem(SLOT_INFO, button(Material.GOLD_INGOT, "§6Mercado de jugadores",
             "§7Saldo: §a" + AuctionFormat.money(bank.balance(player.getUniqueId())),
             "§7Vender: §f/ah vender <precio>",
             "§7Impuesto de venta: §f" + service.settings().taxPercent() + "%"));
@@ -64,7 +64,7 @@ final class AuctionMenus {
 
     void openMine(Player player) {
         AuctionMenuHolder holder = new AuctionMenuHolder(AuctionMenuHolder.View.MINE, 0);
-        Inventory inventory = Bukkit.createInventory(holder, 54, "Mis subastas");
+        Inventory inventory = Bukkit.createInventory(holder, 54, "Mis publicaciones");
         holder.inventory(inventory);
         fillListings(holder, inventory, service.listingsOf(player.getUniqueId()), 0, player,
             "§cClick para retirar", "§cClick para retirar");

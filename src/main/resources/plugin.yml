@@ -97,7 +97,7 @@ commands:
     aliases: [ cripto, crypto ]
     permission: bigcasares.forex
   ah:
-    description: Casa de subastas (comprar y vender items entre jugadores)
+    description: Mercado de jugadores (comprar y vender items a precio fijo entre jugadores)
     usage: /<command> [vender <precio>|mis|reclamar|quitar <id>]
     aliases: [ subastas, auctionhouse ]
   glider:

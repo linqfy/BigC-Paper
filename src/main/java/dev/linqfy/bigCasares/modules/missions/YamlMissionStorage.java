@@ -22,6 +22,16 @@ public final class YamlMissionStorage implements MissionStorage {
 
     @Override
     public Optional<MissionPlayerState> load(UUID playerId) {
+        return load(playerId, false);
+    }
+
+    /** As {@link #load}, but a mission without a true/false {@code claimed} is an error instead of "not claimed". */
+    @Override
+    public Optional<MissionPlayerState> loadForReconciliation(UUID playerId) {
+        return load(playerId, true);
+    }
+
+    private Optional<MissionPlayerState> load(UUID playerId, boolean strict) {
         Path file = resolveFile(playerId);
         if (!Files.exists(file)) {
             return Optional.empty();
@@ -35,8 +45,8 @@ public final class YamlMissionStorage implements MissionStorage {
             Instant.parse(yaml.getString("generated-at")),
             Instant.parse(yaml.getString("daily-resets-at")),
             Instant.parse(yaml.getString("weekly-resets-at")),
-            readAssignments(yaml.getConfigurationSection("daily")),
-            readAssignments(yaml.getConfigurationSection("weekly")),
+            readAssignments(yaml.getConfigurationSection("daily"), strict),
+            readAssignments(yaml.getConfigurationSection("weekly"), strict),
             dailyRerolledAt
         ));
     }
@@ -61,7 +71,7 @@ public final class YamlMissionStorage implements MissionStorage {
         }
     }
 
-    private Map<String, MissionAssignment> readAssignments(ConfigurationSection section) {
+    private Map<String, MissionAssignment> readAssignments(ConfigurationSection section, boolean strict) {
         Map<String, MissionAssignment> assignments = new LinkedHashMap<>();
         if (section == null) {
             return assignments;
@@ -71,6 +81,9 @@ public final class YamlMissionStorage implements MissionStorage {
             ConfigurationSection entry = section.getConfigurationSection(id);
             if (entry == null) {
                 continue;
+            }
+            if (strict && !entry.isBoolean("claimed")) {
+                throw new IllegalStateException("la misión " + id + " no tiene un claimed válido");
             }
 
             ConfigurationSection paramsSection = entry.getConfigurationSection("params");
