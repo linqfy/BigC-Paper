@@ -118,8 +118,9 @@ public final class WorldPackModule implements PluginModule {
         if (report.restartRequired()) {
             plugin.getLogger().warning("[WorldPacks] Datapacks changed; restart the server before opening the "
                 + "world. World generation is only read at startup.");
-            plugin.getLogger().warning("[WorldPacks] If this is a brand-new world, stop now, delete the world "
-                + "folder and start again: chunks generated before this install stay vanilla.");
+            plugin.getLogger().warning("[WorldPacks] If this is a brand-new world, stop now, delete its region "
+                + "and level data but keep " + levelDirectory.resolve("datapacks")
+                + ", then start again: chunks generated before this install stay vanilla.");
         }
     }
 

@@ -2435,8 +2435,8 @@ world-packs:
 # Custom dimensions (see docs/dimensions/README.md). Dimensions, dimension types
 # and biomes are read by Minecraft only at server start: after the datapack is
 # installed or changed, restart the server.
-# El worldgen usa las dimensiones vanilla: tras la primera instalación, arrancá el servidor
-# una vez sin abrirlo y reinicialo para que el mundo se genere con los packs.
+# El worldgen usa las dimensiones vanilla: después de la primera instalación, pará el servidor
+# y borrá el mundo dejando solo <level>/datapacks; si no, los chunks ya generados quedan vanilla.
 dimension-framework:
   datapack:
     # auto: write <level>/datapacks/<folder>; manual: only write
