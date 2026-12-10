@@ -68,6 +68,8 @@ modules:
     enabled: true
   dimension-framework:
     enabled: true
+  world-packs:
+    enabled: true
   custom-content:
     enabled: true
   the-sift:
@@ -2410,9 +2412,31 @@ glider:
         power: 0.78
         cooldown: 35
 
+# Worldgen de Stardust Labs (Terralith, Structory, Structory Towers, Nullscape e Incendium).
+# El plugin no incluye los archivos: los descarga de su CDN oficial y verifica el SHA-256, porque
+# su licencia permite usarlos y modificarlos en el servidor pero prohíbe redistribuirlos.
+# Los parches de progresión se aplican solo en la copia instalada en <level>/datapacks.
+world-packs:
+  # false = el operador debe dejar los .zip oficiales en plugins/BigCasares/world-packs/cache/
+  download: true
+  # Quita netherita, elytra, manzanas doradas encantadas, artefactos de Incendium y baja
+  # el equipo de diamante de estructuras comunes a hierro.
+  loot-patch: true
+  # Baja la densidad de las torres de Structory y de las estructuras de Incendium.
+  density-patch: true
+  packs:
+    terralith: true
+    structory: true
+    structory-towers: true
+    nullscape: true
+    incendium: true
+    terralith-extra-recipes: true
+
 # Custom dimensions (see docs/dimensions/README.md). Dimensions, dimension types
 # and biomes are read by Minecraft only at server start: after the datapack is
 # installed or changed, restart the server.
+# El worldgen usa las dimensiones vanilla: tras la primera instalación, arrancá el servidor
+# una vez sin abrirlo y reinicialo para que el mundo se genere con los packs.
 dimension-framework:
   datapack:
     # auto: write <level>/datapacks/<folder>; manual: only write

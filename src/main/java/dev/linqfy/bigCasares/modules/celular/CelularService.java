@@ -93,7 +93,16 @@ public final class CelularService {
     }
 
     public static boolean isVillageChest(String namespace, String path) {
-        return "minecraft".equals(namespace) && path.toLowerCase(Locale.ROOT).startsWith("chests/village/");
+        if (namespace == null || path == null) {
+            return false;
+        }
+        if ("minecraft".equals(namespace)) {
+            return path.toLowerCase(Locale.ROOT).startsWith("chests/village/");
+        }
+        if ("terralith".equals(namespace)) {
+            return path.toLowerCase(Locale.ROOT).startsWith("loot_table/village/");
+        }
+        return false;
     }
 
     /**
