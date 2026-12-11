@@ -17,12 +17,15 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -31,6 +34,11 @@ import java.util.zip.ZipInputStream;
  * Installs the configured world packs as folders under {@code <level>/datapacks}.
  * Archives are cached by SHA-256, extracted into a staging folder, patched there, and
  * swapped into place; the previous installation is kept as a backup.
+ *
+ * <p>Packs sharing a folder are layered in catalog order. This is how Terratonic is
+ * extracted over Terralith without depending on filesystem or {@code level.dat} order.
+ * All-rights-reserved packs have {@code patchFiles=false}: they are installed exactly as
+ * downloaded and never edited by the patcher.</p>
  *
  * <p>World-generation registries are read at startup, so a completed install only takes
  * effect after a restart. The marker written into each folder makes the next startup a
@@ -100,7 +108,7 @@ public final class WorldPackInstaller {
         Path stagingRoot = dataDirectory.resolve("world-packs/staging");
         Path backups = dataDirectory.resolve("world-packs/backups");
         List<PackResult> results = new ArrayList<>();
-        List<Path> installed = new ArrayList<>();
+        List<Path> patchableRoots = new ArrayList<>();
         try {
             Files.createDirectories(datapacks);
             Files.createDirectories(cache);
@@ -111,41 +119,91 @@ public final class WorldPackInstaller {
             return new InstallReport(results);
         }
 
+        Map<String, List<WorldPack>> enabled = new LinkedHashMap<>();
+        Map<String, List<WorldPack>> disabled = new LinkedHashMap<>();
         for (WorldPack pack : packs) {
-            Path target = datapacks.resolve(pack.folder());
-            if (!settings.enabled(pack.id())) {
-                try {
-                    if (Files.isRegularFile(target.resolve(MARKER_FILE))) {
+            (settings.enabled(pack.id()) ? enabled : disabled)
+                .computeIfAbsent(pack.folder(), ignored -> new ArrayList<>()).add(pack);
+        }
+
+        Set<String> enabledFolders = new HashSet<>(enabled.keySet());
+        for (Map.Entry<String, List<WorldPack>> entry : enabled.entrySet()) {
+            List<WorldPack> layers = entry.getValue();
+            Path target = datapacks.resolve(entry.getKey());
+            WorldPack base = layers.stream().filter(pack -> !pack.overlay()).findFirst().orElse(null);
+            if (base == null) {
+                if (Files.isRegularFile(target.resolve(MARKER_FILE))) {
+                    try {
                         backup(target, backups);
-                        results.add(new PackResult(pack.id(), Outcome.REMOVED, target,
-                            "disabled in world-packs.packs; previous install moved to backups"));
-                    } else {
-                        results.add(new PackResult(pack.id(), Outcome.SKIPPED, target,
-                            "disabled in world-packs.packs"));
+                    } catch (IOException failure) {
+                        logger.log(Level.WARNING, "[WorldPacks] Could not remove stale overlay folder " + target, failure);
                     }
-                } catch (IOException failure) {
-                    results.add(new PackResult(pack.id(), Outcome.FAILED, target,
-                        "Could not move disabled pack to backups: " + failure.getMessage()));
+                }
+                for (WorldPack layer : layers) {
+                    results.add(new PackResult(layer.id(), Outcome.FAILED, target,
+                        "overlay pack needs its base pack enabled"));
                 }
                 continue;
             }
+            List<WorldPack> valid = new ArrayList<>();
+            valid.add(base);
+            for (WorldPack layer : layers) {
+                if (!layer.overlay()) {
+                    continue;
+                }
+                if (!layer.overlayOn().equals(base.id())) {
+                    results.add(new PackResult(layer.id(), Outcome.FAILED, target,
+                        "overlay targets " + layer.overlayOn() + " but base is " + base.id()));
+                } else {
+                    valid.add(layer);
+                }
+            }
             try {
-                PackResult result = installOne(pack, target, cache, stagingRoot, backups);
-                results.add(result);
-                if (result.outcome() != Outcome.FAILED) {
-                    installed.add(target);
+                List<PackResult> installed = installGroup(valid, target, cache, stagingRoot, backups);
+                results.addAll(installed);
+                if (valid.stream().anyMatch(WorldPack::patchFiles)) {
+                    patchableRoots.add(target);
                 }
             } catch (IOException | RuntimeException failure) {
-                logger.log(Level.SEVERE, "[WorldPacks] Could not install " + pack.id(), failure);
-                results.add(new PackResult(pack.id(), Outcome.FAILED, target,
-                    failure.getClass().getSimpleName() + ": " + failure.getMessage()));
+                logger.log(Level.SEVERE, "[WorldPacks] Could not install " + entry.getKey(), failure);
+                for (WorldPack layer : valid) {
+                    results.add(new PackResult(layer.id(), Outcome.FAILED, target,
+                        failure.getClass().getSimpleName() + ": " + failure.getMessage()));
+                }
+            }
+        }
+
+        Set<String> removedFolders = new HashSet<>();
+        for (Map.Entry<String, List<WorldPack>> entry : disabled.entrySet()) {
+            if (enabledFolders.contains(entry.getKey())) {
+                for (WorldPack pack : entry.getValue()) {
+                    results.add(new PackResult(pack.id(), Outcome.SKIPPED,
+                        datapacks.resolve(entry.getKey()), "disabled in world-packs.packs"));
+                }
+                continue;
+            }
+            Path target = datapacks.resolve(entry.getKey());
+            boolean removed = false;
+            if (Files.isRegularFile(target.resolve(MARKER_FILE)) && removedFolders.add(entry.getKey())) {
+                try {
+                    backup(target, backups);
+                    removed = true;
+                } catch (IOException failure) {
+                    results.add(new PackResult(entry.getValue().getFirst().id(), Outcome.FAILED, target,
+                        "Could not move disabled pack to backups: " + failure.getMessage()));
+                    continue;
+                }
+            }
+            for (WorldPack pack : entry.getValue()) {
+                results.add(new PackResult(pack.id(), removed ? Outcome.REMOVED : Outcome.SKIPPED, target,
+                    removed ? "disabled; previous install moved to backups" : "disabled in world-packs.packs"));
             }
         }
 
         if (results.stream().anyMatch(result -> result.outcome() == Outcome.INSTALLED
             || result.outcome() == Outcome.UPDATED || result.outcome() == Outcome.REMOVED)) {
             try {
-                patcher.mergeCommonMetadata(installed);
+                patcher.mergeCommonMetadata(patchableRoots);
             } catch (IOException | RuntimeException failure) {
                 logger.log(Level.WARNING, "[WorldPacks] Could not merge common worldgen metadata", failure);
             }
@@ -153,34 +211,49 @@ public final class WorldPackInstaller {
         return new InstallReport(results);
     }
 
-    private PackResult installOne(
-        WorldPack pack,
+    private List<PackResult> installGroup(
+        List<WorldPack> layers,
         Path target,
         Path cache,
         Path stagingRoot,
         Path backups
     ) throws IOException {
-        String marker = marker(pack);
+        WorldPack base = layers.getFirst();
+        String marker = groupMarker(layers) + "|" + WorldPackPatcher.REVISION + "|" + settings.patchSignature();
         if (Files.isRegularFile(target.resolve("pack.mcmeta")) && marker.equals(readMarker(target))) {
-            return new PackResult(pack.id(), Outcome.UNCHANGED, target, "already installed");
+            return layers.stream()
+                .map(layer -> new PackResult(layer.id(), Outcome.UNCHANGED, target, "already installed"))
+                .toList();
         }
 
-        Path archive = ensureArchive(pack, cache);
-        Path staging = stagingRoot.resolve(pack.id() + "-" + UUID.randomUUID());
+        List<Path> archives = new ArrayList<>();
+        for (WorldPack layer : layers) {
+            archives.add(ensureArchive(layer, cache));
+        }
+        Path staging = stagingRoot.resolve(base.folder() + "-" + UUID.randomUUID());
         try {
-            extract(archive, staging);
-            Path mcmeta = staging.resolve("pack.mcmeta");
-            if (!Files.isRegularFile(mcmeta)) {
-                throw new IOException("Archive has no pack.mcmeta at its root: " + archive);
+            for (int index = 0; index < layers.size(); index++) {
+                extract(archives.get(index), staging);
             }
-            patcher.patch(pack, staging);
+            if (!Files.isRegularFile(staging.resolve("pack.mcmeta"))) {
+                throw new IOException("Combined pack has no pack.mcmeta: " + target);
+            }
+            for (WorldPack layer : layers) {
+                if (layer.patchFiles()) {
+                    patcher.patch(layer, staging);
+                }
+            }
             boolean existed = Files.exists(target);
             if (existed) {
                 backup(target, backups);
-            }            move(staging, target);
-            writeMarker(target, marker, pack);
-            return new PackResult(pack.id(), existed ? Outcome.UPDATED : Outcome.INSTALLED, target,
-                existed ? "reinstalled and patched" : "installed and patched");
+            }
+            move(staging, target);
+            writeMarker(target, layers, marker);
+            Outcome outcome = existed ? Outcome.UPDATED : Outcome.INSTALLED;
+            String detail = existed ? "reinstalled" : "installed";
+            return layers.stream()
+                .map(layer -> new PackResult(layer.id(), outcome, target, detail + " (" + layers.size() + " layer(s))"))
+                .toList();
         } finally {
             deleteRecursively(staging);
         }
@@ -250,8 +323,10 @@ public final class WorldPackInstaller {
         }
     }
 
-    private String marker(WorldPack pack) {
-        return pack.sha256() + "|" + WorldPackPatcher.REVISION + "|" + settings.patchSignature();
+    private String groupMarker(List<WorldPack> layers) {
+        return layers.stream()
+            .map(layer -> layer.id() + ":" + layer.sha256() + ":" + layer.patchFiles())
+            .collect(Collectors.joining(","));
     }
 
     private static String readMarker(Path target) {
@@ -261,36 +336,31 @@ public final class WorldPackInstaller {
         }
         try {
             JsonObject json = WorldPackJson.readObject(marker);
-            String source = text(json, "source-sha256");
+            String layers = text(json, "packs");
             String revision = text(json, "patch-revision");
             String settings = text(json, "patch-settings");
-            if (source == null || revision == null || settings == null) {
+            if (layers == null || revision == null || settings == null) {
                 return null;
             }
-            return source + "|" + revision + "|" + settings;
+            return layers + "|" + revision + "|" + settings;
         } catch (IOException invalid) {
             return null;
         }
     }
 
-    private void writeMarker(Path target, String marker, WorldPack pack) throws IOException {
-        String[] parts = marker.split("\\|", 3);
+    private void writeMarker(Path target, List<WorldPack> layers, String marker) throws IOException {
+        String[] parts = marker.split("\\|", 2);
         JsonObject json = new JsonObject();
-        json.addProperty("pack-id", pack.id());
-        json.addProperty("file-name", pack.fileName());
-        json.addProperty("source-sha256", parts[0]);
-        json.addProperty("patch-revision", Integer.parseInt(parts[1]));
-        json.addProperty("patch-settings", parts[2]);
+        json.addProperty("packs", parts[0]);
+        json.addProperty("patch-revision", WorldPackPatcher.REVISION);
+        json.addProperty("patch-settings", settings.patchSignature());
         json.addProperty("installed-at", clock.instant().toString());
         WorldPackJson.write(target.resolve(MARKER_FILE), json);
     }
 
     private static String text(JsonObject object, String key) {
         var value = object.get(key);
-        if (value == null || !value.isJsonPrimitive()) {
-            return null;
-        }
-        return value.getAsString();
+        return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
     }
 
     private void backup(Path target, Path backups) throws IOException {

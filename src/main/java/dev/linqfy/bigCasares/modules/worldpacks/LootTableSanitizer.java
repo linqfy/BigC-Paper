@@ -149,7 +149,7 @@ public final class LootTableSanitizer {
             && (tableId.contains("spire/treasure") || tableId.contains("lighthouse_top"))) {
             return true;
         }
-        if (hasIncendiumCustomData(item)) {
+        if (hasIncendiumCustomData(item) && !isHazmat(item)) {
             return true;
         }
         String displayName = displayName(item);
@@ -226,6 +226,10 @@ public final class LootTableSanitizer {
 
     private static boolean mentionsIncendiumItem(String text) {
         return text.contains("incendium") && text.contains("item");
+    }
+
+    private static boolean isHazmat(JsonObject item) {
+        return item.toString().contains("hazmat");
     }
 
     private static String displayName(JsonObject item) {

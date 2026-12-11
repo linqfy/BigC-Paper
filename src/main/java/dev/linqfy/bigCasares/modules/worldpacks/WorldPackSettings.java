@@ -45,7 +45,7 @@ public record WorldPackSettings(
 
     public static WorldPackSettings defaults() {
         return new WorldPackSettings(true, true, true, true,
-            WorldPackCatalog.packs().stream().map(WorldPack::id).collect(
+            WorldPackCatalog.packs().stream().filter(WorldPack::defaultEnabled).map(WorldPack::id).collect(
                 java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
             List.of());
     }
@@ -57,8 +57,8 @@ public record WorldPackSettings(
         boolean lootPatch = true;
         boolean densityPatch = true;
         boolean autoResetWorld = true;
-        Set<String> packs = WorldPackCatalog.packs().stream().map(WorldPack::id)
-            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        Set<String> packs = WorldPackCatalog.packs().stream().filter(WorldPack::defaultEnabled)
+            .map(WorldPack::id).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         if (section != null) {
             download = section.getBoolean("download", true);
             lootPatch = section.getBoolean("loot-patch", true);
@@ -73,7 +73,9 @@ public record WorldPackSettings(
                         unknown.add(key);
                         continue;
                     }
-                    if (!toggles.getBoolean(key, true)) {
+                    if (toggles.getBoolean(key, true)) {
+                        packs.add(id);
+                    } else {
                         packs.remove(id);
                     }
                 }
@@ -81,6 +83,18 @@ public record WorldPackSettings(
                     warnings.add("world-packs.packs has unknown ids: " + String.join(", ", unknown));
                 }
             }
+        }
+        if (packs.contains(WorldPackCatalog.CLIFFTREE)) {
+            if (packs.remove(WorldPackCatalog.TERRALITH)) {
+                warnings.add("clifftree replaces the overworld generator; terralith was turned off");
+            }
+            if (packs.remove(WorldPackCatalog.TERRATONIC)) {
+                warnings.add("clifftree replaces the overworld generator; terratonic was turned off");
+            }
+        }
+        if (packs.contains(WorldPackCatalog.TERRATONIC) && !packs.contains(WorldPackCatalog.TERRALITH)) {
+            packs.remove(WorldPackCatalog.TERRATONIC);
+            warnings.add("terratonic needs terralith; terratonic was turned off");
         }
         return new WorldPackSettings(download, lootPatch, densityPatch, autoResetWorld, packs, warnings);
     }

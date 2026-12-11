@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 public final class WorldPackPatcher {
 
     /** Bump when a patch changes so already-installed packs are patched again. */
-    public static final int REVISION = 1;
+    public static final int REVISION = 2;
 
     private static final List<String> TOAST_FUNCTIONS = List.of(
         "data/terralith/function/toast.mcfunction",
@@ -49,6 +49,7 @@ public final class WorldPackPatcher {
         }
         if (WorldPackCatalog.INCENDIUM.equals(pack.id())) {
             emptyArtifactTables(root);
+            stripHazmatAttributes(root);
             Files.deleteIfExists(root.resolve("data/incendium/recipe/upgrade_elytra.json"));
         }
         if (densityPatch) {
@@ -114,6 +115,7 @@ public final class WorldPackPatcher {
         try (Stream<Path> files = Files.walk(directory)) {
             tables = files.filter(Files::isRegularFile)
                 .filter(path -> path.getFileName().toString().endsWith(".json"))
+                .filter(path -> !path.getFileName().toString().startsWith("hazmat_"))
                 .toList();
         }
         JsonObject empty = new JsonObject();
@@ -121,5 +123,59 @@ public final class WorldPackPatcher {
         for (Path table : tables) {
             WorldPackJson.write(table, empty);
         }
+    }
+
+    /** Keeps the Hazmat set cosmetic/utility: leather armor stats plus Incendium's poison protection. */
+    private static void stripHazmatAttributes(Path root) throws IOException {
+        Path directory = root.resolve("data/incendium/loot_table/artifact/tool");
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        List<Path> tables;
+        try (Stream<Path> files = Files.list(directory)) {
+            tables = files.filter(Files::isRegularFile)
+                .filter(path -> path.getFileName().toString().startsWith("hazmat_"))
+                .filter(path -> path.getFileName().toString().endsWith(".json"))
+                .toList();
+        }
+        for (Path table : tables) {
+            JsonObject json = WorldPackJson.readObject(table);
+            if (removeSetAttributes(json)) {
+                WorldPackJson.write(table, json);
+            }
+        }
+    }
+
+    private static boolean removeSetAttributes(JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return false;
+        }
+        if (element.isJsonArray()) {
+            com.google.gson.JsonArray array = element.getAsJsonArray();
+            boolean changed = false;
+            for (int index = array.size() - 1; index >= 0; index--) {
+                JsonElement child = array.get(index);
+                if (child.isJsonObject()) {
+                    JsonObject object = child.getAsJsonObject();
+                    JsonElement function = object.get("function");
+                    if (function != null && function.isJsonPrimitive()
+                        && function.getAsString().endsWith("set_attributes")) {
+                        array.remove(index);
+                        changed = true;
+                        continue;
+                    }
+                }
+                changed |= removeSetAttributes(child);
+            }
+            return changed;
+        }
+        if (element.isJsonObject()) {
+            boolean changed = false;
+            for (JsonElement child : element.getAsJsonObject().asMap().values()) {
+                changed |= removeSetAttributes(child);
+            }
+            return changed;
+        }
+        return false;
     }
 }

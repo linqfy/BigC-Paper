@@ -35,6 +35,38 @@ class WorldPackPatcherTest {
         assertFalse(Files.exists(recipe));
     }
 
+
+    @Test
+    void hazmatSetIsKeptAsLeatherArmorWithPoisonProtection(@TempDir Path temp) throws IOException {
+        Path hazmat = temp.resolve("data/incendium/loot_table/artifact/tool/hazmat_helm.json");
+        write(hazmat, """
+            {"pools":[{"rolls":1,"entries":[{
+              "type":"minecraft:item",
+              "name":"minecraft:leather_helmet",
+              "functions":[
+                {"function":"minecraft:set_name","name":{"fallback":"Hazmat Helmet"}},
+                {"function":"minecraft:set_attributes","modifiers":[
+                  {"attribute":"minecraft:armor","amount":3,"operation":"add_value","slot":"head"}
+                ]},
+                {"function":"minecraft:set_components","components":{
+                  "minecraft:custom_data":{"incendium":{"item":"hazmat_suit"}},
+                  "minecraft:enchantments":{"incendium:poison_protection":1}
+                }}
+              ]
+            }]}]}
+            """);
+
+        new WorldPackPatcher(true, false).patch(
+            WorldPackCatalog.byId(WorldPackCatalog.INCENDIUM).orElseThrow(), temp);
+
+        String patched = Files.readString(hazmat);
+        assertEquals(1, JsonParser.parseString(patched).getAsJsonObject()
+            .getAsJsonArray("pools").size());
+        assertFalse(patched.contains("set_attributes"));
+        assertTrue(patched.contains("hazmat_suit"));
+        assertTrue(patched.contains("incendium:poison_protection"));
+    }
+
     @Test
     void commonMapMetadataIsMergedIntoEveryPack(@TempDir Path temp) throws IOException {
         Path first = temp.resolve("first");

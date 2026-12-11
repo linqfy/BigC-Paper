@@ -66,6 +66,9 @@ public final class WorldPackModule implements PluginModule {
         }
         WorldPackCommand executor = new WorldPackCommand(this);
         registrations.bindCommand("world-packs-command", command, executor, executor);
+        if (loaded.lootPatch()) {
+            registrations.registerListener("world-packs-loot-guard", new WorldPackLootGuard());
+        }
         maybeResetFirstWorld(registrations, loaded);
         scope.register("world-packs-state", this::clearRuntimeState);
     }

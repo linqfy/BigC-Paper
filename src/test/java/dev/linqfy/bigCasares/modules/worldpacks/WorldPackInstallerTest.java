@@ -120,6 +120,47 @@ class WorldPackInstallerTest {
         assertFalse(Files.exists(temp.resolve("level/datapacks/test-pack")));
     }
 
+
+    @Test
+    void overlaysAreExtractedOverTheirBaseAndRemovedWhenDisabled(@TempDir Path temp) throws IOException {
+        Path baseArchive = temp.resolve("source/base.zip");
+        zip(baseArchive, Map.of(
+            "pack.mcmeta", "{\"pack\":{\"pack_format\":107}}",
+            "data/base/a.txt", "base"
+        ));
+        Path overlayArchive = temp.resolve("source/overlay.zip");
+        zip(overlayArchive, Map.of(
+            "pack.mcmeta", "{\"pack\":{\"pack_format\":107}}",
+            "data/base/a.txt", "overlay",
+            "data/overlay/b.txt", "overlay"
+        ));
+        WorldPack base = new WorldPack("base", "test-pack", "base.zip", "",
+            WorldPackInstaller.digest(baseArchive), Files.size(baseArchive));
+        WorldPack overlay = new WorldPack("overlay", "test-pack", "overlay.zip", "",
+            WorldPackInstaller.digest(overlayArchive), Files.size(overlayArchive),
+            true, "base", true);
+        Path data = temp.resolve("data");
+        Path cache = data.resolve("world-packs/cache");
+        Files.createDirectories(cache);
+        Files.copy(baseArchive, cache.resolve(base.fileName()));
+        Files.copy(overlayArchive, cache.resolve(overlay.fileName()));
+
+        WorldPackInstaller both = installer(List.of(base, overlay), Set.of("base", "overlay"));
+        WorldPackInstaller.InstallReport first = both.install(temp.resolve("level"), data);
+        assertEquals(WorldPackInstaller.Outcome.INSTALLED, first.results().getFirst().outcome());
+        Path target = temp.resolve("level/datapacks/test-pack");
+        assertEquals("overlay", Files.readString(target.resolve("data/base/a.txt")));
+        assertEquals("overlay", Files.readString(target.resolve("data/overlay/b.txt")));
+
+        WorldPackInstaller.InstallReport second = both.install(temp.resolve("level"), data);
+        assertEquals(WorldPackInstaller.Outcome.UNCHANGED, second.results().getFirst().outcome());
+
+        WorldPackInstaller baseOnly = installer(List.of(base), Set.of("base"));
+        baseOnly.install(temp.resolve("level"), data);
+        assertFalse(Files.exists(target.resolve("data/overlay/b.txt")));
+        assertEquals("base", Files.readString(target.resolve("data/base/a.txt")));
+    }
+
     @Test
     void disablingAPackMovesItToBackups(@TempDir Path temp) throws IOException {
         Path archive = temp.resolve("source/test.zip");
@@ -156,10 +197,24 @@ class WorldPackInstallerTest {
         WorldPackDownloader downloader,
         Set<String> enabled
     ) {
+        return installer(List.of(pack), download, downloader, enabled);
+    }
+
+    private static WorldPackInstaller installer(List<WorldPack> packs, Set<String> enabled) {
+        return installer(packs, false, (url, destination) -> {
+        }, enabled);
+    }
+
+    private static WorldPackInstaller installer(
+        List<WorldPack> packs,
+        boolean download,
+        WorldPackDownloader downloader,
+        Set<String> enabled
+    ) {
         Logger logger = Logger.getAnonymousLogger();
         logger.setLevel(Level.OFF);
         return new WorldPackInstaller(
-            List.of(pack),
+            packs,
             new WorldPackSettings(download, true, false, enabled, List.of()),
             downloader,
             new WorldPackPatcher(true, false),
