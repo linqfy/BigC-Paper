@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.glider;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.BigCasares;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -75,7 +76,7 @@ final class GliderCommand implements CommandExecutor, TabCompleter {
         int dropped = 0;
         for (int index = 0; index < amount; index++) {
             ItemStack item = plugin.getCustomItemRegistry().createItemStack(tier.catalogId(), 1);
-            var overflow = target.getInventory().addItem(item);
+            var overflow = InventoryCore.addItem(target, item);
             for (ItemStack leftover : overflow.values()) {
                 target.getWorld().dropItemNaturally(target.getLocation(), leftover);
                 dropped += leftover.getAmount();

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -16,7 +17,7 @@ final class BukkitDonPollosInventoryGateway implements DonPollosInventoryGateway
 
     @Override
     public void giveProduct(DonPollosProduct product, int amount) {
-        player.getInventory().addItem(items.create(product, amount)).values()
+        InventoryCore.addItem(player, items.create(product, amount)).values()
             .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
     }
 
@@ -24,7 +25,7 @@ final class BukkitDonPollosInventoryGateway implements DonPollosInventoryGateway
     public int count(String material) {
         ItemStack plain = new ItemStack(Material.valueOf(material));
         int total = 0;
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
+        for (ItemStack stack : InventoryCore.storage(player)) {
             if (stack != null && stack.isSimilar(plain)) {
                 total += stack.getAmount();
             }
@@ -34,7 +35,7 @@ final class BukkitDonPollosInventoryGateway implements DonPollosInventoryGateway
 
     @Override
     public boolean remove(String material, int amount) {
-        return player.getInventory().removeItem(new ItemStack(Material.valueOf(material), amount)).isEmpty();
+        return InventoryCore.removeItem(player, new ItemStack(Material.valueOf(material), amount)).isEmpty();
     }
 
     @Override
@@ -43,7 +44,7 @@ final class BukkitDonPollosInventoryGateway implements DonPollosInventoryGateway
         int remaining = amount;
         while (remaining > 0) {
             int chunk = Math.min(remaining, type.getMaxStackSize());
-            player.getInventory().addItem(new ItemStack(type, chunk)).values()
+            InventoryCore.addItem(player, new ItemStack(type, chunk)).values()
                 .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
             remaining -= chunk;
         }

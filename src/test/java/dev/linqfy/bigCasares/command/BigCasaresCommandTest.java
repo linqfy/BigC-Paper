@@ -34,7 +34,7 @@ class BigCasaresCommandTest {
     @Test
     void suggestsCompleteTeamLifecycleAndColors() {
         assertEquals(
-            java.util.List.of("create", "invite", "join", "leave", "kick", "dissolve", "rename", "tag", "color", "appearance"),
+            java.util.List.of("create", "invite", "join", "leave", "kick", "dissolve", "rename", "tag", "color", "appearance", "admin"),
             BigCasaresCommand.teamSubcommandSuggestions("")
         );
         assertEquals(

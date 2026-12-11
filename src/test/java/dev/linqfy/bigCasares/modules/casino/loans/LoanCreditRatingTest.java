@@ -2,20 +2,26 @@ package dev.linqfy.bigCasares.modules.casino.loans;
 
 import dev.linqfy.bigCasares.modules.casino.CasinoBank;
 import dev.linqfy.bigCasares.modules.casino.CasinoSettings;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoanCreditRatingTest {
 
     @TempDir
     File folder;
 
+    private BiPredicate<UUID, Long> payout = (player, amount) -> true;
     private final CasinoBank bank = new CasinoBank() {
         @Override
         public long balance(UUID player) {
@@ -29,7 +35,7 @@ class LoanCreditRatingTest {
 
         @Override
         public boolean deposit(UUID player, long amount) {
-            return true;
+            return payout.test(player, amount);
         }
 
         @Override
@@ -56,5 +62,32 @@ class LoanCreditRatingTest {
 
         loans.take(rugger, loans.offerFor(rugger, base));
         assertEquals(1800, loans.balance(rugger));
+    }
+
+    @Test
+    void ambiguousPayoutDoesNotRetryOrCollectUntilReviewed() {
+        File file = new File(folder, "loans.yml");
+        UUID debtor = UUID.randomUUID();
+        LoanOffer offer = new LoanOffer("test", 1000, 0.40, 60);
+        payout = (player, amount) -> {
+            assertTrue(YamlConfiguration.loadConfiguration(file).getBoolean("loans." + debtor + ".payout-pending"));
+            throw new IllegalStateException("Provider connection dropped");
+        };
+
+        LoanService first = loanService(file);
+        assertThrows(IllegalStateException.class, () -> first.take(debtor, offer));
+        LoanService reopened = loanService(file);
+        assertTrue(reopened.payoutPending(debtor));
+        assertFalse(reopened.overdue(debtor));
+        assertEquals(0L, reopened.credit(debtor, 100L));
+        assertThrows(IllegalStateException.class, () -> reopened.take(debtor, offer));
+
+        assertTrue(reopened.resolvePayout(debtor, true));
+        assertFalse(reopened.resolvePayout(debtor, true));
+        assertEquals(1_400L, loanService(file).balance(debtor));
+    }
+
+    private LoanService loanService(File file) {
+        return new LoanService(CasinoSettings.defaults().loans(), bank, file, Logger.getAnonymousLogger(), () -> 0L);
     }
 }

@@ -51,6 +51,7 @@ import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -590,7 +591,12 @@ public final class JdaDiscordGateway extends ListenerAdapter implements DiscordG
             reject(event, "No estás autorizado para ejecutar comandos.");
             return;
         }
-        String command = event.getOption("command").getAsString().trim();
+        Optional<String> allowed = commandPolicy.allowedCommand(event.getOption("command").getAsString());
+        if (allowed.isEmpty()) {
+            reject(event, "Los comandos remotos disponibles son list, tps y mspt.");
+            return;
+        }
+        String command = allowed.get();
         if (commandPolicy.requiresConfirmation(command)) {
             String id = commandPolicy.createConfirmation(event.getUser().getId(), command, Instant.now());
             event.reply("Este comando puede cambiar autoridad, acceso o datos. Confirmalo dentro de 30 segundos.")
@@ -606,13 +612,18 @@ public final class JdaDiscordGateway extends ListenerAdapter implements DiscordG
     }
 
     private void executeRemote(String command, InteractionHook hook) {
+        Optional<String> allowed = commandPolicy.allowedCommand(command);
+        if (allowed.isEmpty()) {
+            hook.editOriginal("Comando remoto no permitido.").queue();
+            return;
+        }
         runMainThread(() -> {
             CapturingLogHandler capture = new CapturingLogHandler();
             Logger root = Logger.getLogger("");
             root.addHandler(capture);
             boolean success;
             try {
-                success = plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), command);
+                success = plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), allowed.get());
             } catch (RuntimeException ex) {
                 success = false;
                 capture.lines.add(ex.getClass().getSimpleName() + ": " + ex.getMessage());

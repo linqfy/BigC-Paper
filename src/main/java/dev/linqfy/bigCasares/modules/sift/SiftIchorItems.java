@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.sift;
 
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameEvent;
 import org.bukkit.Location;
@@ -89,10 +90,10 @@ final class SiftIchorItems implements Listener {
         event.setUseItemInHand(Event.Result.DENY);
         event.setUseInteractedBlock(Event.Result.DENY);
         if (held.getAmount() == 1) {
-            player.getInventory().setItem(hand, bottle.get());
+            InventoryCore.setItem(player, hand, bottle.get());
         } else {
-            held.setAmount(held.getAmount() - 1);
-            player.getInventory().addItem(bottle.get()).values()
+            InventoryCore.editItem(player, hand, stack -> stack.subtract(1));
+            InventoryCore.addItem(player, bottle.get()).values()
                 .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
         }
         World world = source.getWorld();

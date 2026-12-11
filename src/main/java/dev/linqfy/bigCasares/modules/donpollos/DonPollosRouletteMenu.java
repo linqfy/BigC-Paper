@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -136,7 +137,7 @@ final class DonPollosRouletteMenu implements Listener {
                 ItemStack clicked = event.getCurrentItem();
                 if (clicked != null && !clicked.getType().isAir() && isEmpty(top.getItem(BET_SLOT))) {
                     top.setItem(BET_SLOT, clicked.clone());
-                    event.setCurrentItem(null);
+                    InventoryCore.setItem(player, event.getSlot(), null);
                 }
             }
             return;

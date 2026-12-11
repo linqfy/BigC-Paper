@@ -22,4 +22,13 @@ final class DuelCustodyLifetime {
         if (transfers == 0) action.run();
         else deferred = action;
     }
+
+    void clear() {
+        transfers = 0;
+        if (deferred != null) {
+            Runnable action = deferred;
+            deferred = null;
+            action.run();
+        }
+    }
 }

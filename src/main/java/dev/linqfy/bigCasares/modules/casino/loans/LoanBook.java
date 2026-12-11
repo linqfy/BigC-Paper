@@ -49,6 +49,10 @@ public final class LoanBook {
         loans.put(loan.debtor(), loan);
     }
 
+    void remove(UUID debtor) {
+        loans.remove(debtor);
+    }
+
     public long lateFees(Loan loan, long now) {
         if (now <= loan.dueAtMillis()) {
             return 0;

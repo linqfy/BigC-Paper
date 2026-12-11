@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.duels;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -27,8 +29,11 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -49,6 +54,8 @@ final class DuelService implements InventoryCustody {
     private final DuelEscrow escrow;
     private final DuelKitItems kitItems;
     private final LongSupplier clock;
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
     private final Map<UUID, DuelSession> sessions = new HashMap<>();
     /** Pending challenges by target, then by challenger. */
     private final Map<UUID, Map<UUID, DuelRequest>> requests = new HashMap<>();
@@ -57,6 +64,7 @@ final class DuelService implements InventoryCustody {
     /** Checkpoint callbacks can reenter while an in-memory marker is not yet verified on disk. */
     private final Set<UUID> restoring = new HashSet<>();
     private final Set<UUID> starting = new HashSet<>();
+    private final Map<UUID, String> unappliedRevisions = new HashMap<>();
     private final DuelCustodyLifetime custodyLifetime = new DuelCustodyLifetime();
     private boolean closing;
     private final Map<DuelSession, Long> returning = new LinkedHashMap<>();
@@ -65,6 +73,12 @@ final class DuelService implements InventoryCustody {
 
     DuelService(Server server, Logger logger, DuelSettings settings, DuelArenaWorld arenas, DuelStateStore store,
                 DuelEscrow escrow, DuelKitItems kitItems, LongSupplier clock) {
+        this(server, logger, settings, arenas, store, escrow, kitItems, clock, AsyncPersistence.direct(), Runnable::run);
+    }
+
+    DuelService(Server server, Logger logger, DuelSettings settings, DuelArenaWorld arenas, DuelStateStore store,
+                DuelEscrow escrow, DuelKitItems kitItems, LongSupplier clock,
+                AsyncPersistence persistence, Executor mainThread) {
         this.server = server;
         this.logger = logger;
         this.settings = settings;
@@ -73,6 +87,8 @@ final class DuelService implements InventoryCustody {
         this.escrow = escrow;
         this.kitItems = kitItems;
         this.clock = clock;
+        this.persistence = persistence;
+        this.mainThread = mainThread;
     }
 
     DuelSettings settings() {
@@ -274,7 +290,7 @@ final class DuelService implements InventoryCustody {
     }
 
     private boolean ownedByOther(UUID player) {
-        return InventoryCustody.ownedByOther(server, player, this);
+        return InventoryCore.ownedByOther(server, player, this);
     }
 
     private boolean busy(UUID player) {
@@ -441,15 +457,20 @@ final class DuelService implements InventoryCustody {
         } catch (RuntimeException failure) {
             logger.log(java.util.logging.Level.SEVERE, "[Duelos] Falló el inicio del duelo", failure);
             try {
-                if (sessions.get(session.first()) == session) abortDraft(session, "No se pudo comenzar el duelo.");
+                if (sessions.get(session.first()) == session) {
+                    abortDraft(session, "No se pudo comenzar el duelo.");
+                }
             } finally {
+                releaseBuildHold(session);
                 session.players().forEach(this::scheduleRestoreIfSaved);
                 processRestores();
             }
-        } finally {
-            starting.removeAll(session.players());
-            custodyLifetime.leave();
         }
+    }
+
+    private void releaseBuildHold(DuelSession session) {
+        starting.removeAll(session.players());
+        custodyLifetime.leave();
     }
 
     private void ensureRunning() {
@@ -467,54 +488,117 @@ final class DuelService implements InventoryCustody {
         if (kit == null || first == null || second == null || first.isDead() || second.isDead()) {
             arenas.releaseSlot(session.slot());
             session.slot(-1);
+            releaseBuildHold(session);
             abortDraft(session, "El duelo no pudo empezar.");
             return;
         }
         if (eitherOwnedByOther(session)) {
+            releaseBuildHold(session);
             abortDraft(session, "Otro evento está usando un inventario.");
             return;
         }
-        if (!store.save(first, 0L, () -> !closing && !ownedByOther(first.getUniqueId()))) {
+        Optional<DuelStateStore.PreparedSnapshot> firstPrepared = store.prepareSave(
+            first, 0L, () -> !closing && !ownedByOther(first.getUniqueId()));
+        if (firstPrepared.isEmpty()) {
             arenas.releaseSlot(session.slot());
             session.slot(-1);
+            releaseBuildHold(session);
             abortDraft(session, "No se pudo guardar tu inventario; duelo cancelado.");
-            return;
-        }
-        ensureRunning();
-        if (eitherOwnedByOther(session) || !store.save(second, 0L, () -> !closing && !ownedByOther(second.getUniqueId()))) {
-            abortDraft(session, "No se pudo guardar tu inventario; duelo cancelado.");
-            scheduleRestoreIfSaved(first.getUniqueId());
-            processRestores();
             return;
         }
         ensureRunning();
         if (eitherOwnedByOther(session)) {
+            releaseBuildHold(session);
             abortDraft(session, "Otro evento está usando un inventario.");
-            session.players().forEach(this::scheduleRestoreIfSaved);
-            processRestores();
             return;
         }
-        int slot = session.slot();
+        Optional<DuelStateStore.PreparedSnapshot> secondPrepared = store.prepareSave(
+            second, 0L, () -> !closing && !ownedByOther(second.getUniqueId()));
+        if (secondPrepared.isEmpty()) {
+            releaseBuildHold(session);
+            abortDraft(session, "No se pudo guardar tu inventario; duelo cancelado.");
+            return;
+        }
+        ensureRunning();
+        if (eitherOwnedByOther(session)) {
+            releaseBuildHold(session);
+            abortDraft(session, "Otro evento está usando un inventario.");
+            return;
+        }
+        DuelStateStore.PreparedSnapshot snapFirst = firstPrepared.get();
+        DuelStateStore.PreparedSnapshot snapSecond = secondPrepared.get();
+        unappliedRevisions.put(snapFirst.playerId(), snapFirst.revision());
+        unappliedRevisions.put(snapSecond.playerId(), snapSecond.revision());
+        CompletableFuture<Boolean> firstWrite = store.writePreparedAsync(snapFirst, persistence);
+        CompletableFuture<Boolean> secondWrite = store.writePreparedAsync(snapSecond, persistence);
+        CompletableFuture.allOf(firstWrite, secondWrite).whenCompleteAsync((ignored, error) ->
+            completeBuildAfterSave(session, kit, snapFirst, snapSecond, firstWrite, secondWrite, error), mainThread);
+    }
+
+    private void completeBuildAfterSave(DuelSession session, DuelKit kit,
+                                        DuelStateStore.PreparedSnapshot snapFirst,
+                                        DuelStateStore.PreparedSnapshot snapSecond,
+                                        CompletableFuture<Boolean> firstWrite,
+                                        CompletableFuture<Boolean> secondWrite,
+                                        Throwable error) {
         try {
-            prepare(first, kit, arenas.spawn(slot, session.arena(), true));
-            if (eitherOwnedByOther(session)) throw new IllegalStateException("Inventario adquirido por otro evento");
-            prepare(second, kit, arenas.spawn(slot, session.arena(), false));
-            if (eitherOwnedByOther(session)) throw new IllegalStateException("Inventario adquirido por otro evento");
-        } catch (RuntimeException failure) {
-            logger.log(java.util.logging.Level.SEVERE, "[Duelos] No se pudo preparar a los jugadores", failure);
-            try {
-                abortDraft(session, "No se pudo comenzar el duelo.");
-            } finally {
-                session.players().forEach(this::scheduleRestoreIfSaved);
-                processRestores();
+            boolean firstSaved = error == null && Boolean.TRUE.equals(firstWrite.getNow(false));
+            boolean secondSaved = error == null && Boolean.TRUE.equals(secondWrite.getNow(false));
+            if (error != null) {
+                logger.log(java.util.logging.Level.SEVERE, "[Duelos] Error al guardar estados iniciales", error);
             }
-            return;
-        }
-        session.phase(DuelSession.Phase.COUNTDOWN, clock.getAsLong() + settings.countdownSeconds() * 1000L);
-        for (Player player : List.of(first, second)) {
-            player.sendMessage(Component.text("Arena " + session.arena().displayName() + " · kit " + kit.displayName()
-                + " · rival " + server.getOfflinePlayer(session.opponent(player.getUniqueId())).getName(),
-                NamedTextColor.GOLD));
+            Player first = server.getPlayer(session.first());
+            Player second = server.getPlayer(session.second());
+            boolean sessionLive = !closing
+                && session.phase() == DuelSession.Phase.BUILDING
+                && sessions.get(session.first()) == session
+                && sessions.get(session.second()) == session
+                && first != null && second != null
+                && !first.isDead() && !second.isDead()
+                && !eitherOwnedByOther(session);
+            if (!firstSaved || !secondSaved || !sessionLive) {
+                unappliedRevisions.remove(snapFirst.playerId(), snapFirst.revision());
+                unappliedRevisions.remove(snapSecond.playerId(), snapSecond.revision());
+                if (firstSaved) {
+                    store.deleteUnappliedAsync(snapFirst.playerId(), snapFirst.revision(), persistence);
+                }
+                if (secondSaved) {
+                    store.deleteUnappliedAsync(snapSecond.playerId(), snapSecond.revision(), persistence);
+                }
+                if (sessions.get(session.first()) == session) {
+                    String message = !firstSaved || !secondSaved
+                        ? "No se pudo guardar tu inventario; duelo cancelado."
+                        : eitherOwnedByOther(session) ? "Otro evento está usando un inventario." : "El duelo no pudo empezar.";
+                    abortDraft(session, message);
+                }
+                return;
+            }
+            unappliedRevisions.remove(snapFirst.playerId(), snapFirst.revision());
+            unappliedRevisions.remove(snapSecond.playerId(), snapSecond.revision());
+            int slot = session.slot();
+            try {
+                prepare(first, kit, arenas.spawn(slot, session.arena(), true));
+                if (eitherOwnedByOther(session)) throw new IllegalStateException("Inventario adquirido por otro evento");
+                prepare(second, kit, arenas.spawn(slot, session.arena(), false));
+                if (eitherOwnedByOther(session)) throw new IllegalStateException("Inventario adquirido por otro evento");
+            } catch (RuntimeException failure) {
+                logger.log(java.util.logging.Level.SEVERE, "[Duelos] No se pudo preparar a los jugadores", failure);
+                try {
+                    abortDraft(session, "No se pudo comenzar el duelo.");
+                } finally {
+                    session.players().forEach(this::scheduleRestoreIfSaved);
+                    processRestores();
+                }
+                return;
+            }
+            session.phase(DuelSession.Phase.COUNTDOWN, clock.getAsLong() + settings.countdownSeconds() * 1000L);
+            for (Player player : List.of(first, second)) {
+                player.sendMessage(Component.text("Arena " + session.arena().displayName() + " · kit " + kit.displayName()
+                    + " · rival " + server.getOfflinePlayer(session.opponent(player.getUniqueId())).getName(),
+                    NamedTextColor.GOLD));
+            }
+        } finally {
+            releaseBuildHold(session);
         }
     }
 
@@ -623,7 +707,13 @@ final class DuelService implements InventoryCustody {
     // ---------------------------------------------------------------- restore
 
     void onFreshJoin(Player player) {
-        if (!ownedByOther(player.getUniqueId())) store.retireOnJoin(player);
+        if (!ownedByOther(player.getUniqueId())) {
+            store.retireOnJoinAsync(player, persistence).exceptionally(error -> {
+                logger.log(java.util.logging.Level.WARNING,
+                    "[Duelos] No se pudo retirar el estado restaurado de " + player.getName(), error);
+                return null;
+            });
+        }
         scheduleRestoreIfSaved(player.getUniqueId());
     }
 
@@ -635,6 +725,10 @@ final class DuelService implements InventoryCustody {
     }
 
     private void processRestores() {
+        if (closing) {
+            processRestoresSync();
+            return;
+        }
         Iterator<UUID> iterator = pendingRestore.iterator();
         while (iterator.hasNext()) {
             UUID id = iterator.next();
@@ -656,13 +750,58 @@ final class DuelService implements InventoryCustody {
                 iterator.remove();
                 continue;
             }
-            long owed;
             restoring.add(id);
+            custodyLifetime.enter();
+            store.restoreAsync(player, () -> !closing && !ownedByOther(id), persistence, mainThread)
+                .whenCompleteAsync((owedValue, error) -> {
+                    restoring.remove(id);
+                    custodyLifetime.leave();
+                    if (error != null) {
+                        logger.log(java.util.logging.Level.SEVERE,
+                            "[Duelos] Falló la restauración asíncrona de " + id, error);
+                        return;
+                    }
+                    long owed = owedValue == null ? -1L : owedValue;
+                    if (owed == -2L) {
+                        return;
+                    }
+                    pendingRestore.remove(id);
+                    if (owed > 0) {
+                        logger.severe("[Duelos] Apuesta anterior al diario requiere conciliación manual: " + id + " $" + owed);
+                        Player online = server.getPlayer(id);
+                        if (online != null && online.isOnline()) {
+                            online.sendMessage(Component.text("Tu apuesta anterior requiere revisión del staff.",
+                                NamedTextColor.YELLOW));
+                        }
+                    }
+                }, mainThread);
+        }
+    }
+
+    private void processRestoresSync() {
+        Iterator<UUID> iterator = pendingRestore.iterator();
+        while (iterator.hasNext()) {
+            UUID id = iterator.next();
+            if (sessions.containsKey(id)) {
+                iterator.remove();
+                continue;
+            }
+            Player player = server.getPlayer(id);
+            if (player == null || player.isDead()) {
+                continue;
+            }
+            if (ownedByOther(id)) {
+                continue;
+            }
+            if (store.restoredInMemory(player)) {
+                iterator.remove();
+                continue;
+            }
+            long owed;
             custodyLifetime.enter();
             try {
                 owed = store.restore(player, () -> !ownedByOther(id));
             } finally {
-                restoring.remove(id);
                 custodyLifetime.leave();
             }
             if (owed == -2L) {
@@ -670,7 +809,6 @@ final class DuelService implements InventoryCustody {
             }
             iterator.remove();
             if (owed > 0) {
-                // The server stopped mid-duel: the stake was never settled, so it goes back.
                 logger.severe("[Duelos] Apuesta anterior al diario requiere conciliación manual: " + id + " $" + owed);
                 player.sendMessage(Component.text("Tu apuesta anterior requiere revisión del staff.", NamedTextColor.YELLOW));
             }
@@ -791,6 +929,14 @@ final class DuelService implements InventoryCustody {
     /** Module shutdown: every duel ends without a winner, stakes go back and online players go home now. */
     void shutdown() {
         closing = true;
+        persistence.drain(Duration.ofSeconds(10));
+        if (!unappliedRevisions.isEmpty()) {
+            new HashMap<>(unappliedRevisions).forEach(store::deleteUnappliedSync);
+            unappliedRevisions.clear();
+        }
+        starting.clear();
+        restoring.clear();
+        custodyLifetime.clear();
         for (DuelSession session : new ArrayList<>(new HashSet<>(sessions.values()))) {
             if (session.phase() == DuelSession.Phase.DRAFT || session.phase() == DuelSession.Phase.BUILDING) {
                 abortDraft(session, "Los duelos se reiniciaron.");
@@ -801,6 +947,7 @@ final class DuelService implements InventoryCustody {
                 sendHome(session);
             }
         }
+        processRestoresSync();
         for (Player player : server.getOnlinePlayers()) {
             InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder(false);
             if (holder instanceof DuelDraftMenu) {

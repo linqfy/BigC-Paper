@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
 import net.kyori.adventure.key.Key;
@@ -83,7 +84,7 @@ final class DonPollosKfcBucket implements org.bukkit.event.Listener {
         }
         task =Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (isBucket(player.getInventory().getHelmet())) {
+                if (isBucket(InventoryCore.helmet(player))) {
                     player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 50, 1, true, false, true));
                 }
             }
@@ -102,20 +103,20 @@ final class DonPollosKfcBucket implements org.bukkit.event.Listener {
             return;
         }
         Player player = event.getPlayer();
-        ItemStack hand = player.getInventory().getItemInMainHand();
+        ItemStack hand = InventoryCore.mainHand(player);
         if (!isBucket(hand)) {
             return;
         }
         event.setCancelled(true);
-        ItemStack helmet = player.getInventory().getHelmet();
+        ItemStack helmet = InventoryCore.helmet(player);
         boolean cursed = helmet != null && helmet.containsEnchantment(Enchantment.BINDING_CURSE);
         if (!DonPollosHelmetRule.canReplaceHelmet(cursed, player.getGameMode() == org.bukkit.GameMode.CREATIVE)) {
             player.sendMessage(LEGACY.deserialize("§cTu casco tiene Maldicion de ligamiento: no te lo podes sacar."));
             player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
-        player.getInventory().setHelmet(hand);
-        player.getInventory().setItemInMainHand(helmet);
+        InventoryCore.setHelmet(player, hand);
+        InventoryCore.setItemInMainHand(player, helmet);
         player.playSound(player.getLocation(), org.bukkit.Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 0.8f);
     }
 

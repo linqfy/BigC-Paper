@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.casino.pit;
 
+import dev.linqfy.bigCasares.module.runtime.ItemTransferPolicy;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.casino.Attraction;
 import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.CasinoSettings;
@@ -32,6 +34,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * A fenced pit for 1v1 fights with identical wooden swords. Two players pay the entry fee, spectators bet with
@@ -45,12 +49,14 @@ public final class FightPit extends Attraction {
     private enum Phase {
         WAITING,
         BETTING,
+        PREPARING,
         FIGHTING,
         CLOSING
     }
 
     private final CasinoSettings.Pit settings;
     private final InventoryStash stash;
+    private final Executor mainThread;
     private final List<UUID> queue = new ArrayList<>();
     private final Map<UUID, Long> selectedChip = new HashMap<>();
     private ParimutuelBook book;
@@ -61,9 +67,15 @@ public final class FightPit extends Attraction {
     private TextDisplay board;
 
     public FightPit(CasinoContext context, Installation installation, Frame frame, InventoryStash stash) {
+        this(context, installation, frame, stash, Runnable::run);
+    }
+
+    public FightPit(CasinoContext context, Installation installation, Frame frame, InventoryStash stash,
+                    Executor mainThread) {
         super(context, installation, frame);
         this.settings = context.settings().pit();
         this.stash = stash;
+        this.mainThread = mainThread;
         this.book = new ParimutuelBook(settings.houseCut());
     }
 
@@ -162,19 +174,28 @@ public final class FightPit extends Attraction {
         if (queue.remove(id)) {
             context.escrow().refund(feeKey(id));
         }
-        if (isFighter(id) && (phase == Phase.FIGHTING || phase == Phase.BETTING)) {
+        if (isFighter(id) && (phase == Phase.FIGHTING || phase == Phase.BETTING || phase == Phase.PREPARING)) {
             announce("§e" + player.getName() + " §7se escapó del foso.");
             finish(phase == Phase.FIGHTING ? (id.equals(red) ? blue : red) : null);
         }
     }
 
+    public boolean onDeath(Player player) {
+        UUID id = player.getUniqueId();
+        if (!isFighter(id) || phase != Phase.FIGHTING) {
+            return false;
+        }
+        finish(id.equals(red) ? blue : red, id);
+        return true;
+    }
+
     @Override
     protected void onDespawn() {
-        if (phase == Phase.FIGHTING) {
+        if (phase == Phase.FIGHTING || phase == Phase.PREPARING) {
             for (UUID fighter : new UUID[]{red, blue}) {
                 Player player = fighter == null ? null : Bukkit.getPlayer(fighter);
                 if (player != null) {
-                    returnFighter(player);
+                    returnFighterSync(player);
                 }
             }
         }
@@ -214,6 +235,10 @@ public final class FightPit extends Attraction {
             player.sendMessage("§cTodavía tenés cosas guardadas de otra pelea. Reconectate para recuperarlas.");
             return;
         }
+        if (inventoryInUse(player)) {
+            player.sendMessage("§cTu inventario está ocupado. Probá de nuevo más tarde.");
+            return;
+        }
         if (!context.escrow().take(feeKey(id), id, settings.entryFee())) {
             player.sendMessage("§cNo te alcanza para la entrada.");
             return;
@@ -221,6 +246,10 @@ public final class FightPit extends Attraction {
         queue.add(id);
         announce("§e" + player.getName() + " §fse anotó para pelear.");
         tryPair();
+    }
+
+    private boolean inventoryInUse(Player player) {
+        return InventoryCore.ownedByOther(context.plugin().getServer(), player.getUniqueId(), stash);
     }
 
     private void tryPair() {
@@ -310,25 +339,51 @@ public final class FightPit extends Attraction {
             finish(null);
             return;
         }
-        if (!stash.stash(redPlayer)) {
+        if (inventoryInUse(redPlayer) || inventoryInUse(bluePlayer)) {
+            announce("§7El inventario de uno de los peleadores está ocupado. Se suspende.");
             finish(null);
             return;
         }
-        if (!stash.stash(bluePlayer)) {
-            returnFighter(redPlayer);
-            finish(null);
-            return;
-        }
-        phase = Phase.FIGHTING;
-        countdown = settings.fightSeconds() * 20;
-        prepare(redPlayer, frame.at(-2.5, 0, 0, -90));
-        prepare(bluePlayer, frame.at(2.5, 0, 0, 90));
-        for (int second = 3; second >= 1; second--) {
-            final int shown = second;
-            later((3 - second) * 20 + 1, () -> titleAll("§c§l" + shown, "", Sound.BLOCK_NOTE_BLOCK_BASEDRUM));
-        }
-        later(61, () -> titleAll("§4§l¡PELEEN!", "§7Sin armas de verdad, sin piedad", Sound.EVENT_RAID_HORN));
+        UUID expectedRed = red;
+        UUID expectedBlue = blue;
+        phase = Phase.PREPARING;
         refreshBoard();
+        CompletableFuture<Boolean> redSave = stash.stashAsync(redPlayer,
+            () -> phase == Phase.PREPARING && expectedRed.equals(red) && expectedBlue.equals(blue)
+                && !inventoryInUse(redPlayer));
+        CompletableFuture<Boolean> blueSave = stash.stashAsync(bluePlayer,
+            () -> phase == Phase.PREPARING && expectedRed.equals(red) && expectedBlue.equals(blue)
+                && !inventoryInUse(bluePlayer));
+        CompletableFuture.allOf(redSave, blueSave).whenCompleteAsync((ignored, error) -> {
+            boolean redOk = error == null && Boolean.TRUE.equals(redSave.getNow(false));
+            boolean blueOk = error == null && Boolean.TRUE.equals(blueSave.getNow(false));
+            boolean active = phase == Phase.PREPARING && expectedRed.equals(red) && expectedBlue.equals(blue)
+                && redPlayer.isOnline() && bluePlayer.isOnline()
+                && !inventoryInUse(redPlayer) && !inventoryInUse(bluePlayer);
+            if (!redOk || !blueOk || !active) {
+                if (phase == Phase.PREPARING && expectedRed.equals(red) && expectedBlue.equals(blue)) {
+                    finish(null);
+                } else {
+                    if (redOk) {
+                        returnFighter(redPlayer);
+                    }
+                    if (blueOk) {
+                        returnFighter(bluePlayer);
+                    }
+                }
+                return;
+            }
+            phase = Phase.FIGHTING;
+            countdown = settings.fightSeconds() * 20;
+            prepare(redPlayer, frame.at(-2.5, 0, 0, -90));
+            prepare(bluePlayer, frame.at(2.5, 0, 0, 90));
+            for (int second = 3; second >= 1; second--) {
+                final int shown = second;
+                later((3 - second) * 20 + 1, () -> titleAll("§c§l" + shown, "", Sound.BLOCK_NOTE_BLOCK_BASEDRUM));
+            }
+            later(61, () -> titleAll("§4§l¡PELEEN!", "§7Sin armas de verdad, sin piedad", Sound.EVENT_RAID_HORN));
+            refreshBoard();
+        }, mainThread);
     }
 
     private void prepare(Player player, Location spot) {
@@ -344,19 +399,23 @@ public final class FightPit extends Attraction {
         player.setSaturation(5);
         player.setFireTicks(0);
         ItemStack sword = CasinoItems.button(Material.WOODEN_SWORD, "§6Espada de la casa", "§7Idéntica para los dos.");
-        player.getInventory().setItem(0, sword);
-        player.getInventory().setHeldItemSlot(0);
+        InventoryCore.setItem(player, 0, ItemTransferPolicy.temporaryKit(sword));
+        InventoryCore.setHeldItemSlot(player, 0);
     }
 
     private void finish(UUID winner) {
+        finish(winner, null);
+    }
+
+    private void finish(UUID winner, UUID restoreOnRespawn) {
         if (phase == Phase.CLOSING || phase == Phase.WAITING) {
             return;
         }
-        boolean fought = phase == Phase.FIGHTING;
+        boolean fought = phase == Phase.FIGHTING || phase == Phase.PREPARING;
         phase = Phase.CLOSING;
         for (UUID fighter : new UUID[]{red, blue}) {
             Player player = Bukkit.getPlayer(fighter);
-            if (player != null && fought) {
+            if (player != null && fought && !fighter.equals(restoreOnRespawn)) {
                 returnFighter(player);
             }
         }
@@ -402,8 +461,34 @@ public final class FightPit extends Attraction {
         if (!stash.has(player.getUniqueId())) {
             return;
         }
-        player.getInventory().clear();
-        Location back = stash.restore(player);
+        stash.restoreAsync(player, restored -> {
+            var maxHealth = restored.getAttribute(Attribute.MAX_HEALTH);
+            restored.setHealth(maxHealth == null ? 20 : maxHealth.getValue());
+        }).thenAcceptAsync(restored -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            if (restored == null) {
+                player.sendMessage("§c[Casino] No se pudo recuperar tu inventario del foso.");
+                return;
+            }
+            Location back = restored.location();
+            if (back == null || back.getWorld() == null) {
+                player.teleport(frame.at(RADIUS + 3, 0, 0));
+            }
+        }, mainThread);
+    }
+
+    private void returnFighterSync(Player player) {
+        if (!stash.has(player.getUniqueId())) {
+            return;
+        }
+        var restored = stash.restore(player);
+        if (restored == null) {
+            player.sendMessage("§c[Casino] No se pudo recuperar tu inventario del foso.");
+            return;
+        }
+        Location back = restored.location();
         var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         player.setHealth(maxHealth == null ? 20 : maxHealth.getValue());
         player.teleport(back != null && back.getWorld() != null ? back : frame.at(RADIUS + 3, 0, 0));
@@ -436,6 +521,7 @@ public final class FightPit extends Attraction {
             case WAITING -> "§4§lFOSO DE RIÑAS\n§7Anotados: §f" + queue.size() + "/2 §7· Premio §a" + context.chips(prize());
             case BETTING -> "§4§lFOSO DE RIÑAS\n§c" + nameOf(red) + " §7(x" + odds(ParimutuelBook.Corner.RED) + ") §fvs §9"
                 + nameOf(blue) + " §7(x" + odds(ParimutuelBook.Corner.BLUE) + ")\n§eApuestas: §f" + countdown / 20 + "s";
+            case PREPARING -> "§4§lFOSO DE RIÑAS\n§ePreparando pelea...";
             case FIGHTING -> "§4§l¡PELEA!\n§c" + nameOf(red) + " §fvs §9" + nameOf(blue) + "\n§7" + countdown / 20 + "s";
             case CLOSING -> "§4§lFOSO DE RIÑAS\n§7Limpiando la sangre...";
         };

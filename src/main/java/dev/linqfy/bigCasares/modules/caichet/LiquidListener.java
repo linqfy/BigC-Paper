@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -40,7 +41,7 @@ public final class LiquidListener implements Listener {
         }
         Player player = event.getPlayer();
         if (player.getGameMode() != GameMode.CREATIVE) {
-            player.getInventory().setItem(event.getHand(), new ItemStack(Material.BUCKET));
+            InventoryCore.setItem(player, event.getHand(), new ItemStack(Material.BUCKET));
         }
         block.getWorld().playSound(block.getLocation(), LiquidRiser.placeSound(fluid), 1f, 1f);
         LiquidRiser.start(block, fluid);

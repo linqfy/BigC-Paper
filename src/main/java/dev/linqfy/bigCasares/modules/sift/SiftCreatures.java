@@ -8,6 +8,7 @@ import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -35,6 +36,7 @@ import org.bukkit.event.entity.EntityTameEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -246,7 +248,7 @@ final class SiftCreatures implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        ItemStack held = player.getInventory().getItem(event.getHand());
+        ItemStack held = InventoryCore.getItem(player, event.getHand());
         if (held.getType() == Material.LEAD || held.getType() == Material.NAME_TAG) {
             return;
         }
@@ -257,14 +259,14 @@ final class SiftCreatures implements Listener {
         double maxHealth = maxHealth(wolf);
 
         if (wolf.isTamed() && (soulBlock || food != null) && wolf.getHealth() < maxHealth) {
-            consumeOne(player, held);
+            consumeOne(player, event.getHand());
             double heal = food != null ? food.nutrition() : 4.0;
             wolf.setHealth(Math.min(maxHealth, wolf.getHealth() + heal));
             wolf.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, wolf.getLocation().add(0, 0.6, 0), 4, 0.3, 0.3, 0.3);
             return;
         }
         if (!wolf.isTamed() && soulBlock && wolf.getTarget() == null && !wolf.isAngry()) {
-            consumeOne(player, held);
+            consumeOne(player, event.getHand());
             if (ThreadLocalRandom.current().nextInt(3) == 0) {
                 tame(wolf, player);
             } else {
@@ -326,9 +328,9 @@ final class SiftCreatures implements Listener {
         return instance == null ? 20.0 : instance.getValue();
     }
 
-    private static void consumeOne(Player player, ItemStack held) {
+    private static void consumeOne(Player player, EquipmentSlot hand) {
         if (player.getGameMode() != GameMode.CREATIVE) {
-            held.subtract(1);
+            InventoryCore.editItem(player, hand, stack -> stack.subtract(1));
         }
     }
 

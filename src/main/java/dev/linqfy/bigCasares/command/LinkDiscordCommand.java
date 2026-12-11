@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.command;
 
+import dev.linqfy.bigCasares.modules.auth.AuthModule;
 import dev.linqfy.bigCasares.modules.discord.DiscordLinkService;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -8,12 +9,16 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.function.Supplier;
+
 public class LinkDiscordCommand implements CommandExecutor {
 
     private final DiscordLinkService linkService;
+    private final Supplier<AuthModule> auth;
 
-    public LinkDiscordCommand(DiscordLinkService linkService) {
+    public LinkDiscordCommand(DiscordLinkService linkService, Supplier<AuthModule> auth) {
         this.linkService = linkService;
+        this.auth = auth;
     }
 
     @Override
@@ -28,6 +33,10 @@ public class LinkDiscordCommand implements CommandExecutor {
             return true;
         }
 
+        AuthModule authModule = auth.get();
+        if (authModule != null && !authModule.authorizeDiscordLink(player)) {
+            return true;
+        }
         String code = linkService.generateCode(player.getUniqueId());
         
         player.sendMessage(ChatColor.AQUA + "===============================");

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -8,7 +9,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -51,12 +51,11 @@ final class CleaverItem {
 
     /** Puts a cleaver in the main hand, moving whatever was held into the inventory (or at the feet). */
     void forceIntoHand(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        ItemStack held = inventory.getItemInMainHand();
+        ItemStack held = InventoryCore.mainHand(player);
         if (isCleaver(held)) {
             return;
         }
-        ItemStack[] contents = inventory.getStorageContents();
+        ItemStack[] contents = InventoryCore.storage(player);
         int found = -1;
         for (int slot = 0; slot < contents.length; slot++) {
             if (isCleaver(contents[slot])) {
@@ -66,28 +65,27 @@ final class CleaverItem {
         }
         if (found >= 0) {
             ItemStack cleaver = contents[found];
-            inventory.setItem(found, held);
-            inventory.setItemInMainHand(cleaver);
+            InventoryCore.setItem(player, found, held);
+            InventoryCore.setItemInMainHand(player, cleaver);
             return;
         }
-        inventory.setItemInMainHand(create());
+        InventoryCore.setItemInMainHand(player, create());
         if (!held.getType().isAir()) {
-            inventory.addItem(held).values()
+            InventoryCore.addItem(player, held).values()
                 .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
         }
     }
 
     /** Removes every cleaver the player carries, wherever it ended up. */
     void takeAway(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] contents = inventory.getContents();
+        ItemStack[] contents = InventoryCore.snapshot(player);
         for (int slot = 0; slot < contents.length; slot++) {
             if (isCleaver(contents[slot])) {
-                inventory.setItem(slot, null);
+                InventoryCore.setItem(player, slot, null);
             }
         }
-        if (isCleaver(player.getItemOnCursor())) {
-            player.setItemOnCursor(null);
+        if (isCleaver(InventoryCore.cursor(player))) {
+            InventoryCore.setCursor(player, null);
         }
     }
 

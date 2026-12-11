@@ -2,7 +2,9 @@ package dev.linqfy.bigCasares.modules.toffy.eventos;
 
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
 import dev.linqfy.bigCasares.dimension.DimensionStatus;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import net.kyori.adventure.text.Component;
@@ -50,7 +52,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -59,6 +60,7 @@ import org.bukkit.potion.PotionEffectType;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -74,6 +76,9 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -134,6 +139,12 @@ final class ToffyEventRuntime implements Listener {
     private final Set<UUID> restoreAfterRespawn = new HashSet<>();
     // Players remain unable to interact until their restored inventory is confirmed on disk.
     private final Set<UUID> restoreBlocked = new LinkedHashSet<>();
+    private final Set<UUID> inFlightAdmits = new LinkedHashSet<>();
+    private final Set<UUID> inFlightRestores = new LinkedHashSet<>();
+    private final Map<UUID, EventOwedStore.Owed> inFlightOwed = new LinkedHashMap<>();
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
+    private boolean closing;
     private final InventoryCustody custody = this::ownsInventory;
     private final EventRewardJournal rewardJournal;
     // Prizes and permanent hearts owed to players who were offline when the event ended.
@@ -196,6 +207,25 @@ final class ToffyEventRuntime implements Listener {
         ToffyEvents.EventTournaments tournaments,
         Path rewardDirectory
     ) {
+        this(plugin, settings, store, dimensions, rewardItems, pvpBaseline, endHuntDeath,
+            registrations, messages, tournaments, rewardDirectory, AsyncPersistence.direct(), Runnable::run);
+    }
+
+    ToffyEventRuntime(
+        JavaPlugin plugin,
+        ToffyEventSettings settings,
+        EventSnapshotStore store,
+        Supplier<Optional<DimensionPlatform>> dimensions,
+        Function<RewardItem, Optional<ItemStack>> rewardItems,
+        Supplier<Optional<Boolean>> pvpBaseline,
+        Predicate<UUID> endHuntDeath,
+        BukkitRuntimeRegistrations registrations,
+        ToffyEvents.EventMessages messages,
+        ToffyEvents.EventTournaments tournaments,
+        Path rewardDirectory,
+        AsyncPersistence persistence,
+        Executor mainThread
+    ) {
         this.plugin = plugin;
         this.settings = settings;
         this.store = store;
@@ -206,6 +236,8 @@ final class ToffyEventRuntime implements Listener {
         this.registrations = registrations;
         this.messages = messages;
         this.tournaments = tournaments;
+        this.persistence = persistence;
+        this.mainThread = mainThread;
         this.hearts = new LifestealHearts(plugin);
         this.rewardJournal = new EventRewardJournal(rewardDirectory);
         this.owed = new EventOwedStore(rewardDirectory.resolveSibling("owed.yml"));
@@ -235,7 +267,8 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private boolean ownsInventory(UUID playerId) {
-        if (isParticipant(playerId) || restoreBlocked.contains(playerId) || restoreAfterRespawn.contains(playerId)) {
+        if (isParticipant(playerId) || inFlightAdmits.contains(playerId) || inFlightRestores.contains(playerId)
+            || restoreBlocked.contains(playerId) || restoreAfterRespawn.contains(playerId)) {
             return true;
         }
         EventPlayerSnapshot snapshot = store.find(playerId).orElse(null);
@@ -360,6 +393,24 @@ final class ToffyEventRuntime implements Listener {
 
     /** Called when the module is disabled: everybody gets their state back, nobody gets rewards. */
     void shutdown() {
+        closing = true;
+        persistence.drain(Duration.ofSeconds(10));
+        for (UUID playerId : List.copyOf(inFlightAdmits)) {
+            if (!isParticipant(playerId)) {
+                retireUnappliedSnapshot(playerId);
+            }
+        }
+        inFlightAdmits.clear();
+        inFlightRestores.clear();
+        if (!inFlightOwed.isEmpty()) {
+            inFlightOwed.forEach(owed::keep);
+            inFlightOwed.clear();
+            try {
+                owed.save();
+            } catch (IOException failure) {
+                plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar " + owed.file() + " al apagar.", failure);
+            }
+        }
         Session current = session;
         if (current == null) {
             return;
@@ -376,7 +427,7 @@ final class ToffyEventRuntime implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             hearts.clearUnlessSession(player, null);
             if (store.contains(player.getUniqueId())) {
-                restore(player);
+                restoreAsync(player, ignored -> {});
             }
         }
     }
@@ -455,12 +506,18 @@ final class ToffyEventRuntime implements Listener {
      * queue, so the lobby never waits for a refused sign-up. Only called while the lobby is open.
      */
     private void admit(Session current, List<Player> players) {
+        if (closing || session != current || current.phase != Phase.LOBBY) {
+            return;
+        }
         List<Player> candidates = List.copyOf(players);
         List<Player> ready = new ArrayList<>(candidates.size());
         for (Player player : candidates) {
             UUID playerId = player.getUniqueId();
             if (current.participants.contains(playerId)) {
                 current.pending.remove(playerId);
+                continue;
+            }
+            if (inFlightAdmits.contains(playerId)) {
                 continue;
             }
             // Signed up (and in the group, when limited) and inside the level range, checked now and not at the sign-up:
@@ -475,12 +532,12 @@ final class ToffyEventRuntime implements Listener {
                 sendCase(player, current, ToffyEvents.CASE_REAPARECE, values(current));
                 continue;
             }
-            if (InventoryCustody.ownedByOther(plugin.getServer(), playerId, custody)) {
+            if (InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {
                 current.pending.remove(playerId);
                 sendCase(player, current, ToffyEvents.CASE_INVENTARIO_OCUPADO, values(current));
                 continue;
             }
-            if (store.contains(playerId) && !restore(player)) {
+            if (store.contains(playerId) && !canBypassPendingRestore(player)) {
                 current.pending.remove(playerId);
                 sendCase(player, current, ToffyEvents.CASE_INVENTARIO_PENDIENTE, values(current));
                 continue;
@@ -494,31 +551,85 @@ final class ToffyEventRuntime implements Listener {
         List<EventPlayerSnapshot> snapshots = new ArrayList<>(ready.size());
         for (Player player : ready) {
             snapshots.add(capture(player));
+            inFlightAdmits.add(player.getUniqueId());
         }
-        try {
-            store.putAll(snapshots);
-        } catch (IOException failure) {
-            plugin.getLogger().log(Level.SEVERE, "[Eventos] Could not save the inventories of " + ready.size()
-                + " players joining the lobby", failure);
+        store.putAllAsync(snapshots, persistence).whenCompleteAsync((ignored, failure) -> {
             for (Player player : ready) {
-                current.pending.remove(player.getUniqueId());
-                sendCase(player, current, ToffyEvents.CASE_INVENTARIO_NO_GUARDADO, values(current));
+                inFlightAdmits.remove(player.getUniqueId());
+            }
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "[Eventos] Could not save the inventories of " + ready.size()
+                    + " players joining the lobby", failure);
+                for (Player player : ready) {
+                    current.pending.remove(player.getUniqueId());
+                    if (player.isOnline()) {
+                        sendCase(player, current, ToffyEvents.CASE_INVENTARIO_NO_GUARDADO, values(current));
+                    }
+                }
+                return;
+            }
+            if (closing || session != current || current.phase != Phase.LOBBY) {
+                for (Player player : ready) {
+                    UUID playerId = player.getUniqueId();
+                    current.pending.remove(playerId);
+                    retireUnappliedSnapshot(playerId);
+                }
+                return;
+            }
+            List<String> names = new ArrayList<>(ready.size());
+            for (Player player : ready) {
+                UUID playerId = player.getUniqueId();
+                current.pending.remove(playerId);
+                if (!player.isOnline() || player.isDead()
+                    || !tournaments.signedUp(current.tournament, current.group, playerId)
+                    || !tournaments.levelFits(current.tournament, current.group, player)
+                    || InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {
+                    retireUnappliedSnapshot(playerId);
+                    continue;
+                }
+                current.participants.add(playerId);
+                prepare(player, GameMode.ADVENTURE);
+                teleport(player, current.arena.lobbySpot());
+                current.bar.addPlayer(player);
+                names.add(player.getName());
+                sendCase(player, current, ToffyEvents.CASE_JOINED, values(current, "jugador", player.getName()));
+            }
+            // One line for the whole batch, sent once to everybody inside, instead of one per player and participant.
+            if (!names.isEmpty()) {
+                participantsCase(current, ToffyEvents.CASE_UNIDO_OTROS, values(current, "jugador", String.join(", ", names)));
+            }
+        }, mainThread);
+    }
+
+    private boolean canBypassPendingRestore(Player player) {
+        UUID playerId = player.getUniqueId();
+        EventPlayerSnapshot snapshot = store.find(playerId).orElse(null);
+        if (snapshot == null) {
+            return true;
+        }
+        String revision = snapshot.revision().toString();
+        if (revision.equals(player.getPersistentDataContainer().get(RESTORED_SNAPSHOT, PersistentDataType.STRING))
+            && !restoreBlocked.contains(playerId) && !inFlightRestores.contains(playerId)) {
+            return true;
+        }
+        restoreAsync(player, ignored -> {});
+        return false;
+    }
+
+    private void retireUnappliedSnapshot(UUID playerId) {
+        if (closing) {
+            try {
+                store.remove(playerId);
+            } catch (IOException failure) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] Could not retire unapplied snapshot of " + playerId, failure);
             }
             return;
         }
-        List<String> names = new ArrayList<>(ready.size());
-        for (Player player : ready) {
-            UUID playerId = player.getUniqueId();
-            current.pending.remove(playerId);
-            current.participants.add(playerId);
-            prepare(player, GameMode.ADVENTURE);
-            teleport(player, current.arena.lobbySpot());
-            current.bar.addPlayer(player);
-            names.add(player.getName());
-            sendCase(player, current, ToffyEvents.CASE_JOINED, values(current, "jugador", player.getName()));
-        }
-        // One line for the whole batch, sent once to everybody inside, instead of one per player and participant.
-        participantsCase(current, ToffyEvents.CASE_UNIDO_OTROS, values(current, "jugador", String.join(", ", names)));
+        store.removeAsync(playerId, persistence).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] Could not retire unapplied snapshot of " + playerId, failure);
+            }
+        });
     }
 
     /**
@@ -526,7 +637,10 @@ final class ToffyEventRuntime implements Listener {
      * call, so a large sign-up list never stalls the main thread. Offline sign-ups keep their place in the queue.
      */
     private void admitPendingBatch(Session current) {
-        List<UUID> ids = current.pending.nextBatch(settings.lobbyAdmissionsPerTick(), id -> Bukkit.getPlayer(id) != null);
+        List<UUID> ids = current.pending.nextBatch(
+            settings.lobbyAdmissionsPerTick(),
+            id -> Bukkit.getPlayer(id) != null && !inFlightAdmits.contains(id)
+        );
         List<Player> batch = new ArrayList<>(ids.size());
         for (UUID playerId : ids) {
             Player player = Bukkit.getPlayer(playerId);
@@ -539,7 +653,7 @@ final class ToffyEventRuntime implements Listener {
 
     /** Whether an online sign-up still waits to enter the lobby; the match does not start while one does. */
     private boolean onlineSignUpsWaiting(Session current) {
-        return current.pending.anyMatch(playerId -> Bukkit.getPlayer(playerId) != null);
+        return !inFlightAdmits.isEmpty() || current.pending.anyMatch(playerId -> Bukkit.getPlayer(playerId) != null);
     }
 
     /** Placeholders of a case; {@code current} may be null when no event runs (rewards of offline players). */
@@ -716,7 +830,11 @@ final class ToffyEventRuntime implements Listener {
                         rewarded.add(player.getName());
                         sendCase(player, current, ToffyEvents.CASE_LIFESTEAL_FIN_CORAZON, values(current,
                             "total", String.valueOf(total), "permanente", String.valueOf(granted)));
-                        giveRewards(player, config.rewards());
+                        if (inventoryInUse(player)) {
+                            deferReward(current, player.getUniqueId(), config.rewards(), true);
+                        } else {
+                            giveRewards(player, config.rewards());
+                        }
                     } else {
                         sendCase(player, current, ToffyEvents.CASE_LIFESTEAL_FIN_MAXIMO, values(current,
                             "total", String.valueOf(total)));
@@ -1153,14 +1271,14 @@ final class ToffyEventRuntime implements Listener {
         meta.setDisplayName("§c§l¡TNT!");
         meta.addEnchant(Enchantment.BINDING_CURSE, 1, true);
         helmet.setItemMeta(meta);
-        player.getInventory().setHelmet(helmet);
+        InventoryCore.setHelmet(player, helmet);
         player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, PotionEffect.INFINITE_DURATION, 0, false, false));
         player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 1, false, false));
         playSound(player, ToffyEventSettings.SOUND_TAG);
     }
 
     private void untag(Player player) {
-        player.getInventory().setHelmet(null);
+        InventoryCore.setHelmet(player, null);
         player.removePotionEffect(PotionEffectType.GLOWING);
         player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, false));
     }
@@ -1175,11 +1293,14 @@ final class ToffyEventRuntime implements Listener {
             current.koth.forget(playerId);
         }
         Player player = Bukkit.getPlayer(playerId);
-        boolean restored = false;
         if (player != null) {
             current.bar.removePlayer(player);
             if (restoreNow) {
-                restored = restore(player);
+                restoreAsync(player, restored -> {
+                    if (restored && player.isOnline()) {
+                        sendCase(player, current, ToffyEvents.CASE_RECUPERADO, values(current));
+                    }
+                });
             }
         }
         if (cause == Cause.LEFT) {
@@ -1190,9 +1311,6 @@ final class ToffyEventRuntime implements Listener {
         } else {
             participantsCase(current, ToffyEvents.CASE_ELIMINATED,
                 values(current, "jugador", name(playerId), "motivo", fragment(cause.caseKey, current)));
-        }
-        if (player != null && restored) {
-            sendCase(player, current, ToffyEvents.CASE_RECUPERADO, values(current));
         }
         if (current.phase != Phase.RUNNING) {
             return;
@@ -1219,19 +1337,6 @@ final class ToffyEventRuntime implements Listener {
         current.bar.removeAll();
         if (current.arena != null) current.arena.close();
         restorePvp(current);
-        Set<UUID> failedRestores = new HashSet<>();
-        for (UUID playerId : List.copyOf(current.participants)) {
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null) {
-                try {
-                    if (!restore(player)) failedRestores.add(playerId);
-                } catch (RuntimeException failure) {
-                    failedRestores.add(playerId);
-                    restoreBlocked.add(playerId);
-                    quarantineRestore(player, failure);
-                }
-            }
-        }
         if (detail != null) {
             for (UUID winnerId : winners) {
                 broadcastCase(ToffyEvents.CASE_WINNER, current, values(current, "jugador", name(winnerId)));
@@ -1239,12 +1344,44 @@ final class ToffyEventRuntime implements Listener {
             broadcastCase(ToffyEvents.CASE_FINISHED, current, values(current, "detalle", detail));
         }
         ToffyEventSettings.Rewards rewards = rewardsOf(current);
+        Set<UUID> handledWinners = new HashSet<>();
+        for (UUID playerId : List.copyOf(current.participants)) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player == null) {
+                continue;
+            }
+            boolean winner = winners.contains(playerId);
+            if (winner) {
+                handledWinners.add(playerId);
+            }
+            try {
+                restoreAsync(player, restored -> {
+                    if (!winner) {
+                        return;
+                    }
+                    if (!restored || !player.isOnline() || restoreBlocked.contains(playerId) || inventoryInUse(player)) {
+                        deferReward(current, playerId, rewards, true);
+                    } else {
+                        giveWinnerRewards(player, rewards);
+                    }
+                });
+            } catch (RuntimeException failure) {
+                restoreBlocked.add(playerId);
+                quarantineRestore(player, failure);
+                if (winner) {
+                    deferReward(current, playerId, rewards, true);
+                }
+            }
+        }
         for (UUID winnerId : winners) {
+            if (handledWinners.contains(winnerId)) {
+                continue;
+            }
             Player winner = Bukkit.getPlayer(winnerId);
             if (winner == null) {
                 // Offline: the prize waits in the owed store and is given on the next join.
                 deferReward(current, winnerId, rewards, false);
-            } else if (failedRestores.contains(winnerId) || restoreBlocked.contains(winnerId)) {
+            } else if (restoreBlocked.contains(winnerId) || inventoryInUse(winner)) {
                 deferReward(current, winnerId, rewards, true);
             } else {
                 giveWinnerRewards(winner, rewards);
@@ -1310,7 +1447,7 @@ final class ToffyEventRuntime implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         retireRestoredSnapshot(player);
-        if (!store.contains(player.getUniqueId())) {
+        if (!store.contains(player.getUniqueId()) && !inFlightRestores.contains(player.getUniqueId())) {
             restoreBlocked.remove(player.getUniqueId());
         }
         Session current = session;
@@ -1331,10 +1468,12 @@ final class ToffyEventRuntime implements Listener {
             restoreBlocked.add(player.getUniqueId());
             registrations.scheduleImmediate("toffy-events-join-restore", () -> {
                 if (player.isOnline() && !isParticipant(player.getUniqueId())) {
-                    if (restore(player)) {
-                        sendCase(player, session, ToffyEvents.CASE_RECUPERADO_ANTES, values(session));
-                        deliverOwed(player);
-                    }
+                    restoreAsync(player, restored -> {
+                        if (restored && player.isOnline()) {
+                            sendCase(player, session, ToffyEvents.CASE_RECUPERADO_ANTES, values(session));
+                            deliverOwed(player);
+                        }
+                    });
                 }
             });
         }
@@ -1404,8 +1543,12 @@ final class ToffyEventRuntime implements Listener {
         }
         store.find(player.getUniqueId()).ifPresent(snapshot -> event.setRespawnLocation(locationOf(snapshot)));
         registrations.scheduleImmediate("toffy-events-respawn-restore", () -> {
-            if (player.isOnline() && restore(player)) {
-                deliverOwed(player);
+            if (player.isOnline()) {
+                restoreAsync(player, restored -> {
+                    if (restored && player.isOnline()) {
+                        deliverOwed(player);
+                    }
+                });
             }
         });
     }
@@ -1650,10 +1793,14 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private EventPlayerSnapshot capture(Player player) {
+        return capture(player, InventoryCore.snapshot(player));
+    }
+
+    private EventPlayerSnapshot capture(Player player, ItemStack[] contents) {
         Location location = player.getLocation();
         return new EventPlayerSnapshot(
             player.getUniqueId(),
-            player.getInventory().getContents(),
+            contents,
             new EventPlayerSnapshot.StoredLocation(location.getWorld().getName(), location.getX(), location.getY(),
                 location.getZ(), location.getYaw(), location.getPitch()),
             player.getGameMode().name(),
@@ -1666,7 +1813,7 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void prepare(Player player, GameMode mode) {
-        player.getInventory().clear();
+        InventoryCore.clear(player);
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
         player.setGameMode(mode);
         player.setFireTicks(0);
@@ -1678,12 +1825,13 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void giveKit(Session current, Player player) {
-        PlayerInventory inventory = player.getInventory();
         switch (current.type) {
-            case KOTH -> inventory.setItem(0, kitItem(Material.STICK, fragment(ToffyEvents.CASE_KIT_PALO, current),
-                fragment(ToffyEvents.CASE_KIT_LORE, current), Enchantment.KNOCKBACK, settings.koth().knockbackLevel()));
-            case SPLEEF -> inventory.setItem(0, kitItem(Material.WOODEN_SHOVEL, fragment(ToffyEvents.CASE_KIT_PALA, current),
-                fragment(ToffyEvents.CASE_KIT_LORE, current), Enchantment.EFFICIENCY, settings.spleef().efficiencyLevel()));
+            case KOTH -> InventoryCore.setItem(player, 0,
+                kitItem(Material.STICK, fragment(ToffyEvents.CASE_KIT_PALO, current),
+                    fragment(ToffyEvents.CASE_KIT_LORE, current), Enchantment.KNOCKBACK, settings.koth().knockbackLevel()));
+            case SPLEEF -> InventoryCore.setItem(player, 0,
+                kitItem(Material.WOODEN_SHOVEL, fragment(ToffyEvents.CASE_KIT_PALA, current),
+                    fragment(ToffyEvents.CASE_KIT_LORE, current), Enchantment.EFFICIENCY, settings.spleef().efficiencyLevel()));
             default -> {
             }
         }
@@ -1705,26 +1853,145 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void retireRestoredSnapshot(Player player) {
+        UUID playerId = player.getUniqueId();
         var playerData = player.getPersistentDataContainer();
         String restored = playerData.get(RESTORED_SNAPSHOT, PersistentDataType.STRING);
         if (restored == null) {
             return;
         }
-        if (store.find(player.getUniqueId()).stream().noneMatch(snapshot -> snapshot.revision().toString().equals(restored))) {
+        if (store.find(playerId).stream().noneMatch(snapshot -> snapshot.revision().toString().equals(restored))) {
             playerData.remove(RESTORED_SNAPSHOT);
+            restoreBlocked.remove(playerId);
             return;
         }
-        try {
-            store.remove(player.getUniqueId());
-            playerData.remove(RESTORED_SNAPSHOT);
-        } catch (IOException failure) {
-            plugin.getLogger().log(Level.WARNING, "[Eventos] Could not retire the restored snapshot of "
-                + player.getName(), failure);
+        if (closing) {
+            try {
+                store.remove(playerId);
+                playerData.remove(RESTORED_SNAPSHOT);
+                restoreBlocked.remove(playerId);
+            } catch (IOException failure) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] Could not retire the restored snapshot of "
+                    + player.getName(), failure);
+            }
+            return;
         }
+        if (!inFlightRestores.add(playerId)) {
+            return;
+        }
+        store.removeAsync(playerId, persistence).whenCompleteAsync((ignored, failure) -> {
+            inFlightRestores.remove(playerId);
+            if (failure != null) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] Could not retire the restored snapshot of "
+                    + player.getName(), failure);
+                return;
+            }
+            if (player.isOnline()) {
+                player.getPersistentDataContainer().remove(RESTORED_SNAPSHOT);
+            }
+            restoreBlocked.remove(playerId);
+        }, mainThread);
     }
 
-    /** Restores a snapshot once per revision; a fresh join confirms it reached durable player data. */
-    private boolean restore(Player player) {
+    private void restoreAsync(Player player, Consumer<Boolean> afterRestore) {
+        if (closing) {
+            afterRestore.accept(restoreSync(player));
+            return;
+        }
+        UUID playerId = player.getUniqueId();
+        Optional<EventPlayerSnapshot> found = store.find(playerId);
+        if (found.isEmpty()) {
+            afterRestore.accept(false);
+            return;
+        }
+        if (player.isDead()) {
+            restoreAfterRespawn.add(playerId);
+            restoreBlocked.add(playerId);
+            afterRestore.accept(false);
+            return;
+        }
+        EventPlayerSnapshot snapshot = found.get();
+        var playerData = player.getPersistentDataContainer();
+        String revision = snapshot.revision().toString();
+        if (revision.equals(playerData.get(RESTORED_SNAPSHOT, PersistentDataType.STRING))) {
+            if (!restoreBlocked.contains(playerId) && !inFlightRestores.contains(playerId)) {
+                afterRestore.accept(true);
+                return;
+            }
+            if (!inFlightRestores.add(playerId)) {
+                afterRestore.accept(false);
+                return;
+            }
+            PlayerDataCheckpoint.confirmAsync(player, RESTORED_SNAPSHOT, revision, persistence)
+                .whenCompleteAsync((ignored, failure) -> {
+                    inFlightRestores.remove(playerId);
+                    if (failure != null) {
+                        if (!closing && player.isOnline()) {
+                            quarantineRestore(player, toException(failure));
+                        }
+                        afterRestore.accept(false);
+                        return;
+                    }
+                    restoreBlocked.remove(playerId);
+                    afterRestore.accept(true);
+                }, mainThread);
+            return;
+        }
+        if (inFlightRestores.contains(playerId)) {
+            restoreBlocked.add(playerId);
+            afterRestore.accept(false);
+            return;
+        }
+        if (InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {
+            restoreBlocked.add(playerId);
+            afterRestore.accept(false);
+            return;
+        }
+        restoreBlocked.add(playerId);
+        EventPlayerSnapshot before;
+        InventoryCore.Checkpoint inventoryBefore;
+        String previousReceipt;
+        try {
+            player.closeInventory();
+            // Closing the view can invoke listeners that change inventory custody.
+            if (InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {
+                afterRestore.accept(false);
+                return;
+            }
+            inventoryBefore = InventoryCore.checkpoint(player);
+            before = capture(player, inventoryBefore.contents());
+            previousReceipt = playerData.get(RESTORED_SNAPSHOT, PersistentDataType.STRING);
+        } catch (RuntimeException failure) {
+            quarantineRestore(player, failure);
+            afterRestore.accept(false);
+            return;
+        }
+        PlayerDataCheckpoint.PendingSave pendingSave;
+        try {
+            applySnapshot(player, snapshot);
+            pendingSave = PlayerDataCheckpoint.prepareSave(player, RESTORED_SNAPSHOT, revision);
+        } catch (RuntimeException failure) {
+            rollbackRestore(player, previousReceipt, before, inventoryBefore, failure);
+            afterRestore.accept(false);
+            return;
+        }
+        inFlightRestores.add(playerId);
+        PlayerDataCheckpoint.confirmAsync(pendingSave, persistence).whenCompleteAsync((ignored, failure) -> {
+            inFlightRestores.remove(playerId);
+            if (failure != null) {
+                Exception error = toException(failure);
+                if (player.isOnline()) {
+                    rollbackRestore(player, previousReceipt, before, inventoryBefore, error);
+                }
+                afterRestore.accept(false);
+                return;
+            }
+            restoreBlocked.remove(playerId);
+            afterRestore.accept(true);
+        }, mainThread);
+    }
+
+    /** Synchronous restore used during module shutdown after AsyncPersistence has drained. */
+    private boolean restoreSync(Player player) {
         Optional<EventPlayerSnapshot> found = store.find(player.getUniqueId());
         if (found.isEmpty()) {
             return false;
@@ -1749,19 +2016,22 @@ final class ToffyEventRuntime implements Listener {
             restoreBlocked.remove(player.getUniqueId());
             return true;
         }
-        if (InventoryCustody.ownedByOther(plugin.getServer(), player.getUniqueId(), custody)) {
+        if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), custody)) {
             restoreBlocked.add(player.getUniqueId());
             return false;
         }
         restoreBlocked.add(player.getUniqueId());
         EventPlayerSnapshot before;
-        ItemStack cursor;
+        InventoryCore.Checkpoint inventoryBefore;
         String previousReceipt;
         try {
             player.closeInventory();
-            before = capture(player);
-            ItemStack currentCursor = player.getItemOnCursor();
-            cursor = currentCursor == null ? null : currentCursor.clone();
+            // Closing the view can invoke listeners that change inventory custody.
+            if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), custody)) {
+                return false;
+            }
+            inventoryBefore = InventoryCore.checkpoint(player);
+            before = capture(player, inventoryBefore.contents());
             previousReceipt = playerData.get(RESTORED_SNAPSHOT, PersistentDataType.STRING);
         } catch (RuntimeException failure) {
             quarantineRestore(player, failure);
@@ -1773,13 +2043,43 @@ final class ToffyEventRuntime implements Listener {
         }, () -> {
             if (previousReceipt == null) playerData.remove(RESTORED_SNAPSHOT);
             else playerData.set(RESTORED_SNAPSHOT, PersistentDataType.STRING, previousReceipt);
-            applySnapshot(player, before);
-            player.setItemOnCursor(cursor);
+            try {
+                applySnapshotState(player, before);
+            } finally {
+                InventoryCore.restore(player, inventoryBefore);
+            }
         }, failure -> quarantineRestore(player, failure));
         if (restored) {
             restoreBlocked.remove(player.getUniqueId());
         }
         return restored;
+    }
+
+    private void rollbackRestore(
+        Player player,
+        String previousReceipt,
+        EventPlayerSnapshot before,
+        InventoryCore.Checkpoint inventoryBefore,
+        Exception failure
+    ) {
+        var playerData = player.getPersistentDataContainer();
+        ToffyEventRestore.attempt(() -> {
+            if (failure instanceof IOException io) throw io;
+            if (failure instanceof RuntimeException runtime) throw runtime;
+            throw new IOException(failure);
+        }, () -> {
+            if (previousReceipt == null) playerData.remove(RESTORED_SNAPSHOT);
+            else playerData.set(RESTORED_SNAPSHOT, PersistentDataType.STRING, previousReceipt);
+            try {
+                applySnapshotState(player, before);
+            } finally {
+                InventoryCore.restore(player, inventoryBefore);
+            }
+        }, error -> quarantineRestore(player, error));
+    }
+
+    private static Exception toException(Throwable failure) {
+        return failure instanceof Exception ex ? ex : new IOException(failure);
     }
 
     private void quarantineRestore(Player player, Exception failure) {
@@ -1793,9 +2093,12 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void applySnapshot(Player player, EventPlayerSnapshot snapshot) {
-        PlayerInventory inventory = player.getInventory();
-        inventory.clear();
-        inventory.setContents(Arrays.copyOf(snapshot.contents(), inventory.getSize()));
+        InventoryCore.clear(player);
+        InventoryCore.restore(player, Arrays.copyOf(snapshot.contents(), InventoryCore.size(player)));
+        applySnapshotState(player, snapshot);
+    }
+
+    private void applySnapshotState(Player player, EventPlayerSnapshot snapshot) {
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
         snapshot.effects().forEach(player::addPotionEffect);
         try {
@@ -1820,16 +2123,28 @@ final class ToffyEventRuntime implements Listener {
         for (UUID playerId : List.copyOf(restoreBlocked)) {
             Player player = Bukkit.getPlayer(playerId);
             if (player == null || !player.isOnline()) {
-                restoreBlocked.remove(playerId);
+                if (!inFlightRestores.contains(playerId)) {
+                    restoreBlocked.remove(playerId);
+                }
                 continue;
             }
             if (isParticipant(playerId)) continue;
-            if (restore(player)) {
-                sendCase(player, session, ToffyEvents.CASE_RECUPERADO_ANTES, values(session));
-                deliverOwed(player);
-            }
+            if (inFlightRestores.contains(playerId)) break;
+            restoreAsync(player, restored -> {
+                if (restored && player.isOnline()) {
+                    sendCase(player, session, ToffyEvents.CASE_RECUPERADO_ANTES, values(session));
+                    deliverOwed(player);
+                }
+            });
             break;
         }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            deliverOwed(player);
+        }
+    }
+
+    private boolean inventoryInUse(Player player) {
+        return InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), custody);
     }
 
     private static Location locationOf(EventPlayerSnapshot snapshot) {
@@ -1923,31 +2238,41 @@ final class ToffyEventRuntime implements Listener {
      */
     private void deliverOwed(Player player) {
         UUID playerId = player.getUniqueId();
-        if (!owed.has(playerId) || !owed.writable() || isParticipant(playerId) || restoreBlocked.contains(playerId)) {
+        if (closing || !owed.has(playerId) || !owed.writable() || isParticipant(playerId)
+            || restoreBlocked.contains(playerId) || inFlightOwed.containsKey(playerId)
+            || inFlightRestores.contains(playerId) || player.isDead() || inventoryInUse(player)) {
             return;
         }
         Optional<EventOwedStore.Owed> entry = owed.take(playerId);
         if (entry.isEmpty()) {
             return;
         }
-        try {
-            owed.save();
-        } catch (IOException failure) {
-            owed.keep(playerId, entry.get());
-            plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar la entrega de premios de "
-                + player.getName() + "; sigue pendiente.", failure);
-            return;
-        }
-        int granted = grantPermanent(player, entry.get().hearts());
-        if (granted > 0) {
-            sendCase(player, null, ToffyEvents.CASE_CORAZON_AL_ENTRAR, values(null, "corazones", String.valueOf(granted)));
-        }
-        for (EventOwedStore.Reward reward : entry.get().rewards()) {
-            sendCase(player, null, ToffyEvents.CASE_PREMIO_AL_ENTRAR, values(null,
-                "evento", reward.type().displayName(), "premio", rewardLabel(reward.rewards())));
-            giveRewards(player, reward.rewards());
-            markDelivered(player, reward);
-        }
+        inFlightOwed.put(playerId, entry.get());
+        owed.saveAsync(persistence).whenCompleteAsync((ignored, failure) -> {
+            inFlightOwed.remove(playerId);
+            if (failure != null) {
+                owed.keep(playerId, entry.get());
+                plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar la entrega de premios de "
+                    + player.getName() + "; sigue pendiente.", failure);
+                return;
+            }
+            if (closing || !player.isOnline() || isParticipant(playerId) || restoreBlocked.contains(playerId)
+                || inFlightRestores.contains(playerId) || player.isDead() || inventoryInUse(player)) {
+                owed.keep(playerId, entry.get());
+                saveOwed();
+                return;
+            }
+            int granted = grantPermanent(player, entry.get().hearts());
+            if (granted > 0) {
+                sendCase(player, null, ToffyEvents.CASE_CORAZON_AL_ENTRAR, values(null, "corazones", String.valueOf(granted)));
+            }
+            for (EventOwedStore.Reward reward : entry.get().rewards()) {
+                sendCase(player, null, ToffyEvents.CASE_PREMIO_AL_ENTRAR, values(null,
+                    "evento", reward.type().displayName(), "premio", rewardLabel(reward.rewards())));
+                giveRewards(player, reward.rewards());
+                markDelivered(player, reward);
+            }
+        }, mainThread);
     }
 
     /**
@@ -1955,13 +2280,24 @@ final class ToffyEventRuntime implements Listener {
      * given and the owed store no longer holds it, so a failure only leaves the audit entry at auto-owed.
      */
     private void markDelivered(Player player, EventOwedStore.Reward reward) {
-        try {
-            rewardJournal.markDelivered(new EventRewardJournal.Pending(UUID.fromString(reward.eventId()),
-                player.getUniqueId(), player.getName(), reward.type(), Instant.now(), reward.rewards()));
-        } catch (IOException | RuntimeException failure) {
-            plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo marcar como entregado el premio de "
-                + player.getName() + " (evento " + reward.eventId() + ").", failure);
+        EventRewardJournal.Pending pending = new EventRewardJournal.Pending(UUID.fromString(reward.eventId()),
+            player.getUniqueId(), player.getName(), reward.type(), Instant.now(), reward.rewards());
+        if (closing) {
+            try {
+                rewardJournal.markDelivered(pending);
+            } catch (IOException | RuntimeException failure) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo marcar como entregado el premio de "
+                    + player.getName() + " (evento " + reward.eventId() + ").", failure);
+            }
+            return;
         }
+        persistence.run("event-reward-journal", () -> rewardJournal.markDelivered(pending))
+            .whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo marcar como entregado el premio de "
+                        + player.getName() + " (evento " + reward.eventId() + ").", failure);
+                }
+            });
     }
 
     private String rewardLabel(ToffyEventSettings.Rewards rewards) {
@@ -1976,22 +2312,41 @@ final class ToffyEventRuntime implements Listener {
     }
 
     private void saveOwed() {
-        try {
-            owed.save();
-        } catch (IOException failure) {
-            plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar " + owed.file()
-                + "; se reintenta en el próximo guardado.", failure);
+        if (closing) {
+            try {
+                owed.save();
+            } catch (IOException failure) {
+                plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar " + owed.file()
+                    + "; se reintenta en el próximo guardado.", failure);
+            }
+            return;
         }
+        owed.saveAsync(persistence).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "[Eventos] No se pudo guardar " + owed.file()
+                    + "; se reintenta en el próximo guardado.", failure);
+            }
+        });
     }
 
     /** Audit entry of a prize the owed store pays. Best effort: the owed store is the source of truth. */
     private void audit(EventRewardJournal.Pending evidence) {
-        try {
-            rewardJournal.record(evidence, EventRewardJournal.AUTO_OWED, "queued-for-join");
-        } catch (IOException | RuntimeException failure) {
-            plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo escribir la auditoría del premio (igual se entrega al volver a entrar): "
-                + evidence, failure);
+        if (closing) {
+            try {
+                rewardJournal.record(evidence, EventRewardJournal.AUTO_OWED, "queued-for-join");
+            } catch (IOException | RuntimeException failure) {
+                plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo escribir la auditoría del premio (igual se entrega al volver a entrar): "
+                    + evidence, failure);
+            }
+            return;
         }
+        persistence.run("event-reward-journal", () -> rewardJournal.record(evidence, EventRewardJournal.AUTO_OWED, "queued-for-join"))
+            .whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    plugin.getLogger().log(Level.WARNING, "[Eventos] No se pudo escribir la auditoría del premio (igual se entrega al volver a entrar): "
+                        + evidence, failure);
+                }
+            });
     }
 
     private void giveWinnerRewards(Player winner, ToffyEventSettings.Rewards rewards) {
@@ -2006,7 +2361,7 @@ final class ToffyEventRuntime implements Listener {
                 plugin.getLogger().warning("[Eventos] Unknown reward item: " + entry);
                 continue;
             }
-            winner.getInventory().addItem(item.get()).values()
+            InventoryCore.addItem(winner, item.get()).values()
                 .forEach(leftover -> winner.getWorld().dropItemNaturally(winner.getLocation(), leftover));
             sendCase(winner, null, ToffyEvents.CASE_PREMIO, values(null,
                 "premio", item.get().getAmount() + "x " + entry.split(":(?=\\d+$)")[0]));

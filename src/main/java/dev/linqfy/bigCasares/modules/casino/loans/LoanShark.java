@@ -60,6 +60,10 @@ public final class LoanShark extends Attraction {
     }
 
     private void open(Player player) {
+        if (loans.payoutPending(player.getUniqueId())) {
+            player.sendMessage("§5[Don Casares] §7Tu préstamo quedó pendiente de revisión.");
+            return;
+        }
         CasinoMenu menu = new CasinoMenu(3, "§5Don Casares");
         Optional<Loan> current = loans.loan(player.getUniqueId());
         if (current.isPresent()) {

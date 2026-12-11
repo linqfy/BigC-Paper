@@ -1,9 +1,11 @@
 package dev.linqfy.bigCasares.modules.copperapple;
 
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -79,9 +81,11 @@ public final class CopperAppleOxidationService {
         if (inventory == null) {
             return;
         }
-        for (ItemStack stack : inventory.getContents()) {
-            refresh(stack);
-        }
+        InventoryCore.editContents(inventory, contents -> {
+            for (ItemStack stack : contents) {
+                refresh(stack);
+            }
+        });
         normalizeInventoryAges(inventory);
     }
 
@@ -151,9 +155,11 @@ public final class CopperAppleOxidationService {
         if (inventory == null || !isCopperApple(incoming)) {
             return;
         }
-        for (ItemStack existing : inventory.getStorageContents()) {
-            normalizeForMerge(incoming, existing);
-        }
+        InventoryCore.editStorage(inventory, storage -> {
+            for (ItemStack existing : storage) {
+                normalizeForMerge(incoming, existing);
+            }
+        });
         normalizeInventoryAges(inventory);
     }
 
@@ -196,25 +202,29 @@ public final class CopperAppleOxidationService {
             return;
         }
         Map<CopperAppleOxidationStage, Long> oldestByStage = new EnumMap<>(CopperAppleOxidationStage.class);
-        for (ItemStack stack : inventory.getStorageContents()) {
-            CopperAppleOxidationStage stage = stageFrom(stack);
-            long createdAt = createdAt(stack);
-            if (stage != null && createdAt >= 0L) {
-                oldestByStage.merge(stage, createdAt, Math::min);
+        InventoryCore.editStorage(inventory, storage -> {
+            for (ItemStack stack : storage) {
+                CopperAppleOxidationStage stage = stageFrom(stack);
+                long createdAt = createdAt(stack);
+                if (stage != null && createdAt >= 0L) {
+                    oldestByStage.merge(stage, createdAt, Math::min);
+                }
             }
-        }
-        for (ItemStack stack : inventory.getStorageContents()) {
-            CopperAppleOxidationStage stage = stageFrom(stack);
-            if (stage != null && oldestByStage.containsKey(stage)) {
-                setCreatedAt(stack, oldestByStage.get(stage));
+            for (ItemStack stack : storage) {
+                CopperAppleOxidationStage stage = stageFrom(stack);
+                if (stage != null && oldestByStage.containsKey(stage)) {
+                    setCreatedAt(stack, oldestByStage.get(stage));
+                }
             }
-        }
+        });
     }
 
     private void sendHeldItemTimer(Player player) {
-        ItemStack stack = isCopperApple(player.getInventory().getItemInMainHand())
-            ? player.getInventory().getItemInMainHand()
-            : player.getInventory().getItemInOffHand();
+        EquipmentSlot slot = isCopperApple(InventoryCore.mainHand(player)) ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
+        InventoryCore.editItem(player, slot, stack -> sendHeldItemTimer(player, stack));
+    }
+
+    private void sendHeldItemTimer(Player player, ItemStack stack) {
         if (!isCopperApple(stack)) {
             return;
         }

@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Location;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Material;
@@ -311,9 +312,9 @@ public final class CustomCrossbowShootListener implements Listener {
 
     private void writeBackCrossbow(Player player, EquipmentSlot hand, ItemStack crossbow) {
         if (hand == EquipmentSlot.OFF_HAND) {
-            player.getInventory().setItemInOffHand(crossbow);
+            InventoryCore.setItemInOffHand(player, crossbow);
             return;
         }
-        player.getInventory().setItemInMainHand(crossbow);
+        InventoryCore.setItemInMainHand(player, crossbow);
     }
 }

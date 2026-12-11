@@ -27,7 +27,13 @@ final class LimboWorld {
     }
 
     static World createOrLoad(String name) {
+        if (!name.matches("[a-zA-Z0-9_-]{1,64}")) {
+            throw new IllegalArgumentException("Invalid login limbo world name");
+        }
         World existing = Bukkit.getWorld(name);
+        if (existing != null && !(existing.getGenerator() instanceof VoidGenerator)) {
+            throw new IllegalStateException("Login limbo must use a dedicated void world: " + name);
+        }
         World world = existing != null ? existing : new WorldCreator(name)
             .environment(World.Environment.NORMAL)
             .generator(new VoidGenerator())

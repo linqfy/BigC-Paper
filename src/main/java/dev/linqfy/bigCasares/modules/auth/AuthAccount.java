@@ -27,8 +27,8 @@ public final class AuthAccount {
     private volatile UUID premiumId;
     private final Set<String> trustedFriends = new LinkedHashSet<>();
     private volatile boolean requireTwoFactors;
-    private volatile boolean sessionResume = true;
-    private volatile boolean discordLogin = true;
+    private volatile long credentialRevision;
+    private volatile boolean discordLogin;
     private volatile String lastAddressHash;
     private volatile long lastLoginAtMillis;
 
@@ -146,12 +146,12 @@ public final class AuthAccount {
         this.requireTwoFactors = requireTwoFactors;
     }
 
-    public boolean sessionResume() {
-        return sessionResume;
+    long credentialRevision() {
+        return credentialRevision;
     }
 
-    public void sessionResume(boolean sessionResume) {
-        this.sessionResume = sessionResume;
+    void credentialsChanged() {
+        credentialRevision++;
     }
 
     public boolean discordLogin() {

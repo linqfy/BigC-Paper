@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.pveboss;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -31,7 +32,7 @@ public final class PaperSahurRewardDelivery implements SahurRewardService.Delive
             throw new IllegalStateException("reward player is offline: " + playerId);
         }
         ItemStack stack = createStack(reward, customItems);
-        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
+        Map<Integer, ItemStack> overflow = InventoryCore.addItem(player, stack);
         for (ItemStack remainder : overflow.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), remainder);
         }

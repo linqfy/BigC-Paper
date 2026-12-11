@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.keepinventorytotem;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -20,7 +21,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -81,8 +81,7 @@ final class KeepInventoryTotemListener implements Listener {
             return;
         }
         Player player = event.getEntity();
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] contents = inventory.getContents();
+        ItemStack[] contents = InventoryCore.snapshot(player);
         int slot = KeepInventoryTotemCarryLimit.firstSlot(contents, item::matches);
         if (slot < 0) {
             return;
@@ -100,9 +99,9 @@ final class KeepInventoryTotemListener implements Listener {
         ItemStack totem = contents[slot];
         if (totem.getAmount() > 1) {
             totem.setAmount(totem.getAmount() - 1);
-            inventory.setItem(slot, totem);
+            InventoryCore.setItem(player, slot, totem);
         } else {
-            inventory.setItem(slot, null);
+            InventoryCore.setItem(player, slot, null);
         }
         data.set(lastUseKey, PersistentDataType.LONG, now);
 
@@ -205,8 +204,7 @@ final class KeepInventoryTotemListener implements Listener {
     }
 
     private void enforceLimit(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] contents = inventory.getContents();
+        ItemStack[] contents = InventoryCore.snapshot(player);
         List<int[]> excess = KeepInventoryTotemCarryLimit.excess(
             contents, item::matches, ItemStack::getAmount, settings.maxCarried());
         if (excess.isEmpty()) {
@@ -220,9 +218,9 @@ final class KeepInventoryTotemListener implements Listener {
             dropped.setAmount(amount);
             if (stack.getAmount() > amount) {
                 stack.setAmount(stack.getAmount() - amount);
-                inventory.setItem(slot, stack);
+                InventoryCore.setItem(player, slot, stack);
             } else {
-                inventory.setItem(slot, null);
+                InventoryCore.setItem(player, slot, null);
             }
             player.getWorld().dropItemNaturally(player.getLocation(), dropped);
         }
@@ -232,8 +230,8 @@ final class KeepInventoryTotemListener implements Listener {
 
     private int carried(Player player) {
         int total = KeepInventoryTotemCarryLimit.count(
-            player.getInventory().getContents(), item::matches, ItemStack::getAmount);
-        ItemStack cursor = player.getItemOnCursor();
+            InventoryCore.snapshot(player), item::matches, ItemStack::getAmount);
+        ItemStack cursor = InventoryCore.cursor(player);
         if (cursor != null && item.matches(cursor)) {
             total += cursor.getAmount();
         }

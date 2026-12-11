@@ -6,6 +6,9 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import org.bukkit.Bukkit;
@@ -29,15 +32,16 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.logging.Level;
 
 /**
@@ -65,10 +69,39 @@ final class EyePants implements Runnable, Listener {
     /** La marca de antes (un si/no): se convierte en una adjudicacion al leerla. */
     static final NamespacedKey LEGACY_PENDING = new NamespacedKey("caichet", "eye_pants_pending");
 
-    /** El tick en que se le puso a cada uno la vision nocturna de los pantalones (para reconocer la nuestra). */
+    /** Tick en que se le puso a cada uno la vision nocturna de los pantalones (para reconocer la nuestra). */
     private final Map<UUID, Integer> seeing = new HashMap<>();
     /** Hasta que tick sigue marcado cada jugador. */
     private final Map<UUID, Integer> marked = new HashMap<>();
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
+    private final InventoryCustody custody = inFlight::contains;
+    private volatile boolean closed;
+    private static volatile EyePants active;
+
+    EyePants() {
+        this(AsyncPersistence.direct(), Runnable::run);
+    }
+
+    EyePants(AsyncPersistence persistence, Executor mainThread) {
+        this.persistence = persistence;
+        this.mainThread = mainThread;
+        active = this;
+    }
+
+    InventoryCustody custodyProvider() {
+        return custody;
+    }
+
+    void shutdown() {
+        closed = true;
+        if (active == this) {
+            active = null;
+        }
+        persistence.drain(Duration.ofSeconds(10));
+        inFlight.clear();
+    }
 
     static ItemStack create() {
         ItemStack item = new ItemStack(Material.PAPER);
@@ -94,7 +127,7 @@ final class EyePants implements Runnable, Listener {
     }
 
     static boolean wearing(Player player) {
-        return isPants(player.getInventory().getLeggings());
+        return isPants(InventoryCore.leggings(player));
     }
 
     @Override
@@ -237,31 +270,95 @@ final class EyePants implements Runnable, Listener {
      * suyo en este momento (login sin terminar, duelo: AuthReadiness), y no tira nada al piso.
      */
     static void deliverPending(Player player) {
+        EyePants instance = active;
+        if (instance != null) {
+            instance.deliverPendingAsync(player);
+        } else {
+            new EyePants().deliverPendingAsync(player);
+        }
+    }
+
+    private void deliverPendingAsync(Player player) {
         migrateLegacy(player);
-        if (!player.isOnline() || player.isDead() || DreamWorld.isDream(player.getWorld())
-            || !AuthReadiness.ready(CaiChetRuntime.plugin(), player)) {
+        if (closed || !player.isOnline() || player.isDead() || DreamWorld.isDream(player.getWorld())
+            || !AuthReadiness.ready(CaiChetRuntime.plugin(), player, custody)) {
+            return;
+        }
+        UUID playerId = player.getUniqueId();
+        if (inFlight.contains(playerId)) {
             return;
         }
         EyePantsAwards.Ledger ledger = ledger(player);
-        if (ledger.pending().isEmpty()) {
+        Set<UUID> pendingBefore = new java.util.LinkedHashSet<>(ledger.pending());
+        if (pendingBefore.isEmpty()) {
             return;
         }
-        int delivered;
+        Set<UUID> receiptsBefore = new java.util.LinkedHashSet<>(ledger.receipts());
+        UUID nextAward = null;
+        for (UUID candidate : pendingBefore) {
+            if (receiptsBefore.contains(candidate)) {
+                Set<UUID> cleaned = new java.util.LinkedHashSet<>(pendingBefore);
+                cleaned.remove(candidate);
+                ledger.setPending(cleaned);
+                pendingBefore = cleaned;
+            } else {
+                nextAward = candidate;
+                break;
+            }
+        }
+        if (nextAward == null) {
+            return;
+        }
+        if (InventoryCore.firstEmpty(player) < 0) {
+            player.sendActionBar(Component.text("Tenes Pantalones del Ojo esperando: libera lugar en el inventario.",
+                NamedTextColor.GRAY));
+            return;
+        }
+        if (!inFlight.add(playerId)) {
+            return;
+        }
+        ItemStack[] storageBefore = InventoryCore.storage(player);
+        Set<UUID> receiptsAfter = new java.util.LinkedHashSet<>(receiptsBefore);
+        receiptsAfter.add(nextAward);
+        receiptsAfter = EyePantsAwards.trim(receiptsAfter, EyePantsAwards.MAX_RECEIPTS);
+        Set<UUID> pendingAfter = new java.util.LinkedHashSet<>(pendingBefore);
+        pendingAfter.remove(nextAward);
+        Set<UUID> rollbackPending = pendingBefore;
+        PlayerDataCheckpoint.PendingSave pendingSave;
         try {
-            delivered = EyePantsAwards.claimAll(ledger, target(player));
+            if (!InventoryCore.addItem(player, create()).isEmpty()) {
+                throw new IllegalStateException("no entraron los pantalones");
+            }
+            ledger.setReceipts(receiptsAfter);
+            ledger.setPending(pendingAfter);
+            String receiptsRaw = player.getPersistentDataContainer().get(RECEIPTS, PersistentDataType.STRING);
+            pendingSave = PlayerDataCheckpoint.prepareSave(player, RECEIPTS, receiptsRaw);
         } catch (RuntimeException failure) {
+            ledger.setReceipts(receiptsBefore);
+            ledger.setPending(rollbackPending);
+            InventoryCore.setStorage(player, storageBefore);
+            inFlight.remove(playerId);
             CaiChetRuntime.logger().log(Level.WARNING, "[CaiChet] No se pudieron entregar los pantalones de "
                 + player.getName() + ", se reintenta", failure);
             return;
         }
-        if (delivered > 0) {
-            player.sendMessage(Component.text(delivered == 1 ? "Recibiste los Pantalones del Ojo."
-                : "Recibiste " + delivered + " Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
-        }
-        if (!ledger.pending().isEmpty() && delivered == 0 && player.getInventory().firstEmpty() < 0) {
-            player.sendActionBar(Component.text("Tenes Pantalones del Ojo esperando: libera lugar en el inventario.",
-                NamedTextColor.GRAY));
-        }
+        PlayerDataCheckpoint.confirmAsync(pendingSave, persistence).whenCompleteAsync((ignored, error) -> {
+            inFlight.remove(playerId);
+            if (error != null) {
+                if (player.isOnline()) {
+                    ledger.setReceipts(receiptsBefore);
+                    ledger.setPending(rollbackPending);
+                    InventoryCore.setStorage(player, storageBefore);
+                }
+                CaiChetRuntime.logger().log(Level.WARNING, "[CaiChet] No se pudieron entregar los pantalones de "
+                    + player.getName() + ", se reintenta", error);
+                return;
+            }
+            if (player.isOnline() && !closed) {
+                player.sendMessage(Component.text("Recibiste los Pantalones del Ojo.", NamedTextColor.LIGHT_PURPLE));
+                deliverPendingAsync(player);
+            }
+        }, mainThread);
     }
 
     /** La marca vieja (un si/no) pasa a ser una adjudicacion con un id que sale del jugador. */
@@ -298,48 +395,6 @@ final class EyePants implements Runnable, Listener {
             @Override
             public void setReceipts(Set<UUID> receipts) {
                 data.set(RECEIPTS, PersistentDataType.STRING, EyePantsAwards.format(receipts));
-            }
-        };
-    }
-
-    private static EyePantsAwards.Target target(Player player) {
-        return new EyePantsAwards.Target() {
-            private ItemStack[] before = new ItemStack[0];
-
-            @Override
-            public boolean hasRoom() {
-                return player.getInventory().firstEmpty() >= 0;
-            }
-
-            @Override
-            public void begin() {
-                ItemStack[] contents = player.getInventory().getStorageContents();
-                before = new ItemStack[contents.length];
-                for (int i = 0; i < contents.length; i++) {
-                    before[i] = contents[i] == null ? null : contents[i].clone();
-                }
-            }
-
-            @Override
-            public void give() {
-                if (!player.getInventory().addItem(create()).isEmpty()) {
-                    throw new IllegalStateException("no entraron los pantalones");
-                }
-            }
-
-            @Override
-            public void persist() {
-                String receipts = player.getPersistentDataContainer().get(RECEIPTS, PersistentDataType.STRING);
-                try {
-                    PlayerDataCheckpoint.save(player, RECEIPTS, receipts);
-                } catch (IOException failure) {
-                    throw new UncheckedIOException(failure);
-                }
-            }
-
-            @Override
-            public void rollback() {
-                player.getInventory().setStorageContents(before);
             }
         };
     }

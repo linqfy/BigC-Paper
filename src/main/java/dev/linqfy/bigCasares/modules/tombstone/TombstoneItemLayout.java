@@ -10,31 +10,25 @@ import java.util.List;
 import java.util.function.BiPredicate;
 
 final class TombstoneItemLayout {
-    static final int STORAGE_SLOTS = 36;
-    static final int ARMOR_START = 36;
-    static final int OFFHAND_SLOT = 40;
     static final int CURSOR_SLOT = 41;
     static final int SNAPSHOT_SIZE = 42;
 
     private TombstoneItemLayout() {
     }
 
-    static List<ItemStack> snapshot(
-        ItemStack[] storage,
-        ItemStack[] armor,
-        ItemStack offhand,
-        ItemStack cursor
-    ) {
-        List<ItemStack> items = new ArrayList<>(Collections.nCopies(SNAPSHOT_SIZE, null));
-        for (int slot = 0; slot < Math.min(STORAGE_SLOTS, storage.length); slot++) {
-            items.set(slot, cloneOrNull(storage[slot]));
+    static List<ItemStack> snapshot(ItemStack[] numberedSlots, ItemStack cursor) {
+        int size = Math.max(SNAPSHOT_SIZE, numberedSlots.length + 1);
+        List<ItemStack> items = new ArrayList<>(Collections.nCopies(size, null));
+        for (int slot = 0; slot < numberedSlots.length; slot++) {
+            items.set(storedSlot(slot), cloneOrNull(numberedSlots[slot]));
         }
-        for (int slot = 0; slot < Math.min(4, armor.length); slot++) {
-            items.set(ARMOR_START + slot, cloneOrNull(armor[slot]));
-        }
-        items.set(OFFHAND_SLOT, cloneOrNull(offhand));
         items.set(CURSOR_SLOT, cloneOrNull(cursor));
         return Collections.unmodifiableList(items);
+    }
+
+    static int storedSlot(int inventorySlot) {
+        // Keep the original cursor position when Paper adds numbered equipment slots.
+        return inventorySlot < CURSOR_SLOT ? inventorySlot : inventorySlot + 1;
     }
 
     /**

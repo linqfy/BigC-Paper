@@ -85,11 +85,11 @@ public record PremiumTicket(String name, UUID premiumId, byte[] addressHash, lon
         }
     }
 
-    public boolean validFor(String playerName, byte[] currentAddressHash, long nowMillis, boolean bindAddress) {
+    public boolean validFor(String playerName, byte[] currentAddressHash, long nowMillis) {
         return name.equals(playerName.toLowerCase(Locale.ROOT))
             && nowMillis >= issuedAtMillis - 5_000L
             && nowMillis <= expiresAtMillis
-            && (!bindAddress || MessageDigest.isEqual(addressHash, currentAddressHash));
+            && MessageDigest.isEqual(addressHash, currentAddressHash);
     }
 
     public String nonceKey() {

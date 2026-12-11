@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.copperapple;
 
+import dev.linqfy.bigCasares.modules.inventoryhistory.InventoryHistoryPreview;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,6 +28,9 @@ public final class CopperAppleOxidationListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInventoryOpen(InventoryOpenEvent event) {
+        if (InventoryHistoryPreview.isHistoryPreview(event.getInventory())) {
+            return;
+        }
         oxidationService.refreshInventory(event.getInventory());
         if (event.getPlayer() instanceof Player player) {
             oxidationService.refreshInventory(player.getInventory());

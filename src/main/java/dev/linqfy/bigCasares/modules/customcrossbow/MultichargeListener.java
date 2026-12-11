@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -41,13 +42,14 @@ final class MultichargeListener implements Listener {
             return;
         }
         if (event.getHand() != null) {
-            ItemStack crossbow = event.getPlayer().getInventory().getItem(event.getHand());
+            ItemStack crossbow = InventoryCore.getItem(event.getPlayer(), event.getHand());
             if (crossbow.containsEnchantment(Enchantment.MULTISHOT)) {
                 event.setUseItemInHand(Event.Result.DENY);
                 conflictMessage(event.getPlayer());
                 return;
             }
-            data.prepareNextShot(crossbow);
+            // Vanilla can keep using the same held stack after this interaction.
+            InventoryCore.editItem(event.getPlayer(), event.getHand(), data::prepareNextShot);
         }
     }
 
@@ -105,13 +107,13 @@ final class MultichargeListener implements Listener {
             if (slot >= 36 && slot != 40) {
                 continue;
             }
-            ItemStack stack = player.getInventory().getItem(slot);
+            ItemStack stack = InventoryCore.getItem(player, slot);
             if (stack == null || !stack.isSimilar(ammo)) {
                 continue;
             }
             int taken = Math.min(4 - reserved, stack.getAmount());
             stack.setAmount(stack.getAmount() - taken);
-            player.getInventory().setItem(slot, stack.getAmount() == 0 ? null : stack);
+            InventoryCore.setItem(player, slot, stack.getAmount() == 0 ? null : stack);
             reserved += taken;
         }
         return reserved;

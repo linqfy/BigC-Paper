@@ -20,10 +20,12 @@ public final class LoginProgress {
     }
 
     public boolean complete() {
-        if (satisfied.stream().anyMatch(AuthMethod::automatic)) {
+        if (satisfied.contains(AuthMethod.ADMIN)) {
             return true;
         }
-        return requireTwoFactors ? satisfied.size() >= 2 : !satisfied.isEmpty();
+        return requireTwoFactors
+            ? satisfied.stream().filter(method -> !method.automatic()).count() >= 2
+            : !satisfied.isEmpty();
     }
 
     public boolean satisfied(AuthMethod method) {

@@ -24,7 +24,8 @@ final class AuthSettingsTest {
         assertTrue(config.getBoolean("modules.auth-system.enabled"));
         assertEquals("bigcasares_auth_limbo", settings.limboWorld());
         assertEquals(210_000, settings.pbkdf2Iterations());
-        assertEquals(6 * 3_600_000L, settings.sessionResumeMillis());
+        assertFalse(settings.bedrockAutoLogin());
+        assertFalse(settings.premium().autoDetectNewPlayers());
         assertFalse(settings.premium().enabled(), "premium needs a port and accepts-transfers, so it is opt-in");
         assertEquals(25599, settings.premium().publicPort());
     }

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.forex;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
@@ -444,7 +445,7 @@ final class ForexRuntime {
             player.sendMessage(ForexAnnouncer.PREFIX + "§cNo existe $" + asset + ".");
             return;
         }
-        player.getInventory().addItem(charts.item(player, asset)).values()
+        InventoryCore.addItem(player, charts.item(player, asset)).values()
             .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
         player.sendMessage(ForexAnnouncer.PREFIX + "§aGráfico de " + label(asset)
             + " §aen vivo. §7Ponelo en marcos para armar tu pared de trading.");

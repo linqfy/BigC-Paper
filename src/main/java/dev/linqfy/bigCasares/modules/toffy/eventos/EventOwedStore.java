@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.toffy.eventos;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Prizes and permanent hearts that players are owed but could not get when the event ended (they were offline). They
@@ -128,9 +130,28 @@ final class EventOwedStore {
     }
 
     /** Writes the whole store; a player with nothing owed is left out. Does nothing when the store is not writable. */
-    void save() throws IOException {
-        if (loadFailed) {
+    synchronized void save() throws IOException {
+        String content = serialize();
+        if (content == null) {
             return;
+        }
+        writeSerialized(content);
+    }
+
+    CompletableFuture<Void> saveAsync(AsyncPersistence persistence) {
+        String content;
+        synchronized (this) {
+            content = serialize();
+        }
+        if (content == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return persistence.run("event-owed", () -> writeSerialized(content));
+    }
+
+    private String serialize() {
+        if (loadFailed) {
+            return null;
         }
         YamlConfiguration yaml = new YamlConfiguration();
         for (Map.Entry<UUID, Owed> entry : owed.entrySet()) {
@@ -145,9 +166,13 @@ final class EventOwedStore {
                 yaml.set(path + ".commands", reward.rewards().commands());
             }
         }
+        return yaml.saveToString();
+    }
+
+    private void writeSerialized(String content) throws IOException {
         Files.createDirectories(file.getParent());
         // Same write as the snapshots: a crash during the save must not leave a half-written list of what is owed.
-        EventSnapshotStore.replaceFile(file, yaml.saveToString());
+        EventSnapshotStore.replaceFile(file, content);
     }
 
     /** What the player is owed, if anything. */

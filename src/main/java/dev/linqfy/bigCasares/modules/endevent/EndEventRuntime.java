@@ -2,6 +2,9 @@ package dev.linqfy.bigCasares.modules.endevent;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
+import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -38,6 +41,7 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -66,7 +70,6 @@ import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -179,6 +182,12 @@ public final class EndEventRuntime implements Listener {
 
     public void heartbeat() {
         Instant now = clock.instant();
+        for (UUID playerId : List.copyOf(escrow.keySet())) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player != null && !player.isDead()) {
+                restoreEscrow(player);
+            }
+        }
         handleSchedule(now);
         if (service.phase() == EndEventPhase.EGG_AVAILABLE || service.phase() == EndEventPhase.HUNT) {
             reconcileEgg();
@@ -400,7 +409,7 @@ public final class EndEventRuntime implements Listener {
         if (!hasEventEgg(player)) {
             ItemStack egg = new ItemStack(Material.DRAGON_EGG);
             tagEgg(egg);
-            player.getInventory().addItem(egg);
+            InventoryCore.addItem(player, egg);
         }
         Set<UUID> participants = eligiblePlayers();
         participants.add(player.getUniqueId());
@@ -480,11 +489,17 @@ public final class EndEventRuntime implements Listener {
         handleJoin(event.getPlayer());
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onAuthReady(AuthReadyEvent event) {
+        handleJoin(event.player());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         if (Bukkit.isStopping() || plugin.isReloadingPluginState()
-            || service.phase() != EndEventPhase.HUNT || !service.isSurvivor(player.getUniqueId())) {
+            || service.phase() != EndEventPhase.HUNT || !service.isSurvivor(player.getUniqueId())
+            || !AuthReadiness.ready(plugin, player)) {
             return;
         }
         List<ItemStack> inventory = snapshotInventory(player);
@@ -882,8 +897,20 @@ public final class EndEventRuntime implements Listener {
             return;
         }
         if (event.getEntity() instanceof ThrownPotion
-            || event.getEntity() instanceof Arrow arrow && arrow.getBasePotionType() != null) {
+            || event.getEntity() instanceof Arrow arrow
+                && (arrow.getBasePotionType() != null || arrow.hasCustomEffects())) {
             event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPotionEffect(EntityPotionEffectEvent event) {
+        if (event.getEntity() instanceof Player player && potionsLocked() && service.isSurvivor(player.getUniqueId())
+            && event.getNewEffect() != null) {
+            switch (event.getCause()) {
+                case ARROW, POTION_SPLASH, AREA_EFFECT_CLOUD -> event.setCancelled(true);
+                default -> { }
+            }
         }
     }
 
@@ -1592,6 +1619,9 @@ public final class EndEventRuntime implements Listener {
     }
 
     private void handleJoin(Player player) {
+        if (AuthReadiness.awaitingAuthentication(plugin, player)) {
+            return;
+        }
         restoreEscrow(player);
         if (service.phase() == EndEventPhase.COUNTDOWN
             || service.phase() == EndEventPhase.DELAYED_COUNTDOWN
@@ -1629,39 +1659,30 @@ public final class EndEventRuntime implements Listener {
 
     private List<ItemStack> snapshotInventory(Player player) {
         List<ItemStack> items = new ArrayList<>();
-        addItems(items, player.getInventory().getStorageContents());
-        addItems(items, player.getInventory().getArmorContents());
-        addItem(items, player.getInventory().getItemInOffHand());
-        addItem(items, player.getItemOnCursor());
+        for (ItemStack item : InventoryCore.snapshot(player)) {
+            if (item != null && !item.getType().isAir()) {
+                items.add(item);
+            }
+        }
+        ItemStack cursor = InventoryCore.cursor(player);
+        if (cursor != null && !cursor.getType().isAir()) {
+            items.add(cursor);
+        }
         return List.copyOf(items);
     }
 
-    private void addItems(List<ItemStack> target, ItemStack[] source) {
-        for (ItemStack item : source) {
-            addItem(target, item);
-        }
-    }
-
-    private void addItem(List<ItemStack> target, ItemStack item) {
-        if (item != null && item.getType() != Material.AIR) {
-            target.add(item.clone());
-        }
-    }
-
     private void clearInventory(Player player) {
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(new ItemStack[4]);
-        player.getInventory().setItemInOffHand(null);
-        player.setItemOnCursor(null);
+        InventoryCore.clear(player);
+        InventoryCore.setCursor(player, null);
     }
 
     private void restoreEscrow(Player player) {
-        List<ItemStack> items = escrow.remove(player.getUniqueId());
-        if (items == null) {
+        if (!escrow.containsKey(player.getUniqueId()) || !AuthReadiness.ready(plugin, player)) {
             return;
         }
+        List<ItemStack> items = escrow.remove(player.getUniqueId());
         for (ItemStack item : items) {
-            Map<Integer, ItemStack> overflow = player.getInventory().addItem(item.clone());
+            Map<Integer, ItemStack> overflow = InventoryCore.addItem(player, item);
             overflow.values().forEach(left -> dropTagged(player.getLocation(), left, player.getUniqueId()));
         }
         persistRuntime();
@@ -1779,25 +1800,24 @@ public final class EndEventRuntime implements Listener {
     }
 
     private boolean hasEventEgg(Player player) {
-        for (ItemStack item : player.getInventory().getStorageContents()) {
+        for (ItemStack item : InventoryCore.storage(player)) {
             if (isEventEgg(item)) {
                 return true;
             }
         }
-        return isEventEgg(player.getInventory().getItemInOffHand());
+        return isEventEgg(InventoryCore.offHand(player));
     }
 
     private void removeEventEgg(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] contents = inventory.getStorageContents();
+        ItemStack[] contents = InventoryCore.storage(player);
         for (int slot = 0; slot < contents.length; slot++) {
             if (isEventEgg(contents[slot])) {
                 contents[slot] = null;
             }
         }
-        inventory.setStorageContents(contents);
-        if (isEventEgg(inventory.getItemInOffHand())) {
-            inventory.setItemInOffHand(null);
+        InventoryCore.setStorage(player, contents);
+        if (isEventEgg(InventoryCore.offHand(player))) {
+            InventoryCore.setItemInOffHand(player, null);
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -48,7 +49,7 @@ final class NmsSniperScopeView implements SniperScopeView {
             if (access == null) {
                 access = new ReflectionAccess();
             }
-            ItemMeta original = player.getInventory().getItem(hand).getItemMeta();
+            ItemMeta original = InventoryCore.getItem(player, hand).getItemMeta();
             ItemStack proxy = new ItemStack(Material.SPYGLASS);
             ItemMeta meta = proxy.getItemMeta();
             meta.setItemModel(original.hasItemModel() ? original.getItemModel() : NamespacedKey.minecraft("crossbow"));
@@ -61,7 +62,7 @@ final class NmsSniperScopeView implements SniperScopeView {
             meta.setEnchantmentGlintOverride(true);
             meta.getPersistentDataContainer().set(PROXY, PersistentDataType.BYTE, (byte) 1);
             proxy.setItemMeta(meta);
-            int slot = hand == EquipmentSlot.OFF_HAND ? 40 : player.getInventory().getHeldItemSlot();
+            int slot = hand == EquipmentSlot.OFF_HAND ? 40 : InventoryCore.heldItemSlot(player);
             session = new Session(player, new SniperScopeInventory<>(slot, access.copyItem.invoke(null, proxy)));
             session.install();
             sessions.put(player.getUniqueId(), session);
@@ -107,7 +108,7 @@ final class NmsSniperScopeView implements SniperScopeView {
             player.clearActiveItem();
             access.using(player, EquipmentSlot.HAND, false);
             // Read the current slot after cancellation, never a stale saved copy.
-            Object actual = access.copyItem.invoke(null, player.getInventory().getItem(removed.inventory.slot()));
+            Object actual = access.copyItem.invoke(null, InventoryCore.getItem(player, removed.inventory.slot()));
             access.send(player, access.inventoryPacket.newInstance(removed.inventory.slot(), actual));
         } catch (ReflectiveOperationException | RuntimeException failure) {
             report(failure);

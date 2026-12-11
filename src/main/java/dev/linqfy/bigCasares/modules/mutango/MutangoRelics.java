@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -141,7 +142,7 @@ final class MutangoRelics implements Listener {
     boolean give(Player player) {
         boolean overflow = false;
         for (ItemStack item : List.of(boots(), cross())) {
-            for (ItemStack left : player.getInventory().addItem(item).values()) {
+            for (ItemStack left : InventoryCore.addItem(player, item).values()) {
                 overflow = true;
                 Item dropped = player.getWorld().dropItem(player.getLocation(), left, drop -> {
                     drop.setGlowing(true);
@@ -164,7 +165,7 @@ final class MutangoRelics implements Listener {
     /** Le entran los premios (las botas y la cruz, cada uno en un casillero libre del inventario) sin dejar nada en el piso. */
     boolean hasRoomFor(Player player, int sets) {
         int free = 0;
-        for (ItemStack slot : player.getInventory().getStorageContents()) {
+        for (ItemStack slot : InventoryCore.storage(player)) {
             if (slot == null || slot.getType().isAir()) {
                 free++;
             }
@@ -174,7 +175,7 @@ final class MutangoRelics implements Listener {
 
     /** Pone los premios en el inventario (hay que haber comprobado hasRoomFor: no deja nada en el piso). */
     void giveToInventory(Player player) {
-        player.getInventory().addItem(boots(), cross());
+        InventoryCore.addItem(player, boots(), cross());
         Location body = player.getLocation().add(0, 1, 0);
         player.getWorld().spawnParticle(Particle.DUST, body, 60, 0.8, 1.0, 0.8, 0, GOLD);
         player.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, body, 80, 0.6, 1.0, 0.6, 0.3);

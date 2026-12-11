@@ -18,15 +18,14 @@ class TombstoneItemLayoutTest {
 
     @Test
     void preservesStorageGapsThenArmorOffhandAndCursorSlots() {
-        ItemStack[] storage = new ItemStack[36];
-        storage[0] = new ItemStack(Material.STONE);
-        storage[8] = new ItemStack(Material.DIRT);
-        ItemStack[] armor = new ItemStack[4];
-        armor[2] = new ItemStack(Material.IRON_CHESTPLATE);
-        ItemStack offhand = new ItemStack(Material.SHIELD);
+        ItemStack[] numberedSlots = new ItemStack[41];
+        numberedSlots[0] = new ItemStack(Material.STONE);
+        numberedSlots[8] = new ItemStack(Material.DIRT);
+        numberedSlots[38] = new ItemStack(Material.IRON_CHESTPLATE);
+        numberedSlots[40] = new ItemStack(Material.SHIELD);
         ItemStack cursor = new ItemStack(Material.APPLE);
 
-        List<ItemStack> items = TombstoneItemLayout.snapshot(storage, armor, offhand, cursor);
+        List<ItemStack> items = TombstoneItemLayout.snapshot(numberedSlots, cursor);
 
         assertEquals(42, items.size());
         assertEquals(Material.STONE, items.get(0).getType());
@@ -35,6 +34,19 @@ class TombstoneItemLayoutTest {
         assertEquals(Material.IRON_CHESTPLATE, items.get(38).getType());
         assertEquals(Material.SHIELD, items.get(40).getType());
         assertEquals(Material.APPLE, items.get(41).getType());
+    }
+
+    @Test
+    void capturesAdditionalEquipmentAfterTheExistingCursorSlot() {
+        ItemStack[] numberedSlots = new ItemStack[43];
+        numberedSlots[41] = new ItemStack(Material.WOLF_ARMOR);
+        numberedSlots[42] = new ItemStack(Material.SADDLE);
+
+        List<ItemStack> items = TombstoneItemLayout.snapshot(numberedSlots, new ItemStack(Material.APPLE));
+
+        assertEquals(Material.APPLE, items.get(41).getType());
+        assertEquals(Material.WOLF_ARMOR, items.get(42).getType());
+        assertEquals(Material.SADDLE, items.get(43).getType());
     }
 
     private static final BiPredicate<ItemStack, ItemStack> SAME_TYPE = (a, b) -> a.getType() == b.getType();

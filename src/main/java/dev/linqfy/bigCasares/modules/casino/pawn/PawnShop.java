@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.casino.pawn;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.casino.Attraction;
 import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.CasinoFormat;
@@ -11,7 +13,6 @@ import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.EntityGroup;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
@@ -116,25 +117,33 @@ public final class PawnShop extends Attraction {
 
     private void open(Player player) {
         CasinoMenu menu = new CasinoMenu(3, "§6Casa de Empeños");
-        ItemStack hand = player.getInventory().getItemInMainHand();
-        long offer = pawn.offerFor(hand);
-        if (hand.getType().isAir()) {
-            menu.set(11, CasinoItems.button(Material.HOPPER, "§7Empeñar", "§7Agarrá en la mano lo que querés empeñar."), null);
-        } else if (offer <= 0) {
-            menu.set(11, CasinoItems.button(Material.BARRIER, "§cEso no lo compramos",
-                "§7El Turco lo mira y se ríe."), null);
+        if (pawn.storageFaulted()) {
+            menu.set(11, CasinoItems.button(Material.BARRIER, "§cEmpeños bloqueados",
+                "§7No se pudo guardar el registro. Avisá a un admin."), null);
+        } else if (pawn.hasPending(player.getUniqueId())) {
+            menu.set(11, CasinoItems.button(Material.BARRIER, "§cOperación pendiente",
+                "§7Tenés un empeño o retiro pendiente de confirmación o revisión."), null);
         } else {
-            ItemStack shown = hand.clone();
-            ItemMeta meta = shown.getItemMeta();
-            List<net.kyori.adventure.text.Component> lore = new ArrayList<>(meta.hasLore() && meta.lore() != null
-                ? meta.lore() : List.of());
-            lore.add(CasinoText.legacy("§6Te doy: §e" + context.chips(offer)));
-            lore.add(CasinoText.legacy("§7Lo rescatás por §f" + context.chips(Math.round(offer
-                * context.settings().pawn().redeemRatio())) + " §7en §f" + context.settings().pawn().holdHours() + " h"));
-            lore.add(CasinoText.legacy("§a§lClick para empeñar"));
-            meta.lore(lore);
-            shown.setItemMeta(meta);
-            menu.set(11, shown, (clicker, click) -> pawnHand(clicker));
+            ItemStack hand = InventoryCore.mainHand(player);
+            long offer = pawn.offerFor(hand);
+            if (hand.getType().isAir()) {
+                menu.set(11, CasinoItems.button(Material.HOPPER, "§7Empeñar", "§7Agarrá en la mano lo que querés empeñar."), null);
+            } else if (offer <= 0) {
+                menu.set(11, CasinoItems.button(Material.BARRIER, "§cEso no lo compramos",
+                    "§7El Turco lo mira y se ríe."), null);
+            } else {
+                ItemStack shown = hand.clone();
+                ItemMeta meta = shown.getItemMeta();
+                List<net.kyori.adventure.text.Component> lore = new ArrayList<>(meta.hasLore() && meta.lore() != null
+                    ? meta.lore() : List.of());
+                lore.add(CasinoText.legacy("§6Te doy: §e" + context.chips(offer)));
+                lore.add(CasinoText.legacy("§7Lo rescatás por §f" + context.chips(Math.round(offer
+                    * context.settings().pawn().redeemRatio())) + " §7en §f" + context.settings().pawn().holdHours() + " h"));
+                lore.add(CasinoText.legacy("§a§lClick para empeñar"));
+                meta.lore(lore);
+                shown.setItemMeta(meta);
+                menu.set(11, shown, (clicker, click) -> pawnHand(clicker));
+            }
         }
         List<PawnTicket> mine = pawn.pawnedBy(player.getUniqueId());
         menu.set(13, CasinoItems.button(Material.PAPER, "§eMis boletas (" + mine.size() + ")",
@@ -146,22 +155,15 @@ public final class PawnShop extends Attraction {
     }
 
     private void pawnHand(Player player) {
-        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (!AuthReadiness.requireReady(context.plugin(), player, pawn.custody())) {
+            return;
+        }
+        ItemStack hand = InventoryCore.mainHand(player).clone();
         if (hand.getType().isAir()) {
             return;
         }
-        ItemStack item = hand.clone();
-        try {
-            PawnTicket ticket = pawn.pawn(player.getUniqueId(), item);
-            player.getInventory().setItemInMainHand(null);
-            player.sendMessage("§6[El Turco] §fTomá " + context.chips(ticket.loan()) + ". Boleta §e#" + ticket.id()
-                + "§f. Rescatalo por " + context.chips(ticket.redeemPrice()) + " antes de "
-                + context.settings().pawn().holdHours() + " h.");
-            context.sound(player.getLocation(), Sound.BLOCK_CHAIN_PLACE, 0.8f, 1.2f);
-        } catch (IllegalStateException refused) {
-            player.sendMessage("§6[El Turco] §c" + refused.getMessage());
-        }
         player.closeInventory();
+        pawn.pawnAsync(context.plugin(), player, hand, context.settings().pawn().holdHours(), this::refreshShowcase);
     }
 
     private void openTickets(Player player) {
@@ -176,13 +178,11 @@ public final class PawnShop extends Attraction {
                 "§7Vence en: §f" + CasinoFormat.duration(ticket.expiresAtMillis() - pawn.now()),
                 "§a§lClick para rescatar"));
             menu.set(slot++, shown, (clicker, click) -> {
-                try {
-                    give(clicker, pawn.redeem(clicker.getUniqueId(), ticket.id()));
-                    clicker.sendMessage("§6[El Turco] §aRescataste tu " + ticket.itemName() + ".");
-                } catch (IllegalStateException refused) {
-                    clicker.sendMessage("§6[El Turco] §c" + refused.getMessage());
+                if (!AuthReadiness.requireReady(context.plugin(), clicker, pawn.custody())) {
+                    return;
                 }
-                openTickets(clicker);
+                clicker.closeInventory();
+                pawn.redeemAsync(context.plugin(), clicker, ticket.id(), null);
             });
         }
         menu.set(26, CasinoItems.button(Material.ARROW, "§7Volver"), (clicker, click) -> open(clicker));
@@ -202,15 +202,11 @@ public final class PawnShop extends Attraction {
                 ticket.owner() == null ? "§8Embargado por la AFIP" : "§8No lo rescataron a tiempo",
                 "§a§lClick para comprar"));
             menu.set(slot++, shown, (clicker, click) -> {
-                try {
-                    give(clicker, pawn.buy(clicker.getUniqueId(), ticket.id()));
-                    clicker.sendMessage("§6[El Turco] §aCompraste " + ticket.itemName() + " a precio de remate.");
-                    context.sound(clicker.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1f);
-                } catch (IllegalStateException refused) {
-                    clicker.sendMessage("§6[El Turco] §c" + refused.getMessage());
+                if (!AuthReadiness.requireReady(context.plugin(), clicker, pawn.custody())) {
+                    return;
                 }
-                refreshShowcase();
-                openShowcase(clicker);
+                clicker.closeInventory();
+                pawn.buyAsync(context.plugin(), clicker, ticket.id(), this::refreshShowcase);
             });
         }
         menu.set(53, CasinoItems.button(Material.ARROW, "§7Volver"), (clicker, click) -> open(clicker));
@@ -232,10 +228,5 @@ public final class PawnShop extends Attraction {
         meta.lore(lore);
         shown.setItemMeta(meta);
         return shown;
-    }
-
-    private static void give(Player player, ItemStack item) {
-        player.getInventory().addItem(item).values()
-            .forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
     }
 }

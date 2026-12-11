@@ -4,6 +4,7 @@ import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -19,7 +20,6 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
@@ -117,11 +117,10 @@ final class SiftiteRecovery implements Listener {
             return;
         }
         SiftiteKeep.remove(drops, SiftiteRecovery::isSiftite);
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] contents = inventory.getContents();
+        ItemStack[] contents = InventoryCore.snapshot(player);
         for (int slot = 0; slot < contents.length; slot++) {
             if (isSiftite(contents[slot])) {
-                inventory.setItem(slot, null);
+                InventoryCore.setItem(player, slot, null);
             }
         }
         plugin.getLogger().info(PREFIX + "Kept " + kept.size() + " Siftite stack(s) of " + player.getName()
@@ -350,7 +349,7 @@ final class SiftiteRecovery implements Listener {
         /** Puts what fits in the inventory; true when nothing is left. */
         private boolean deliver(Player owner) {
             int before = stack.getAmount();
-            Map<Integer, ItemStack> leftover = owner.getInventory().addItem(stack.clone());
+            Map<Integer, ItemStack> leftover = InventoryCore.addItem(owner, stack);
             ItemStack rest = null;
             for (ItemStack part : leftover.values()) {
                 if (rest == null) {
@@ -383,7 +382,7 @@ final class SiftiteRecovery implements Listener {
 
     /** Whether any inventory slot is empty or holds a stack {@code incoming} still fits on. */
     private static boolean canFitAny(Player owner, ItemStack incoming) {
-        for (ItemStack existing : owner.getInventory().getStorageContents()) {
+        for (ItemStack existing : InventoryCore.storage(owner)) {
             if (existing == null || existing.getType().isAir()) {
                 return true;
             }

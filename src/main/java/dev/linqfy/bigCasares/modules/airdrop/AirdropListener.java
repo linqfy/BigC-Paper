@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.airdrop;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -8,7 +9,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.Sound;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
@@ -71,7 +71,7 @@ public final class AirdropListener implements Listener {
         List<AirdropReward> loot = service.getLootForCurrent();
         List<ItemStack> rewards = rewardFactory.createAll(loot);
         if (!AirdropInventoryCapacity.canFit(
-            player.getInventory().getStorageContents(), rewards, player.getInventory().getMaxStackSize())) {
+            InventoryCore.storage(player), rewards, player.getInventory().getMaxStackSize())) {
             player.sendActionBar("§cLiberá espacio en tu inventario para reclamar este Airdrop.");
             player.playSound(player.getLocation(), Sound.BLOCK_CHEST_CLOSE, 0.8f, 0.8f);
             return;
@@ -112,9 +112,8 @@ public final class AirdropListener implements Listener {
     }
 
     private void fillPlayerInventory(Player player, List<ItemStack> rewards) {
-        Inventory inv = player.getInventory();
         for (ItemStack reward : rewards) {
-            if (!inv.addItem(reward).isEmpty()) {
+            if (!InventoryCore.addItem(player, reward).isEmpty()) {
                 throw new IllegalStateException("Airdrop inventory capacity changed during claim");
             }
         }

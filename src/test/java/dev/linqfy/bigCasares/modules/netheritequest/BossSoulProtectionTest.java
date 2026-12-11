@@ -237,6 +237,10 @@ class BossSoulProtectionTest {
                     storage = (ItemStack[]) args[0];
                     yield null;
                 }
+                case "setItem" -> {
+                    storage[(int) args[0]] = (ItemStack) args[1];
+                    yield null;
+                }
                 case "getItemInMainHand" -> mainHand;
                 case "getItemInOffHand" -> offhand;
                 case "setItemInOffHand" -> {

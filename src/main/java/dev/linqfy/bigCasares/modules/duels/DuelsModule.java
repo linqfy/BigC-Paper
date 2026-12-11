@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.duels;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -59,6 +60,11 @@ public final class DuelsModule implements PluginModule {
         if (escrow.needsReconciliation()) {
             plugin.getLogger().severe("[Duelos] Hay transacciones de apuesta inciertas en duels/escrow.properties; requieren conciliación manual. Las apuestas quedan deshabilitadas.");
         }
+        BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        AsyncPersistence persistence = registrations.ownCloseable(
+            "duels-persistence",
+            new AsyncPersistence("bigcasares-duels-io")
+        );
         DuelService service = new DuelService(
             plugin.getServer(),
             plugin.getLogger(),
@@ -67,9 +73,10 @@ public final class DuelsModule implements PluginModule {
             new DuelStateStore(new File(plugin.getDataFolder(), "duels/saved"), plugin.getServer(), plugin.getLogger()),
             escrow,
             new DuelKitItems(plugin.getLogger()),
-            System::currentTimeMillis
+            System::currentTimeMillis,
+            persistence,
+            AsyncPersistence.mainThread(plugin, scope)
         );
-        BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         var services = plugin.getServer().getServicesManager();
         services.register(InventoryCustody.class, service, plugin, ServicePriority.Normal);
         try {

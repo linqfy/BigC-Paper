@@ -21,10 +21,14 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -46,6 +50,8 @@ public final class PremiumVerifierServer implements AutoCloseable {
     static final int CONFIG_TRANSFER = 0x0B;
     private static final int MAX_CONNECTIONS = 32;
     private static final int MAX_ATTEMPTS_PER_MINUTE = 10;
+    private static final int MAX_TRACKED_ADDRESSES = 4096;
+    private static final int CONNECTION_DEADLINE_SECONDS = 15;
 
     private final InetSocketAddress bindAddress;
     private final MojangSessionClient sessions;
@@ -53,7 +59,13 @@ public final class PremiumVerifierServer implements AutoCloseable {
     private final Logger logger;
     private final SecureRandom random = new SecureRandom();
     private final Semaphore connections = new Semaphore(MAX_CONNECTIONS);
-    private final Map<InetAddress, Deque<Long>> attempts = new ConcurrentHashMap<>();
+    private final Map<InetAddress, Deque<Long>> attempts = new LinkedHashMap<>(16, 0.75f, true);
+    private final Set<Socket> activeClients = ConcurrentHashMap.newKeySet();
+    private final ScheduledThreadPoolExecutor deadlines = new ScheduledThreadPoolExecutor(1, task -> {
+        Thread thread = new Thread(task, "BigCasares-premium-deadline");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final KeyPair keyPair;
     private volatile ServerSocket socket;
     private volatile boolean closed;
@@ -64,6 +76,7 @@ public final class PremiumVerifierServer implements AutoCloseable {
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.verdict = Objects.requireNonNull(verdict, "verdict");
         this.logger = Objects.requireNonNull(logger, "logger");
+        deadlines.setRemoveOnCancelPolicy(true);
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(1024, random);
@@ -92,8 +105,13 @@ public final class PremiumVerifierServer implements AutoCloseable {
     public void close() throws IOException {
         closed = true;
         ServerSocket server = socket;
-        if (server != null) {
-            server.close();
+        try {
+            if (server != null) {
+                server.close();
+            }
+        } finally {
+            activeClients.forEach(PremiumVerifierServer::closeQuietly);
+            deadlines.shutdownNow();
         }
     }
 
@@ -113,17 +131,35 @@ public final class PremiumVerifierServer implements AutoCloseable {
                 closeQuietly(client);
                 continue;
             }
+            activeClients.add(client);
+            if (closed) {
+                activeClients.remove(client);
+                closeQuietly(client);
+                connections.release();
+                return;
+            }
             Thread.ofVirtual().name("BigCasares-premium-login").start(() -> {
                 try (client) {
-                    handle(client);
+                    if (!closed) {
+                        var deadline = deadlines.schedule(() -> closeQuietly(client), CONNECTION_DEADLINE_SECONDS,
+                            TimeUnit.SECONDS);
+                        try {
+                            handle(client);
+                        } finally {
+                            deadline.cancel(false);
+                        }
+                    }
                 } catch (IOException | GeneralSecurityException | InterruptedException ex) {
                     if (ex instanceof InterruptedException) {
                         Thread.currentThread().interrupt();
                     }
                     logger.fine("Premium verification aborted: " + ex);
                 } catch (RuntimeException ex) {
-                    logger.log(Level.WARNING, "Premium verification failed unexpectedly", ex);
+                    if (!closed) {
+                        logger.log(Level.WARNING, "Premium verification failed unexpectedly", ex);
+                    }
                 } finally {
+                    activeClients.remove(client);
                     connections.release();
                 }
             });
@@ -149,17 +185,15 @@ public final class PremiumVerifierServer implements AutoCloseable {
     private boolean allowAttempt(InetAddress address) {
         long now = System.currentTimeMillis();
         Deque<Long> recent = attempts.computeIfAbsent(address, ignored -> new ArrayDeque<>());
-        synchronized (recent) {
-            while (!recent.isEmpty() && now - recent.peekFirst() > 60_000L) {
-                recent.pollFirst();
-            }
-            if (recent.size() >= MAX_ATTEMPTS_PER_MINUTE) {
-                return false;
-            }
-            recent.addLast(now);
+        recent.removeIf(attempt -> now - attempt > 60_000L);
+        if (recent.size() >= MAX_ATTEMPTS_PER_MINUTE) {
+            return false;
         }
-        if (attempts.size() > 4096) {
-            attempts.clear();
+        recent.addLast(now);
+        if (attempts.size() > MAX_TRACKED_ADDRESSES) {
+            var keys = attempts.keySet().iterator();
+            keys.next();
+            keys.remove();
         }
         return true;
     }

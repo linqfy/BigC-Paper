@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.items.catalog;
 
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -98,7 +99,7 @@ public final class OnlineItemReconciler implements Runnable {
     }
 
     private void reconcile(InventorySlot slot, CustomItemCatalog activeCandidate) {
-        ItemStack stack = slot.inventory().getItem(slot.slot());
+        ItemStack stack = InventoryCore.getItem(slot.inventory(), slot.slot());
         if (stack == null || !stack.hasItemMeta()) {
             return;
         }
@@ -111,8 +112,12 @@ public final class OnlineItemReconciler implements Runnable {
         switch (decision) {
             case REFRESH -> refresh(stack, activeCandidate.require(logicalId.orElseThrow()));
             case MARK_LEGACY -> markLegacy(stack, logicalId.orElseThrow());
-            case IGNORE -> ignored++;
+            case IGNORE -> {
+                ignored++;
+                return;
+            }
         }
+        InventoryCore.setItem(slot.inventory(), slot.slot(), stack);
     }
 
     private Optional<String> resolveLogicalId(ItemStack stack) {

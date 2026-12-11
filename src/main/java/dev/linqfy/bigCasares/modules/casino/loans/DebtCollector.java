@@ -1,5 +1,9 @@
 package dev.linqfy.bigCasares.modules.casino.loans;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.InventoryPayloadLimit;
+import dev.linqfy.bigCasares.module.runtime.ItemTransferPolicy;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
@@ -14,11 +18,9 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.Container;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.util.Vector;
@@ -63,7 +65,7 @@ public final class DebtCollector {
             for (Loan loan : loans.loans()) {
                 Player debtor = Bukkit.getPlayer(loan.debtor());
                 if (debtor != null && !agents.containsKey(loan.debtor()) && loans.overdue(loan.debtor())
-                    && !debtor.isDead()) {
+                    && !debtor.isDead() && AuthReadiness.ready(context.plugin(), debtor)) {
                     dispatch(debtor);
                 }
             }
@@ -135,7 +137,7 @@ public final class DebtCollector {
             agents.remove(agent.debtor);
             return;
         }
-        if (debtor == null) {
+        if (debtor == null || !AuthReadiness.ready(context.plugin(), debtor)) {
             dismiss(agent, null);
             return;
         }
@@ -198,6 +200,9 @@ public final class DebtCollector {
     }
 
     private void seize(Agent agent, Player debtor) {
+        if (!AuthReadiness.ready(context.plugin(), debtor)) {
+            return;
+        }
         UUID id = debtor.getUniqueId();
         long before = loans.balance(id);
         long cash = loans.repayFromBalance(id, before);
@@ -206,63 +211,28 @@ public final class DebtCollector {
         agent.npc.swingMainHand();
         context.sound(debtor.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
 
-        Inventory inventory = debtor.getInventory();
-        for (int slot = 0; slot < inventory.getSize() && loans.balance(id) > 0; slot++) {
-            ItemStack item = inventory.getItem(slot);
-            if (!isTool(item)) {
+        for (int slot = 0; slot < InventoryCore.size(debtor) && loans.balance(id) > 0; slot++) {
+            ItemStack item = InventoryCore.getItem(debtor, slot);
+            if (!isTool(item) || !ItemTransferPolicy.canTrade(item)) {
                 continue;
             }
             long value = context.services().appraise(item);
             if (value <= 0) {
                 continue;
             }
-            inventory.setItem(slot, null);
-            context.services().consign(item, value);
+            if (item.serializeAsBytes().length > InventoryPayloadLimit.ITEM_BYTES) {
+                continue;
+            }
+            try {
+                context.services().consign(item, value);
+            } catch (IllegalStateException storageBlocked) {
+                context.plugin().getLogger().warning("[Casino] Could not persist seized pawn item for "
+                    + id + ": " + storageBlocked.getMessage());
+                break;
+            }
+            InventoryCore.setItem(debtor, slot, null);
             goods += loans.credit(id, Math.max(1, Math.round(value * SEIZURE_CREDIT)));
             items++;
-        }
-
-        int bustedChests = 0;
-        if (loans.balance(id) > 0 && loans.settings().seizeChests()) {
-            double radius = loans.settings().chestRadius();
-            for (LoanService.ChestRef ref : loans.chests(id)) {
-                if (loans.balance(id) <= 0) {
-                    break;
-                }
-                Location location = ref.location();
-                if (location == null || location.getWorld() != debtor.getWorld()
-                    || location.distanceSquared(debtor.getLocation()) > radius * radius
-                    || !location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
-                    continue;
-                }
-                Block block = location.getBlock();
-                if (!(block.getState() instanceof Container container)) {
-                    continue;
-                }
-                Inventory chest = container.getInventory();
-                boolean took = false;
-                for (int slot = 0; slot < chest.getSize() && loans.balance(id) > 0; slot++) {
-                    ItemStack item = chest.getItem(slot);
-                    long value = item == null ? 0 : context.services().appraise(item);
-                    if (value <= 0) {
-                        continue;
-                    }
-                    chest.setItem(slot, null);
-                    context.services().consign(item, value);
-                    goods += loans.credit(id, Math.max(1, Math.round(value * SEIZURE_CREDIT)));
-                    items++;
-                    took = true;
-                }
-                if (took) {
-                    bustedChests++;
-                    World world = location.getWorld();
-                    Location centre = location.clone().add(0.5, 0.6, 0.5);
-                    world.spawnParticle(Particle.EXPLOSION, centre, 1);
-                    world.spawnParticle(Particle.BLOCK, centre, 30, 0.3, 0.3, 0.3, block.getBlockData());
-                    world.playSound(centre, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.3f);
-                    world.playSound(centre, Sound.BLOCK_CHEST_OPEN, 1f, 0.5f);
-                }
-            }
         }
 
         long after = loans.balance(id);
@@ -273,9 +243,6 @@ public final class DebtCollector {
         if (items > 0) {
             report.append(cash > 0 ? "," : "").append(" §e").append(items).append(" §fítems (")
                 .append(context.chips(goods)).append(")");
-        }
-        if (bustedChests > 0) {
-            report.append(" §fde §c").append(bustedChests).append(" §fcofre(s) reventado(s)");
         }
         if (cash == 0 && items == 0) {
             report.append(" §7no tiene nada que valga la pena. Volveré.");

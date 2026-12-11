@@ -9,6 +9,7 @@ import dev.linqfy.bigCasares.dimension.persistence.DimensionDataStore.StoredPort
 import dev.linqfy.bigCasares.dimension.travel.PortalDefinition;
 import dev.linqfy.bigCasares.dimension.travel.PortalShape;
 import dev.linqfy.bigCasares.dimension.travel.TravelResult;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -21,6 +22,7 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -168,7 +170,11 @@ final class PortalService {
                 }
                 build(clicked.getWorld(), shape.get(), portal, definition.key(), "portal-" + UUID.randomUUID(), null);
                 if (portal.consumeActivationItem() && player.getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                    held.setAmount(held.getAmount() - 1);
+                    InventoryCore.editItem(player, EquipmentSlot.HAND, hand -> {
+                        if (hand != null && hand.isSimilar(held)) {
+                            hand.setAmount(hand.getAmount() - 1);
+                        }
+                    });
                 }
                 clicked.getWorld().playSound(clicked.getLocation(), org.bukkit.Sound.BLOCK_END_PORTAL_SPAWN, 0.8F, 1.2F);
                 return true;

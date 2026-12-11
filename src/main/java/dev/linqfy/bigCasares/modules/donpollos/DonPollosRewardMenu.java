@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -199,7 +200,7 @@ final class DonPollosRewardMenu implements Listener {
         for (Material material : chosen) {
             prizes.add(new ItemStack(material, DonPollosReward.AMOUNT_PER_CHOICE));
         }
-        for (ItemStack leftover : player.getInventory().addItem(prizes.toArray(ItemStack[]::new)).values()) {
+        for (ItemStack leftover : InventoryCore.addItem(player, prizes.toArray(ItemStack[]::new)).values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), leftover);
         }
         choices.remove(player.getUniqueId());

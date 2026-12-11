@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.items.CustomItem;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -71,7 +72,7 @@ public final class CustomArrowLimitListener implements Listener {
     private void enforce(Player player, CustomItem item) {
         int overflow = Math.max(0, count(player, item) - maximum(item));
         if (overflow == 0) return;
-        ItemStack[] contents = player.getInventory().getStorageContents();
+        ItemStack[] contents = InventoryCore.storage(player);
         for (int slot = contents.length - 1; slot >= 0 && overflow > 0; slot--) {
             ItemStack stack = contents[slot];
             if (!item.matches(stack)) continue;
@@ -81,7 +82,7 @@ public final class CustomArrowLimitListener implements Listener {
             overflow -= removed;
             player.getWorld().dropItemNaturally(player.getLocation(), item.createItemStack(removed));
         }
-        player.getInventory().setStorageContents(contents);
+        InventoryCore.setStorage(player, contents);
     }
 
     private CustomItem limitedItem(ItemStack stack) {
@@ -96,7 +97,7 @@ public final class CustomArrowLimitListener implements Listener {
 
     private int count(Player player, CustomItem item) {
         int total = 0;
-        for (ItemStack stack : player.getInventory().getContents()) {
+        for (ItemStack stack : InventoryCore.snapshot(player)) {
             if (item.matches(stack)) total += stack.getAmount();
         }
         return total;

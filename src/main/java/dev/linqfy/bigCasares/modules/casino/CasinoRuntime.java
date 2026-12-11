@@ -1,5 +1,10 @@
 package dev.linqfy.bigCasares.modules.casino;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
+import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.casino.bar.CasinoBar;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkEffects;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkItems;
@@ -32,6 +37,7 @@ import org.bukkit.plugin.Plugin;
 import java.io.File;
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -40,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
 
@@ -58,6 +65,8 @@ public final class CasinoRuntime {
     private final List<Installation> installations = new ArrayList<>();
     private final Map<String, Attraction> attractions = new LinkedHashMap<>();
     private final Set<String> tickets = new HashSet<>();
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
     private final LoanService loans;
     private final PawnService pawn;
     private final DebtCollector collector;
@@ -68,10 +77,16 @@ public final class CasinoRuntime {
     private final java.util.ArrayDeque<Runnable> buildQueue = new java.util.ArrayDeque<>();
 
     public CasinoRuntime(Plugin plugin, CasinoSettings settings, CasinoBank bank) {
+        this(plugin, settings, bank, null);
+    }
+
+    public CasinoRuntime(Plugin plugin, CasinoSettings settings, CasinoBank bank, RuntimeRegistrationScope scope) {
         this.plugin = plugin;
         this.folder = new File(plugin.getDataFolder(), "casino");
         this.keys = new CasinoKeys(plugin);
         this.kit = new DisplayKit(plugin, keys);
+        this.persistence = new AsyncPersistence("bigcasares-casino-io");
+        this.mainThread = AsyncPersistence.mainThread(plugin, scope);
         RandomGenerator random = new SecureRandom();
         File stateFile = new File(folder, "state.yml");
         double savedJackpot = YamlConfiguration.loadConfiguration(stateFile).getDouble("jackpot", 0);
@@ -82,7 +97,7 @@ public final class CasinoRuntime {
             plugin.getLogger().warning("[Casino] Refunded " + refunded + " bet(s) left in play by the last shutdown.");
         }
         this.pawn = new PawnService(settings.pawn(), bank, new File(folder, "pawn.yml"), plugin.getLogger(),
-            System::currentTimeMillis);
+            System::currentTimeMillis, persistence, mainThread);
         this.context = new CasinoContext(plugin, settings, bank, escrow, kit, router, keys, random, jackpot,
             this::saveState, pawn, System::currentTimeMillis);
         this.loans = new LoanService(settings.loans(), bank, new File(folder, "loans.yml"), plugin.getLogger(),
@@ -90,7 +105,7 @@ public final class CasinoRuntime {
         this.collector = new DebtCollector(context, loans);
         this.drinks = new DrinkItems(keys);
         this.drinkEffects = new DrinkEffects(kit, keys, random);
-        this.stash = new InventoryStash(new File(folder, "stash"), plugin.getLogger());
+        this.stash = new InventoryStash(new File(folder, "stash"), plugin.getLogger(), persistence, mainThread);
         this.installationStore = new InstallationStore(new File(folder, "installations.yml"), plugin.getLogger());
     }
 
@@ -125,13 +140,16 @@ public final class CasinoRuntime {
 
     public void stop() {
         buildQueue.clear();
+        pawn.beginShutdown();
+        persistence.drain(Duration.ofSeconds(10));
+        stash.releaseTransientHolds();
         for (String id : List.copyOf(attractions.keySet())) {
             close(id);
         }
         collector.dismissAll();
         drinkEffects.shutdown();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (stash.has(player.getUniqueId())) {
+            if (!AuthReadiness.awaitingAuthentication(plugin, player) && stash.has(player.getUniqueId())) {
                 stash.restore(player);
             }
         }
@@ -142,6 +160,7 @@ public final class CasinoRuntime {
         router.clear();
         loans.save();
         saveState();
+        persistence.close();
     }
 
     public Installation place(AttractionType type, Location location, String variant) {
@@ -248,19 +267,43 @@ public final class CasinoRuntime {
         return jackpot;
     }
 
+    public PawnService pawn() {
+        return pawn;
+    }
+
     public List<Attraction> attractions() {
         return List.copyOf(attractions.values());
     }
 
-    /** Gives back what a crash may have left behind: a fight-pit inventory and hidden items. */
+    InventoryCustody inventoryCustody() {
+        return playerId -> stash.ownsInventory(playerId) || pawn.ownsInventory(playerId);
+    }
+
+    void releaseInventoryCustody(Player player) {
+        stash.releaseCustody(player.getUniqueId());
+    }
+
+    /** Gives back what a crash may have left behind: fight-pit stash, pawn items, and hidden items. */
     public void recover(Player player) {
-        if (stash.has(player.getUniqueId())) {
-            Location back = stash.restore(player);
-            if (back != null && back.getWorld() != null) {
-                player.teleport(back);
-            }
-            player.sendMessage("§7[Casino] Te devolvimos lo que tenías guardado en el foso.");
+        if (AuthReadiness.awaitingAuthentication(plugin, player)) {
+            return;
         }
+        if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), inventoryCustody())) {
+            return;
+        }
+        if (stash.has(player.getUniqueId())) {
+            stash.restoreAsync(player, null).thenAcceptAsync(restored -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (restored == null) {
+                    player.sendMessage("§c[Casino] No se pudo recuperar tu inventario del foso.");
+                    return;
+                }
+                player.sendMessage("§7[Casino] Te devolvimos lo que tenías guardado en el foso.");
+            }, mainThread);
+        }
+        pawn.recover(plugin, player, context.settings().pawn().holdHours());
         drinkEffects.restoreInventory(player);
     }
 
@@ -293,7 +336,7 @@ public final class CasinoRuntime {
             case POKER -> new PokerTable(context, installation, frame);
             case ROULETTE -> new RouletteTable(context, installation, frame);
             case SLOT -> new SlotMachine(context, installation, frame);
-            case FIGHT_PIT -> new FightPit(context, installation, frame, stash);
+            case FIGHT_PIT -> new FightPit(context, installation, frame, stash, mainThread);
             case LOAN_SHARK -> new LoanShark(context, installation, frame, loans);
             case PAWN_SHOP -> new PawnShop(context, installation, frame, pawn);
             case BAR -> new CasinoBar(context, installation, frame, drinks);

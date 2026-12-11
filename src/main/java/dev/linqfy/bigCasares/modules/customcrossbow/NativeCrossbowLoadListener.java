@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -60,11 +61,11 @@ public final class NativeCrossbowLoadListener implements Listener {
     }
 
     private ItemStack selectedProjectile(Player player) {
-        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack offhand = InventoryCore.offHand(player);
         if (isAmmunition(offhand)) {
             return offhand;
         }
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
+        for (ItemStack stack : InventoryCore.storage(player)) {
             if (isAmmunition(stack)) {
                 return stack;
             }
@@ -91,7 +92,7 @@ public final class NativeCrossbowLoadListener implements Listener {
 
     private int countLoaded(Player player, CustomCrossbowChargeType type) {
         int count = 0;
-        for (ItemStack stack : player.getInventory().getContents()) {
+        for (ItemStack stack : InventoryCore.snapshot(player)) {
             if (isLoadedWith(stack, type)) {
                 count++;
             }

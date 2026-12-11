@@ -145,7 +145,8 @@ final class DuelListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
-        if (!service.inArena(player) || player.hasPermission(BYPASS_PERMISSION)) {
+        if ((!service.inArena(player) && !service.ownsInventory(player.getUniqueId()))
+            || player.hasPermission(BYPASS_PERMISSION)) {
             return;
         }
         String message = event.getMessage();

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
 import net.kyori.adventure.key.Key;
@@ -76,17 +77,17 @@ public final class DreamFilter implements Listener {
         if (Bedrock.is(player)) {
             return; // Bedrock no soporta el overlay de camara
         }
-        if (isFilter(player.getInventory().getHelmet())) {
+        if (isFilter(InventoryCore.helmet(player))) {
             return;
         }
-        ItemStack helmet = player.getInventory().getHelmet();
+        ItemStack helmet = InventoryCore.helmet(player);
         boolean wearing = helmet != null && !helmet.getType().isAir();
         PersistentDataContainer pdc = player.getPersistentDataContainer();
         if (pdc.has(SAVED_HELMET, PersistentDataType.BYTE_ARRAY)) {
             // ya hay un casco guardado (murio y reaparecio dentro del Sueño): ese no se pisa. Si ademas trae otro
             // puesto, va al inventario
             if (wearing) {
-                player.getInventory().setHelmet(null);
+                InventoryCore.setHelmet(player, null);
                 giveBack(player, helmet);
             }
         } else {
@@ -95,7 +96,7 @@ public final class DreamFilter implements Listener {
                 missHelmet(player);
             }
         }
-        player.getInventory().setHelmet(filter());
+        InventoryCore.setHelmet(player, filter());
     }
 
     /** Entro con casco y ya no lo siente: lo dice en tres frases, una atras de la otra. */
@@ -107,7 +108,7 @@ public final class DreamFilter implements Listener {
             CaiChetRuntime.tasks().later(() -> {
                 // solo si sigue adentro y con el filtro puesto (si ya salio, el casco volvio)
                 if (player.isOnline() && DreamWorld.isDream(player.getWorld())
-                        && isFilter(player.getInventory().getHelmet())) {
+                        && isFilter(InventoryCore.helmet(player))) {
                     player.showTitle(Title.title(Component.empty(), line, times));
                 }
             }, HELMET_FIRST_LINE_TICKS + i * HELMET_LINE_TICKS);
@@ -117,7 +118,7 @@ public final class DreamFilter implements Listener {
     static void unequip(Player player) {
         resetBedrockTime(player); // al apagar el plugin o salir del Sueño
         PersistentDataContainer pdc = player.getPersistentDataContainer();
-        if (!isFilter(player.getInventory().getHelmet()) && !pdc.has(SAVED_HELMET, PersistentDataType.BYTE_ARRAY)) {
+        if (!isFilter(InventoryCore.helmet(player)) && !pdc.has(SAVED_HELMET, PersistentDataType.BYTE_ARRAY)) {
             return;
         }
         byte[] saved = pdc.get(SAVED_HELMET, PersistentDataType.BYTE_ARRAY);
@@ -130,13 +131,13 @@ public final class DreamFilter implements Listener {
             }
         }
         // si de alguna forma se puso otro casco encima del filtro, ese no se pierde: va al inventario
-        ItemStack worn = player.getInventory().getHelmet();
+        ItemStack worn = InventoryCore.helmet(player);
         if (helmet != null && worn != null && !worn.getType().isAir() && !isFilter(worn)) {
-            player.getInventory().setHelmet(null);
+            InventoryCore.setHelmet(player, null);
             giveBack(player, worn);
         }
-        if (isFilter(player.getInventory().getHelmet()) || helmet != null) {
-            player.getInventory().setHelmet(helmet);
+        if (isFilter(InventoryCore.helmet(player)) || helmet != null) {
+            InventoryCore.setHelmet(player, helmet);
         }
         removeStray(player);
         pdc.remove(SAVED_HELMET);
@@ -144,22 +145,22 @@ public final class DreamFilter implements Listener {
 
     /** Saca cualquier filtro que haya quedado fuera de la cabeza (en la mano, el inventario o el cursor). */
     private static void removeStray(Player player) {
-        ItemStack[] contents = player.getInventory().getStorageContents();
+        ItemStack[] contents = InventoryCore.storage(player);
         for (int i = 0; i < contents.length; i++) {
             if (isFilter(contents[i])) {
-                player.getInventory().setItem(i, null);
+                InventoryCore.setItem(player, i, null);
             }
         }
-        if (isFilter(player.getInventory().getItemInOffHand())) {
-            player.getInventory().setItemInOffHand(null);
+        if (isFilter(InventoryCore.offHand(player))) {
+            InventoryCore.setItemInOffHand(player, null);
         }
-        if (isFilter(player.getItemOnCursor())) {
-            player.setItemOnCursor(null);
+        if (isFilter(InventoryCore.cursor(player))) {
+            InventoryCore.setCursor(player, null);
         }
     }
 
     private static void giveBack(Player player, ItemStack item) {
-        player.getInventory().addItem(item).values()
+        InventoryCore.addItem(player, item).values()
                 .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
     }
 
@@ -173,7 +174,7 @@ public final class DreamFilter implements Listener {
             return;
         }
         ItemStack item = event.getItem();
-        if (item == null || isFilter(item) || !isFilter(event.getPlayer().getInventory().getHelmet())) {
+        if (item == null || isFilter(item) || !isFilter(InventoryCore.helmet(event.getPlayer()))) {
             return;
         }
         Equippable equippable = item.getData(DataComponentTypes.EQUIPPABLE);
@@ -238,8 +239,8 @@ public final class DreamFilter implements Listener {
         PersistentDataContainer pdc = player.getPersistentDataContainer();
         byte[] saved = pdc.get(SAVED_HELMET, PersistentDataType.BYTE_ARRAY);
         pdc.remove(SAVED_HELMET);
-        if (isFilter(player.getInventory().getHelmet())) {
-            player.getInventory().setHelmet(null);
+        if (isFilter(InventoryCore.helmet(player))) {
+            InventoryCore.setHelmet(player, null);
         }
         removeStray(player);
         if (saved == null || saved.length == 0) {
@@ -252,7 +253,7 @@ public final class DreamFilter implements Listener {
             return; // casco que ya no se puede leer
         }
         // vuelve siempre a la cabeza: si el totem o la tumba conservan el inventario, el casco va con el resto
-        player.getInventory().setHelmet(helmet);
+        InventoryCore.setHelmet(player, helmet);
         // como en vanilla, la maldicion de desaparicion no deja caer el casco (el inventario se vacia despues)
         if (!event.getKeepInventory() && !helmet.containsEnchantment(Enchantment.VANISHING_CURSE)) {
             event.getDrops().add(helmet.clone());

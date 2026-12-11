@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -262,17 +263,13 @@ final class MutangoRewards implements Listener {
             @Override
             public void begin() {
                 winsBefore = wins(player);
-                ItemStack[] contents = player.getInventory().getStorageContents();
-                storageBefore = new ItemStack[contents.length];
-                for (int i = 0; i < contents.length; i++) {
-                    storageBefore[i] = contents[i] == null ? null : contents[i].clone();
-                }
+                storageBefore = InventoryCore.storage(player);
             }
 
             @Override
             public void rollback() {
                 player.getPersistentDataContainer().set(keys.wins, PersistentDataType.INTEGER, winsBefore);
-                player.getInventory().setStorageContents(storageBefore);
+                InventoryCore.setStorage(player, storageBefore);
             }
 
             @Override

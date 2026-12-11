@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -79,34 +80,25 @@ public final class EchoArrowConversionListener implements Listener {
     }
 
     public void reconcile(Player player) {
-        ItemStack[] storage = player.getInventory().getStorageContents();
+        ItemStack[] storage = InventoryCore.storage(player);
         int current = count(player);
-        boolean changed = false;
         for (int index = 0; index < storage.length; index++) {
             ItemStack stack = storage[index];
             if (stack == null || stack.getType() != Material.ECHO_SHARD || BossSoulItem.isSoul(stack)) {
                 continue;
             }
             int accepted = Math.min(stack.getAmount(), Math.max(0, maxArrows - current));
-            if (accepted > 0) {
-                storage[index] = echoArrow.createItemStack(accepted);
-                current += accepted;
-            } else {
-                storage[index] = null;
-            }
+            InventoryCore.setItem(player, index, accepted > 0 ? echoArrow.createItemStack(accepted) : null);
+            current += accepted;
             int overflow = stack.getAmount() - accepted;
             if (overflow > 0) {
                 player.getWorld().dropItemNaturally(player.getLocation(), echoArrow.createItemStack(overflow));
             }
-            changed = true;
         }
-        if (changed) {
-            player.getInventory().setStorageContents(storage);
-        }
-        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack offhand = InventoryCore.offHand(player);
         if (offhand.getType() == Material.ECHO_SHARD && !BossSoulItem.isSoul(offhand)) {
             int accepted = Math.min(offhand.getAmount(), Math.max(0, maxArrows - current));
-            player.getInventory().setItemInOffHand(accepted > 0 ? echoArrow.createItemStack(accepted) : null);
+            InventoryCore.setItemInOffHand(player, accepted > 0 ? echoArrow.createItemStack(accepted) : null);
             int overflow = offhand.getAmount() - accepted;
             if (overflow > 0) {
                 player.getWorld().dropItemNaturally(player.getLocation(), echoArrow.createItemStack(overflow));
@@ -120,7 +112,7 @@ public final class EchoArrowConversionListener implements Listener {
 
     private int count(Player player) {
         int total = 0;
-        for (ItemStack stack : player.getInventory().getContents()) {
+        for (ItemStack stack : InventoryCore.snapshot(player)) {
             if (echoArrow.matches(stack)) {
                 total += stack.getAmount();
             }

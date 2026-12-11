@@ -90,7 +90,8 @@ public final class DiscordIntegrationModule implements PluginModule {
             return;
         }
         linkService = new DiscordLinkService(plugin);
-        plugin.getCommand("linkeardiscord").setExecutor(new dev.linqfy.bigCasares.command.LinkDiscordCommand(linkService));
+        plugin.getCommand("linkeardiscord").setExecutor(new dev.linqfy.bigCasares.command.LinkDiscordCommand(
+            linkService, () -> plugin instanceof BigCasares bigCasares ? bigCasares.getAuthModule() : null));
         
         if (injectedGateway != null) {
             gateway = injectedGateway;

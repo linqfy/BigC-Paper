@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.humillacion;
 import dev.linqfy.bigCasares.modules.tombstone.TombstoneModule;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -49,7 +50,8 @@ final class HumillacionListener implements Listener {
             return;
         }
         // Where the tombstone would not capture a death (e.g. the End event) the hit kills normally.
-        if (!tombstones.capturesDeathOf(victim.getUniqueId())) return;
+        if (!tombstones.capturesDeathOf(victim.getUniqueId())
+            || Boolean.TRUE.equals(victim.getWorld().getGameRuleValue(GameRules.KEEP_INVENTORY))) return;
         Location beside = besideLocation(victim);
         // Nothing to strip (or tombstones are off): let the hit kill instead of making the victim immortal.
         if (!tombstones.bury(victim, beside)) return;

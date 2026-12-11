@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.casino.bar;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoKeys;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
@@ -160,9 +161,8 @@ public final class DrinkEffects {
 
     /** Makes every item render as nothing and hides its tooltip. Undone by {@link #restoreInventory}. */
     public void hideInventory(Player player) {
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
-            ItemStack item = inventory.getItem(slot);
+        for (int slot = 0; slot < InventoryCore.size(player); slot++) {
+            ItemStack item = InventoryCore.getItem(player, slot);
             if (item == null || item.getType().isAir()) {
                 continue;
             }
@@ -185,16 +185,15 @@ public final class DrinkEffects {
             if (!ownTooltip) {
                 item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().hideTooltip(true).build());
             }
-            inventory.setItem(slot, item);
+            InventoryCore.setItem(player, slot, item);
         }
     }
 
     public void restoreInventory(Player player) {
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
-            ItemStack item = inventory.getItem(slot);
+        for (int slot = 0; slot < InventoryCore.size(player); slot++) {
+            ItemStack item = InventoryCore.getItem(player, slot);
             if (restore(item)) {
-                inventory.setItem(slot, item);
+                InventoryCore.setItem(player, slot, item);
             }
         }
         player.updateInventory();

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -374,7 +375,7 @@ final class SchizophreniaRuntime {
             wasSick ? NamedTextColor.GREEN : NamedTextColor.GRAY));
         int cost = settings.lobotomizer().durabilityCost();
         if (cost > 0 && item.isLobotomizer(surgeon.getInventory().getItemInMainHand())) {
-            surgeon.damageItemStack(EquipmentSlot.HAND, cost);
+            InventoryCore.damageItem(surgeon, EquipmentSlot.HAND, cost);
         }
     }
 

@@ -133,18 +133,20 @@ public final class ShopGuiController implements Listener {
             .filter(entry -> entry.slot() == slot)
             .findFirst()
             .ifPresent(entry -> {
-                ShopTransactionResult result = null;
                 if (leftClick) {
-                    result = service.buy(player, entry);
+                    service.buyAsync(player, entry, result -> deliverClickResult(player, result));
                 } else if (rightClick) {
-                    result = service.sell(player, entry);
-                }
-
-                if (result != null) {
-                    player.sendMessage(result.success() ? ChatColor.GREEN + result.message() : ChatColor.RED + result.message());
-                    player.updateInventory();
+                    service.sellAsync(player, entry, result -> deliverClickResult(player, result));
                 }
             });
+    }
+
+    private static void deliverClickResult(Player player, ShopTransactionResult result) {
+        if (result == null || !player.isOnline()) {
+            return;
+        }
+        player.sendMessage(result.success() ? ChatColor.GREEN + result.message() : ChatColor.RED + result.message());
+        player.updateInventory();
     }
 
     private ItemStack categoryItem(ShopCategory category) {

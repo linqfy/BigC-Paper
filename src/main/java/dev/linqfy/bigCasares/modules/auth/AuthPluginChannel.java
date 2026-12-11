@@ -36,30 +36,44 @@ final class AuthPluginChannel implements PluginMessageListener {
 
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
-        if (!AuthModule.CHANNEL.equals(channel) || !auth.isPending(player) || message.length < 1) {
+        if (!AuthModule.CHANNEL.equals(channel) || !auth.settings().pgpEnabled()) {
             return;
         }
         PlayerAuthState state = auth.state(player);
+        long now = System.currentTimeMillis();
+        if (state == null || state.authenticated || state.busy || now < state.nextPluginMessageAt) {
+            return;
+        }
+        state.nextPluginMessageAt = now + 1_000L;
+        if (!auth.allowAttempt(player, state)) {
+            return;
+        }
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(message))) {
             byte type = in.readByte();
             if (type == SIGNATURE) {
-                int length = in.readUnsignedShort();
-                if (length > OpenPgp.MAX_SIGNATURE_BYTES) {
-                    return;
-                }
-                auth.verifyPgp(player, state, in.readNBytes(length));
-            } else if (type == REGISTER_KEY && !state.registered() && auth.settings().pgpEnabled()) {
-                int length = in.readInt();
-                if (length < 0 || length > OpenPgp.MAX_KEY_RING_BYTES) {
-                    return;
-                }
-                state.pendingRegistrationKey = OpenPgp.parseKeyRing(in.readNBytes(length));
-                state.pgpChallenge = null;
-                sendChallenge(auth, player, state);
+                byte[] signature = readPayload(in, in.readUnsignedShort(), OpenPgp.MAX_SIGNATURE_BYTES);
+                auth.verifyPgp(player, state, signature);
+            } else if (type == REGISTER_KEY && !state.registered()) {
+                byte[] key = readPayload(in, in.readInt(), OpenPgp.MAX_KEY_RING_BYTES);
+                auth.registerPgpKey(player, state, () -> OpenPgp.parseKeyRing(key),
+                    () -> {
+                        state.nextPluginMessageAt = 0L;
+                        sendChallenge(auth, player, state);
+                    });
+            } else {
+                throw new IOException("Unexpected PGP message type");
             }
-        } catch (IOException | OpenPgp.PgpException ex) {
-            sendResult(auth, player, false, ex.getMessage() == null ? "invalid" : ex.getMessage());
+        } catch (IOException ex) {
+            auth.fail(player, state, "Mensaje PGP inválido.");
+            sendResult(auth, player, false, "invalid");
         }
+    }
+
+    private static byte[] readPayload(DataInputStream in, int length, int limit) throws IOException {
+        if (length <= 0 || length > limit || length != in.available()) {
+            throw new IOException("Invalid PGP payload length");
+        }
+        return in.readNBytes(length);
     }
 
     static void sendChallenge(AuthModule auth, Player player, PlayerAuthState state) {

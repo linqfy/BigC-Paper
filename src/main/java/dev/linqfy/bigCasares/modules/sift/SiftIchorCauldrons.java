@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.sift;
 
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.GameEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -137,16 +138,16 @@ final class SiftIchorCauldrons implements Listener {
     private static void exchange(Player player, EquipmentSlot hand, ItemStack held, ItemStack result) {
         if (player.getGameMode() == GameMode.CREATIVE) {
             if (!player.getInventory().containsAtLeast(result, 1)) {
-                player.getInventory().addItem(result);
+                InventoryCore.addItem(player, result);
             }
             return;
         }
         if (held.getAmount() == 1) {
-            player.getInventory().setItem(hand, result);
+            InventoryCore.setItem(player, hand, result);
             return;
         }
-        held.setAmount(held.getAmount() - 1);
-        player.getInventory().addItem(result).values().forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
+        InventoryCore.editItem(player, hand, stack -> stack.subtract(1));
+        InventoryCore.addItem(player, result).values().forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
     }
 
     private static void effects(Player player, Block block, String sound, GameEvent gameEvent) {

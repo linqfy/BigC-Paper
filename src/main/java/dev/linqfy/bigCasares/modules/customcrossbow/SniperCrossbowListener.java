@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -80,16 +81,19 @@ final class SniperCrossbowListener implements Listener, AutoCloseable {
             return;
         }
         EquipmentSlot hand = EquipmentSlot.HAND;
-        UUID weapon = data.weaponId(player.getInventory().getItem(hand));
+        UUID weapon = data.weaponId(InventoryCore.getItem(player, hand));
         if (weapon == null) {
             hand = EquipmentSlot.OFF_HAND;
-            weapon = data.weaponId(player.getInventory().getItem(hand));
+            weapon = data.weaponId(InventoryCore.getItem(player, hand));
         }
         if (weapon == null || !view.show(player, hand)) {
             return;
         }
-        data.refreshSniperLore(player.getInventory().getItem(hand));
-        scopes.put(player.getUniqueId(), new Scope(weapon, hand, player.getInventory().getHeldItemSlot(),
+        ItemStack crossbow = InventoryCore.getItem(player, hand);
+        if (data.refreshSniperLore(crossbow)) {
+            InventoryCore.setItem(player, hand, crossbow);
+        }
+        scopes.put(player.getUniqueId(), new Scope(weapon, hand, InventoryCore.heldItemSlot(player),
             player.getWorld().getUID()));
     }
 
@@ -108,7 +112,7 @@ final class SniperCrossbowListener implements Listener, AutoCloseable {
             cancel(player.getUniqueId());
             scope = null;
         }
-        boolean clickedSniper = data.enchantment(player.getInventory().getItem(event.getHand())) == CrossbowEnchantment.SNIPER;
+        boolean clickedSniper = data.enchantment(InventoryCore.getItem(player, event.getHand())) == CrossbowEnchantment.SNIPER;
         if (scope == null && !clickedSniper) {
             return;
         }
@@ -147,8 +151,8 @@ final class SniperCrossbowListener implements Listener, AutoCloseable {
         }
         double cost = CrossbowEnchantmentRules.sniperDamage(hearts);
         player.setHealth(player.getHealth() - cost);
-        ItemStack crossbow = player.getInventory().getItem(scope.bowHand());
-        player.getInventory().setItem(scope.bowHand(), crossbow.damage(3, player));
+        ItemStack crossbow = InventoryCore.getItem(player, scope.bowHand());
+        InventoryCore.setItem(player, scope.bowHand(), crossbow.damage(3, player));
         player.setCooldown(Material.CROSSBOW, CrossbowEnchantmentRules.SNIPER_COOLDOWN_TICKS);
         fire(player, cost);
         if (!valid(player, scope)) {
@@ -209,8 +213,8 @@ final class SniperCrossbowListener implements Listener, AutoCloseable {
     private boolean valid(Player player, Scope scope) {
         return player.isOnline() && !player.isDead() && player.isSneaking() && player.getGameMode() != GameMode.SPECTATOR
             && player.getWorld().getUID().equals(scope.world())
-            && player.getInventory().getHeldItemSlot() == scope.slot()
-            && scope.weapon().equals(data.weaponId(player.getInventory().getItem(scope.bowHand())));
+            && InventoryCore.heldItemSlot(player) == scope.slot()
+            && scope.weapon().equals(data.weaponId(InventoryCore.getItem(player, scope.bowHand())));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

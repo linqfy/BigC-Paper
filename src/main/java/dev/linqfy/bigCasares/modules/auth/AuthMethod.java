@@ -11,7 +11,6 @@ public enum AuthMethod {
     FRIEND("amigo de confianza", false),
     PREMIUM("cuenta premium", true),
     BEDROCK("cuenta Xbox (Bedrock)", true),
-    SESSION("sesión recordada", true),
     ADMIN("admin", true);
 
     private final String displayName;
@@ -26,7 +25,7 @@ public enum AuthMethod {
         return displayName;
     }
 
-    /** Automatic methods (verified by Mojang, Xbox, a remembered session or an admin) always suffice alone. */
+    /** Whether the method requires no in-game input. */
     public boolean automatic() {
         return automatic;
     }

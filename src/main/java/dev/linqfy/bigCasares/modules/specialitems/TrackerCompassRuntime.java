@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.specialitems;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.BigCasares;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -61,7 +62,7 @@ public final class TrackerCompassRuntime implements Runnable {
     }
 
     private void reconcileInventory(Player owner, TrackerCompassState state, Player target, long now) {
-        ItemStack[] contents = owner.getInventory().getContents();
+        ItemStack[] contents = InventoryCore.snapshot(owner);
         for (int slot = 0; slot < contents.length; slot++) {
             ItemStack current = contents[slot];
             if (!item.matches(current)) {
@@ -71,7 +72,7 @@ public final class TrackerCompassRuntime implements Runnable {
             if (state != null) {
                 applyPresentation(replacement, state, target, now);
             }
-            owner.getInventory().setItem(slot, replacement);
+            InventoryCore.setItem(owner, slot, replacement);
         }
     }
 

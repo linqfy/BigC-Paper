@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.auth;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryPayloadLimit;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 
 import org.bukkit.Bukkit;
@@ -37,20 +38,43 @@ final class InventoryStash {
         return Files.isRegularFile(file(playerId));
     }
 
-    void write(UUID playerId, ItemStack[] contents, Location returnLocation) {
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.set("items", Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(contents)));
-        yaml.set("slots", contents.length);
+    RawStash encode(ItemStack[] contents, Location returnLocation) {
+        String encoded = InventoryPayloadLimit.encode(
+            ItemStack.serializeItemsAsBytes(contents),
+            InventoryPayloadLimit.INVENTORY_BYTES
+        );
+        StashLocation location = null;
         if (returnLocation != null && returnLocation.getWorld() != null) {
-            yaml.set("location.world", returnLocation.getWorld().getName());
-            yaml.set("location.x", returnLocation.getX());
-            yaml.set("location.y", returnLocation.getY());
-            yaml.set("location.z", returnLocation.getZ());
-            yaml.set("location.yaw", (double) returnLocation.getYaw());
-            yaml.set("location.pitch", (double) returnLocation.getPitch());
+            location = new StashLocation(
+                returnLocation.getWorld().getName(),
+                returnLocation.getX(),
+                returnLocation.getY(),
+                returnLocation.getZ(),
+                returnLocation.getYaw(),
+                returnLocation.getPitch()
+            );
+        }
+        return new RawStash(UUID.randomUUID().toString(), encoded, contents.length, location);
+    }
+
+    void write(UUID playerId, ItemStack[] contents, Location returnLocation) {
+        writeRaw(playerId, encode(contents, returnLocation));
+    }
+
+    void writeRaw(UUID playerId, RawStash raw) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("items", raw.encodedItems());
+        yaml.set("slots", raw.slots());
+        if (raw.location() != null) {
+            yaml.set("location.world", raw.location().world());
+            yaml.set("location.x", raw.location().x());
+            yaml.set("location.y", raw.location().y());
+            yaml.set("location.z", raw.location().z());
+            yaml.set("location.yaw", (double) raw.location().yaw());
+            yaml.set("location.pitch", (double) raw.location().pitch());
         }
         yaml.set("saved-at", System.currentTimeMillis());
-        yaml.set("revision", UUID.randomUUID().toString());
+        yaml.set("revision", raw.revision());
         try {
             Files.createDirectories(directory);
             if (directory.getParent() != null) {
@@ -69,22 +93,37 @@ final class InventoryStash {
         }
     }
 
-    Optional<Stashed> read(UUID playerId) {
+    Optional<RawStash> readRaw(UUID playerId) {
         Optional<SavedStash> saved = load(playerId);
         if (saved.isEmpty()) {
             return Optional.empty();
         }
         SavedStash snapshot = saved.get();
         YamlConfiguration yaml = snapshot.yaml();
-        ItemStack[] items = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(yaml.getString("items", "")));
-        Location location = null;
-        World world = yaml.isSet("location.world") ? Bukkit.getWorld(yaml.getString("location.world", "")) : null;
-        if (world != null) {
-            location = new Location(world, yaml.getDouble("location.x"), yaml.getDouble("location.y"),
-                yaml.getDouble("location.z"), (float) yaml.getDouble("location.yaw"),
-                (float) yaml.getDouble("location.pitch"));
+        String encodedItems = yaml.getString("items", "");
+        int slots = yaml.getInt("slots", 0);
+        StashLocation location = null;
+        if (yaml.isSet("location.world")) {
+            location = new StashLocation(
+                yaml.getString("location.world", ""),
+                yaml.getDouble("location.x"),
+                yaml.getDouble("location.y"),
+                yaml.getDouble("location.z"),
+                (float) yaml.getDouble("location.yaw"),
+                (float) yaml.getDouble("location.pitch")
+            );
         }
-        return Optional.of(new Stashed(items, location, snapshot.revision()));
+        return Optional.of(new RawStash(snapshot.revision(), encodedItems, slots, location));
+    }
+
+    Stashed decodeRaw(RawStash raw) {
+        ItemStack[] items = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(raw.encodedItems()));
+        Location location = raw.location() == null ? null : raw.location().toLocation();
+        return new Stashed(items, location, raw.revision());
+    }
+
+    Optional<Stashed> read(UUID playerId) {
+        return readRaw(playerId).map(this::decodeRaw);
     }
 
     Optional<String> revision(UUID playerId) {
@@ -96,7 +135,11 @@ final class InventoryStash {
             return false;
         }
         try {
-            return Files.deleteIfExists(file(playerId));
+            boolean deleted = Files.deleteIfExists(file(playerId));
+            if (deleted && Files.isDirectory(directory)) {
+                PlayerDataCheckpoint.forceDirectory(directory);
+            }
+            return deleted;
         } catch (IOException ex) {
             throw new IllegalStateException("Could not delete inventory stash of " + playerId, ex);
         }
@@ -126,6 +169,19 @@ final class InventoryStash {
     }
 
     private record SavedStash(YamlConfiguration yaml, String revision) {
+    }
+
+    record StashLocation(String world, double x, double y, double z, float yaw, float pitch) {
+        Location toLocation() {
+            World loaded = world == null || world.isEmpty() ? null : Bukkit.getWorld(world);
+            if (loaded == null) {
+                return null;
+            }
+            return new Location(loaded, x, y, z, yaw, pitch);
+        }
+    }
+
+    record RawStash(String revision, String encodedItems, int slots, StashLocation location) {
     }
 
     record Stashed(ItemStack[] items, Location location, String revision) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -438,7 +439,7 @@ final class DonPollosBattleManager implements Listener {
         while (remaining > 0) {
             int part = Math.min(max, remaining);
             remaining -= part;
-            player.getInventory().addItem(new ItemStack(material, part)).values()
+            InventoryCore.addItem(player, new ItemStack(material, part)).values()
                 .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
         }
     }

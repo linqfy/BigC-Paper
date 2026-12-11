@@ -2,9 +2,12 @@ package dev.linqfy.bigCasares.modules.inventorylimit;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.block.Container;
 import org.bukkit.Server;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockStateMeta;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -53,6 +56,41 @@ class InventoryLimitServiceTest {
 
         assertTrue(service.canAccept(contents, Material.TOTEM_OF_UNDYING, 1));
         assertFalse(service.canAccept(contents, Material.TOTEM_OF_UNDYING, 2));
+    }
+
+    @Test
+    void countsAndTrimsShulkerContentsWithoutRemovingTheBox() {
+        InventoryLimitService service = new InventoryLimitService(Map.of(Material.GOLDEN_APPLE, 4));
+        ItemStack[] slots = {new ItemStack(Material.GOLDEN_APPLE, 7), new ItemStack(Material.DIRT, 3)};
+        Inventory inventory = (Inventory) Proxy.newProxyInstance(Inventory.class.getClassLoader(),
+            new Class<?>[] {Inventory.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "getContents" -> slots.clone();
+                case "setContents" -> {
+                    System.arraycopy(args[0], 0, slots, 0, slots.length);
+                    yield null;
+                }
+                default -> null;
+            });
+        Container container = (Container) Proxy.newProxyInstance(Container.class.getClassLoader(),
+            new Class<?>[] {Container.class}, (proxy, method, args) -> method.getName().equals("getSnapshotInventory")
+                ? inventory : null);
+        BlockStateMeta meta = (BlockStateMeta) Proxy.newProxyInstance(BlockStateMeta.class.getClassLoader(),
+            new Class<?>[] {BlockStateMeta.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "hasBlockState" -> true;
+                case "getBlockState" -> container;
+                default -> null;
+            });
+        ItemStack shulker = new ItemStack(Material.RED_SHULKER_BOX) {
+            @Override public boolean hasItemMeta() { return true; }
+            @Override public BlockStateMeta getItemMeta() { return meta; }
+            @Override public boolean setItemMeta(org.bukkit.inventory.meta.ItemMeta updated) { return updated == meta; }
+        };
+        ItemStack[] contents = {shulker};
+        assertEquals(7, service.countLimitedItemsInStack(shulker).get(Material.GOLDEN_APPLE));
+        assertEquals(3, service.trimOverflow(contents, Material.GOLDEN_APPLE));
+        assertEquals(4, slots[0].getAmount());
+        assertEquals(3, slots[1].getAmount());
+        assertTrue(contents[0] == shulker);
     }
 
     @Test

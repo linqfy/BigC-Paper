@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.celular;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Keyed;
@@ -54,14 +55,14 @@ final class CelularListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        ItemStack phone = player.getInventory().getItemInMainHand();
+        ItemStack phone = InventoryCore.mainHand(player);
         if (!items.isCelular(phone) || !CelularService.worksFor(isBedrock(player))) {
             return;
         }
         event.setCancelled(true);
         int index = service.navigate(items.video(phone), player.isSneaking());
         items.setVideo(phone, index);
-        player.getInventory().setItemInMainHand(phone);
+        InventoryCore.setItemInMainHand(player, phone);
         showVideo(player, index, "");
     }
 

@@ -1,8 +1,13 @@
 package dev.linqfy.bigCasares.modules.tombstone;
 
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
+import dev.linqfy.bigCasares.module.runtime.InventoryPayloadLimit;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -19,7 +24,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,7 +34,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -43,9 +51,13 @@ public final class TombstoneRuntime {
     private final Duration lifetime;
     private final NamespacedKey tombstoneIdKey;
     private final NamespacedKey burialReceiptKey;
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
     private final TombstoneLedger ledger = new TombstoneLedger();
     private final Map<UUID, ActiveTombstone> active = new LinkedHashMap<>();
-    private final Map<UUID, UUID> pendingBurials = new LinkedHashMap<>();
+    private final Map<UUID, UUID> pendingBurials = new ConcurrentHashMap<>();
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
+    private final InventoryCustody custody = playerId -> pendingBurials.containsKey(playerId) || inFlight.contains(playerId);
     private boolean closed;
     private boolean loaded;
 
@@ -56,13 +68,31 @@ public final class TombstoneRuntime {
         Duration lifetime,
         BukkitRuntimeRegistrations registrations
     ) {
+        this(plugin, storage, clock, lifetime, registrations, AsyncPersistence.direct(), Runnable::run);
+    }
+
+    public TombstoneRuntime(
+        BigCasares plugin,
+        TombstoneStorage storage,
+        Clock clock,
+        Duration lifetime,
+        BukkitRuntimeRegistrations registrations,
+        AsyncPersistence persistence,
+        Executor mainThread
+    ) {
         this.plugin = plugin;
         this.storage = storage;
         this.clock = clock;
         this.lifetime = lifetime;
         this.tombstoneIdKey = new NamespacedKey(plugin, "tombstone_id");
         this.burialReceiptKey = new NamespacedKey(plugin, "burial_receipt");
+        this.persistence = persistence;
+        this.mainThread = mainThread;
         registrations.scheduleRepeating("tombstone-heartbeat", this::heartbeat, 20L, 20L);
+    }
+
+    InventoryCustody custodyProvider() {
+        return custody;
     }
 
     public void load() {
@@ -88,83 +118,144 @@ public final class TombstoneRuntime {
     }
 
     boolean bury(Player player, Location requested, List<ItemStack> items) {
-        if (closed || !loaded || pendingBurials.containsKey(player.getUniqueId())
+        UUID playerId = player.getUniqueId();
+        if (closed || !loaded || pendingBurials.containsKey(playerId) || inFlight.contains(playerId)
             || !TombstoneItemLayout.hasItems(items)) return false;
         UUID id = UUID.randomUUID();
         TombstoneRecord pending;
+        PlayerDataCheckpoint.PendingSave beforePending;
+        String previousReceipt = player.getPersistentDataContainer().get(burialReceiptKey, PersistentDataType.STRING);
         try {
+            checkPayload(items);
             Location location = safeLocation(requested);
-            pending = new TombstoneRecord(id, player.getUniqueId(), player.getName(), location.getWorld().getUID(),
+            pending = new TombstoneRecord(id, playerId, player.getName(), location.getWorld().getUID(),
                 location.getX(), location.getY(), location.getZ(), location.getYaw(), clock.instant().plus(lifetime),
                 items, true, false);
-            PlayerDataCheckpoint.save(player, burialReceiptKey, burialReceipt(id, false));
-            ledger.put(pending);
-            try {
-                storage.saveBurials(ledger.all());
-            } catch (RuntimeException failure) {
-                ledger.remove(id);
-                throw failure;
-            }
-        } catch (IOException | RuntimeException failure) {
+            beforePending = PlayerDataCheckpoint.prepareSave(player, burialReceiptKey, burialReceipt(id, false));
+        } catch (RuntimeException failure) {
             plugin.getLogger().log(Level.WARNING, "No se pudo preparar la tumba " + id, failure);
             return false;
         }
-        pendingBurials.put(player.getUniqueId(), id);
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(new ItemStack[4]);
-        player.getInventory().setItemInOffHand(null);
-        try {
-            PlayerDataCheckpoint.save(player, burialReceiptKey, burialReceipt(id, true));
-            finishBurial(pending, true);
-        } catch (IOException | RuntimeException failure) {
-            // Keep the grave inaccessible until a later verified player save confirms who holds the items.
-            plugin.getLogger().log(Level.SEVERE, "La transferencia de la tumba " + id + " quedó pendiente.", failure);
-            player.sendMessage("§cTus objetos quedaron pendientes de recuperar. Avisá al staff si no aparece tu tumba.");
-        }
+        inFlight.add(playerId);
+        ledger.put(pending);
+        CompletableFuture.allOf(
+            PlayerDataCheckpoint.confirmAsync(beforePending, persistence),
+            persistAsync(true)
+        ).whenCompleteAsync((ignored, beforeError) -> {
+            if (beforeError != null || closed || !player.isOnline()
+                || InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {
+                inFlight.remove(playerId);
+                ledger.remove(id);
+                if (!closed) {
+                    if (player.isOnline()) {
+                        if (previousReceipt == null) player.getPersistentDataContainer().remove(burialReceiptKey);
+                        else player.getPersistentDataContainer().set(burialReceiptKey, PersistentDataType.STRING, previousReceipt);
+                    }
+                    persistAsync(false);
+                }
+                if (beforeError != null) {
+                    plugin.getLogger().log(Level.WARNING, "No se pudo preparar la tumba " + id, beforeError);
+                }
+                return;
+            }
+            pendingBurials.put(playerId, id);
+            inFlight.remove(playerId);
+            InventoryCore.clear(player);
+            PlayerDataCheckpoint.PendingSave afterPending;
+            try {
+                afterPending = PlayerDataCheckpoint.prepareSave(player, burialReceiptKey, burialReceipt(id, true));
+            } catch (RuntimeException failure) {
+                plugin.getLogger().log(Level.SEVERE, "La transferencia de la tumba " + id + " quedó pendiente.", failure);
+                player.sendMessage("§cTus objetos quedaron pendientes de recuperar. Avisá al staff si no aparece tu tumba.");
+                return;
+            }
+            PlayerDataCheckpoint.confirmAsync(afterPending, persistence).whenCompleteAsync((ok, afterError) -> {
+                if (afterError != null || closed) {
+                    plugin.getLogger().log(Level.SEVERE, "La transferencia de la tumba " + id + " quedó pendiente.", afterError);
+                    if (player.isOnline()) {
+                        player.sendMessage("§cTus objetos quedaron pendientes de recuperar. Avisá al staff si no aparece tu tumba.");
+                    }
+                    return;
+                }
+                finishBurialAsync(pending, true);
+            }, mainThread);
+        }, mainThread);
         return true;
     }
 
     void recoverBurial(Player player) {
-        UUID id = pendingBurials.get(player.getUniqueId());
-        if (id == null || closed) return;
-        TombstoneRecord pending = ledger.find(id).orElseThrow();
+        UUID playerId = player.getUniqueId();
+        UUID id = pendingBurials.get(playerId);
+        if (id == null || closed || !inFlight.add(playerId)) return;
+        TombstoneRecord pending = ledger.find(id).orElse(null);
+        if (pending == null) {
+            inFlight.remove(playerId);
+            return;
+        }
         String receipt = player.getPersistentDataContainer().get(burialReceiptKey, PersistentDataType.STRING);
         String after = burialReceipt(id, true);
-        try {
-            if (after.equals(receipt)) {
-                PlayerDataCheckpoint.confirm(player, burialReceiptKey, after);
-                finishBurial(pending, true);
-            } else if (burialReceipt(id, false).equals(receipt)
-                && PlayerDataCheckpoint.contains(player, burialReceiptKey, receipt)
-                && sameLayout(pending.items(), TombstoneItemLayout.snapshot(player.getInventory().getStorageContents(),
-                    player.getInventory().getArmorContents(), player.getInventory().getItemInOffHand(), player.getItemOnCursor()))) {
-                // The save from before removal still owns the inventory.
-                finishBurial(pending, false);
-            }
-        } catch (IOException | RuntimeException failure) {
-            plugin.getLogger().log(Level.SEVERE, "No se pudo resolver la transferencia de la tumba " + id, failure);
+        if (after.equals(receipt)) {
+            PlayerDataCheckpoint.confirmAsync(player, burialReceiptKey, after, persistence).whenCompleteAsync((ignored, error) -> {
+                inFlight.remove(playerId);
+                if (closed) return;
+                if (error != null) {
+                    plugin.getLogger().log(Level.SEVERE, "No se pudo resolver la transferencia de la tumba " + id, error);
+                    return;
+                }
+                finishBurialAsync(pending, true);
+            }, mainThread);
+        } else if (burialReceipt(id, false).equals(receipt)
+            && sameLayout(pending.items(),
+                TombstoneItemLayout.snapshot(InventoryCore.snapshot(player), InventoryCore.cursor(player)))) {
+            PlayerDataCheckpoint.containsAsync(player, burialReceiptKey, receipt, persistence)
+                .whenCompleteAsync((present, error) -> {
+                    inFlight.remove(playerId);
+                    if (closed) return;
+                    if (error != null) {
+                        plugin.getLogger().log(Level.SEVERE, "No se pudo resolver la transferencia de la tumba " + id, error);
+                        return;
+                    }
+                    if (Boolean.TRUE.equals(present)) {
+                        // The save from before removal still owns the inventory.
+                        finishBurialAsync(pending, false);
+                    }
+                }, mainThread);
+        } else {
+            inFlight.remove(playerId);
         }
     }
 
-    private void finishBurial(TombstoneRecord pending, boolean transferred) {
+    private void finishBurialAsync(TombstoneRecord pending, boolean transferred) {
         TombstoneRecord visible = transferred
             ? new TombstoneRecord(pending.id(), pending.ownerId(), pending.ownerName(), pending.worldId(),
                 pending.x(), pending.y(), pending.z(), pending.yaw(), clock.instant().plus(lifetime), pending.items(), false, true)
             : null;
         if (visible == null) ledger.remove(pending.id());
         else ledger.put(visible);
-        try {
-            storage.saveBurials(ledger.all());
-        } catch (RuntimeException failure) {
-            ledger.put(pending);
-            throw failure;
-        }
-        pendingBurials.remove(pending.ownerId());
-        if (visible != null) {
-            try {
-                activate(visible);
-            } catch (RuntimeException failure) {
-                plugin.getLogger().log(Level.WARNING, "No se pudo mostrar la tumba " + pending.id() + "; se reintentará.", failure);
+        persistAsync(true).whenCompleteAsync((ignored, failure) -> {
+            if (failure != null) {
+                ledger.put(pending);
+                plugin.getLogger().log(Level.SEVERE, "No se pudo guardar la finalización de la tumba " + pending.id(), failure);
+                return;
+            }
+            pendingBurials.remove(pending.ownerId());
+            if (visible != null) {
+                try {
+                    activate(visible);
+                } catch (RuntimeException activationFailure) {
+                    plugin.getLogger().log(Level.WARNING, "No se pudo mostrar la tumba " + pending.id()
+                        + "; se reintentará.", activationFailure);
+                }
+            }
+        }, mainThread);
+    }
+
+    private static void checkPayload(List<ItemStack> items) {
+        int remaining = InventoryPayloadLimit.INVENTORY_BYTES;
+        for (ItemStack item : items) {
+            if (item != null && !item.getType().isAir()) {
+                remaining -= InventoryPayloadLimit.requireSize(item.serializeAsBytes(),
+                    Math.min(remaining, InventoryPayloadLimit.ITEM_BYTES));
             }
         }
     }
@@ -191,6 +282,7 @@ public final class TombstoneRuntime {
         if (closed || !loaded || !TombstoneItemLayout.hasItems(items)) return false;
         TombstoneRecord record = null;
         try {
+            checkPayload(items);
             Location location = safeLocation(requested);
             record = new TombstoneRecord(
                 UUID.randomUUID(), ownerId, ownerName, location.getWorld().getUID(),
@@ -232,7 +324,8 @@ public final class TombstoneRuntime {
     public boolean open(UUID tombstoneId, org.bukkit.entity.Player player) {
         if (closed || player.isDead()) return false;
         TombstoneRecord record = ledger.find(tombstoneId).orElse(null);
-        if (record == null || record.awaitingBurial()) return false;
+        if (record == null || record.awaitingBurial() || !mayAccess(record, player)
+            || !AuthReadiness.requireReady(plugin, player)) return false;
         if (!record.expiresAt().isAfter(clock.instant())) {
             remove(tombstoneId, null);
             return false;
@@ -276,10 +369,20 @@ public final class TombstoneRuntime {
         List<TombstoneRecord> nearby = TombstoneProximity.nearby(
             ledger.all(), world.getUID(), location.getX(), location.getY(), location.getZ(), radius
         );
-        if (nearby.isEmpty()) return false;
+        nearby = nearby.stream().filter(record -> mayAccess(record, player)).toList();
+        if (nearby.isEmpty() || !AuthReadiness.requireReady(plugin, player)) return false;
         if (nearby.size() == 1) return open(nearby.getFirst().id(), player);
         openSelection(player, nearby, location);
         return true;
+    }
+
+    boolean mayTake(UUID id, Player player) {
+        return ledger.find(id).filter(record -> mayAccess(record, player)).isPresent()
+            && AuthReadiness.ready(plugin, player);
+    }
+
+    private static boolean mayAccess(TombstoneRecord record, Player player) {
+        return record.ownerId().equals(player.getUniqueId()) || player.hasPermission("bigcasares.tombstone.admin");
     }
 
     private void openSelection(org.bukkit.entity.Player player, List<TombstoneRecord> nearby, Location playerLocation) {
@@ -329,12 +432,14 @@ public final class TombstoneRuntime {
             return;
         }
         syncRecord(tombstone);
-        persist();
+        persistAsync(false);
     }
 
     public void shutdown() {
         if (closed) return;
         closed = true;
+        persistence.drain(Duration.ofSeconds(10));
+        inFlight.clear();
         List<ActiveTombstone> tombstones = List.copyOf(active.values());
         try {
             // Nobody may keep taking items from an inventory that is about to be saved and forgotten: after a
@@ -461,6 +566,21 @@ public final class TombstoneRuntime {
         storage.saveAll(ledger.all());
     }
 
+    private CompletableFuture<Void> persistAsync(boolean burialOperation) {
+        List<TombstoneRecord> snapshot = List.copyOf(ledger.all());
+        if (storage instanceof YamlTombstoneStorage yamlStorage) {
+            YamlTombstoneStorage.PreparedSave prepared = yamlStorage.serializeSave(snapshot, burialOperation);
+            return persistence.run("tombstones", () -> yamlStorage.writePrepared(prepared));
+        }
+        return persistence.run("tombstones", () -> {
+            if (burialOperation) {
+                storage.saveBurials(snapshot);
+            } else {
+                storage.saveAll(snapshot);
+            }
+        });
+    }
+
     private void syncRecord(ActiveTombstone tombstone) {
         TombstoneRecord updated = new TombstoneRecord(
             tombstone.record.id(), tombstone.record.ownerId(), tombstone.record.ownerName(),
@@ -476,7 +596,7 @@ public final class TombstoneRuntime {
         ActiveTombstone removed = active.remove(id);
         ledger.remove(id);
         try {
-            persist();
+            persistAsync(false);
         } finally {
             if (removed != null) {
                 removed.removeVisuals();

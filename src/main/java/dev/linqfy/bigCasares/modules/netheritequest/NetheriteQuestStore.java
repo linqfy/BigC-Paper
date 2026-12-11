@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.netheritequest;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.ActiveQuest;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.PendingSoul;
@@ -14,11 +15,13 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /** Keeps quest progress, used souls and souls owed to offline players in one YAML file. */
 public final class NetheriteQuestStore {
@@ -62,17 +65,29 @@ public final class NetheriteQuestStore {
     }
 
     public void save(NetheriteQuestBook book) throws IOException {
+        writeContent(serializeContent(book));
+    }
+
+    public CompletableFuture<Void> saveAsync(NetheriteQuestBook book, AsyncPersistence persistence) {
+        String content = serializeContent(book);
+        return persistence.run("netherite-book", () -> writeContent(content));
+    }
+
+    private String serializeContent(NetheriteQuestBook book) {
         YamlConfiguration yaml = new YamlConfiguration();
         book.snapshot().forEach((playerId, view) -> write(yaml.createSection("players." + playerId), view));
+        return yaml.saveToString();
+    }
+
+    private void writeContent(String content) throws IOException {
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
         Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(temporary, yaml.saveToString());
+        Files.writeString(temporary, content);
         PlayerDataCheckpoint.forceFile(temporary);
-        Files.move(temporary, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         if (parent != null) {
             PlayerDataCheckpoint.forceDirectory(parent);
         }

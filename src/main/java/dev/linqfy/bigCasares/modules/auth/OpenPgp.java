@@ -31,6 +31,7 @@ public final class OpenPgp {
 
     static final int MAX_KEY_RING_BYTES = 64 * 1024;
     static final int MAX_SIGNATURE_BYTES = 4 * 1024;
+    private static final int MAX_PUBLIC_KEYS = 8;
     private static final int TAG_SIGNATURE = 2;
     private static final int TAG_PUBLIC_KEY = 6;
     private static final int TAG_PUBLIC_SUBKEY = 14;
@@ -56,9 +57,13 @@ public final class OpenPgp {
         }
         List<SigningKey> keys = new ArrayList<>();
         String primaryFingerprint = null;
+        int publicKeys = 0;
         for (Packet packet : packets(binary)) {
             if (packet.tag() != TAG_PUBLIC_KEY && packet.tag() != TAG_PUBLIC_SUBKEY) {
                 continue;
+            }
+            if (++publicKeys > MAX_PUBLIC_KEYS) {
+                throw new PgpException("La clave tiene demasiadas subclaves.");
             }
             byte[] body = packet.body();
             if (body.length < 6) {
@@ -248,6 +253,9 @@ public final class OpenPgp {
                 case ALGO_RSA, ALGO_RSA_SIGN -> {
                     BigInteger modulus = new BigInteger(1, reader.mpi());
                     BigInteger exponent = new BigInteger(1, reader.mpi());
+                    if (modulus.bitLength() > 4096 || exponent.bitLength() > 32) {
+                        throw new PgpException("La clave RSA excede el tamaño admitido.");
+                    }
                     yield Optional.of(KeyFactory.getInstance("RSA")
                         .generatePublic(new RSAPublicKeySpec(modulus, exponent)));
                 }

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.auth;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -17,6 +18,7 @@ import org.bukkit.inventory.meta.WritableBookMeta;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -118,12 +120,18 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§cEl inicio premium no está habilitado en este servidor.");
             return;
         }
-        if (args.length >= 1 && args[0].equalsIgnoreCase("off")) {
-            if (state.account != null && state.account.premium()) {
-                state.account.premium(false, null);
-                auth.accounts().save(state.account);
+        if (args.length > 0 && (args.length != 1 || switchValue(args) == null)) {
+            player.sendMessage(P + "§7Uso: §f/premium [on|off]");
+            return;
+        }
+        if (Boolean.FALSE.equals(switchValue(args))) {
+            if (state.account != null && auth.requireSecurityProof(player, state)) {
+                if (canRemove(player, state, AuthMethod.PREMIUM)) {
+                    state.account.premium(false, null);
+                    auth.securityChanged(player, state, "premium-off");
+                    player.sendMessage(P + "§eInicio premium desactivado.");
+                }
             }
-            player.sendMessage(P + "§eInicio premium desactivado.");
             return;
         }
         if (state.account == null) {
@@ -134,6 +142,14 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§aTu cuenta ya entra automáticamente como premium. §7(/premium off para quitarlo)");
             return;
         }
+        if (state.account.requireTwoFactors()) {
+            player.sendMessage(P + "§7Tu cuenta conserva el ingreso con dos métodos.");
+            return;
+        }
+        if (!auth.requireSecurityProof(player, state)) {
+            return;
+        }
+        auth.securityChanged(player, state, "premium-opt-in");
         player.sendMessage(P + "§dVerificando tu cuenta con Mojang... vas a volver en un segundo.");
         player.sendMessage(P + "§7Si tu Minecraft no es original, la conexión va a fallar: volvé a entrar normal.");
         if (!auth.beginPremiumOptIn(player)) {
@@ -159,19 +175,20 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
         }
         switch (sub) {
             case "estado", "status" -> status(player, state);
+            case "confirmar", "confirm" -> confirm(player, state, rest);
             case "password", "contraseña", "contrasena" -> password(player, state, rest);
             case "totp", "app", "2fa-app" -> totp(player, state, rest);
-            case "codigos", "codes", "recuperacion" -> recoveryCodes(player, state);
+            case "codigos", "codes", "recuperacion" -> recoveryCodes(player, state, rest);
             case "pgp" -> pgp(player, state, rest);
             case "patron", "pattern" -> pattern(player, state, rest);
             case "discord" -> discord(player, state, rest);
             case "confiar", "trust" -> trust(player, state, rest, true);
             case "desconfiar", "untrust" -> trust(player, state, rest, false);
             case "2fa", "doble" -> twoFactor(player, state, rest);
-            case "sesion", "session" -> sessionResume(player, state, rest);
-            case "olvidar", "logout" -> forgetSession(player, state);
+            case "sesion", "session", "olvidar", "logout" ->
+                player.sendMessage(P + "§7El ingreso con sesiones recordadas por IP está desactivado.");
             default -> player.sendMessage(P + "§7Subcomandos: §festado, password, totp, codigos, pgp, patron, "
-                + "discord, confiar, desconfiar, 2fa, sesion, olvidar");
+                + "discord, confiar, desconfiar, 2fa, confirmar");
         }
     }
 
@@ -181,7 +198,7 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§eTu nombre no está protegido. Creá la cuenta con §f/auth password <nueva>§e.");
             return;
         }
-        Set<AuthMethod> methods = account.configuredMethods();
+        Set<AuthMethod> methods = availableMethods(state);
         boolean discordLinked = auth.linkedDiscord(state).isPresent();
         player.sendMessage(Component.text("━━ Seguridad de " + account.name() + " ━━", NamedTextColor.LIGHT_PURPLE));
         row(player, "Contraseña", methods.contains(AuthMethod.PASSWORD), "/auth password ",
@@ -200,7 +217,7 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             "/auth confiar ", "Un amigo conectado puede aprobar tu ingreso");
         row(player, "Premium automático", account.premium(), "/premium", "Entrar sin login con Minecraft original");
         row(player, "Exigir dos métodos", account.requireTwoFactors(), "/auth 2fa ", "on / off");
-        row(player, "Recordar sesión (misma IP)", account.sessionResume(), "/auth sesion ", "on / off");
+
     }
 
     private void row(Player player, String label, boolean enabled, String command, String hover) {
@@ -208,6 +225,16 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             .append(Component.text(label, NamedTextColor.WHITE)
                 .clickEvent(command.endsWith(" ") ? ClickEvent.suggestCommand(command) : ClickEvent.runCommand(command))
                 .hoverEvent(HoverEvent.showText(Component.text(hover)))));
+    }
+
+    private void confirm(Player player, PlayerAuthState state, String[] args) {
+        if (args.length == 0) {
+            player.sendMessage(P + "§7Usá /auth confirmar password <actual>, /auth confirmar totp <código>"
+                + " o /auth confirmar pgp.");
+        } else if (requireAccount(player, state) != null) {
+            auth.confirmSecurity(player, state, args[0].toLowerCase(Locale.ROOT),
+                String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+        }
     }
 
     private void password(Player player, PlayerAuthState state, String[] args) {
@@ -223,70 +250,86 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§c" + rejection);
             return;
         }
+        if (!auth.allowAttempt(player, state)) {
+            return;
+        }
         if (!hasPassword) {
+            if (account != null && !canCreateFirstPassword(player, state)) {
+                return;
+            }
             auth.hashAsync(player, fresh, (current, hash) -> {
                 if (current.account == null) {
-                    current.account = new AuthAccount(player.getName(), System.currentTimeMillis());
+                    AuthAccount created = new AuthAccount(player.getName(), System.currentTimeMillis());
+                    created.password(hash);
+                    if (!auth.accounts().create(created)) {
+                        player.sendMessage(P + "§cLa cuenta cambió. Volvé a entrar.");
+                        return;
+                    }
+                    current.account = created;
+                } else {
+                    if (!canCreateFirstPassword(player, current)) {
+                        return;
+                    }
+                    current.account.password(hash);
                 }
-                current.account.password(hash);
-                auth.accounts().put(current.account);
+                auth.securityChanged(player, current, "password");
                 player.sendMessage(P + "§aContraseña guardada.");
             });
             return;
         }
         auth.verifyAsync(player, args[0], account.password(), (current, valid) -> {
             if (!valid) {
-                player.sendMessage(P + "§cLa contraseña actual no es correcta.");
+                auth.fail(player, current, "La contraseña actual no es correcta.");
                 return;
             }
             auth.hashAsync(player, fresh, (latest, hash) -> {
                 latest.account.password(hash);
-                auth.accounts().save(latest.account);
+                auth.securityChanged(player, latest, "password");
                 player.sendMessage(P + "§aContraseña cambiada.");
             });
         });
     }
 
+    private boolean canCreateFirstPassword(Player player, PlayerAuthState state) {
+        if (state.verifiedInitialIdentity && !state.account.requireTwoFactors()
+            && state.account.configuredMethods().isEmpty() && auth.linkedDiscord(state).isEmpty()
+            && System.currentTimeMillis() - state.joinedAtMillis < 120_000L) {
+            return true;
+        }
+        return auth.requireSecurityProof(player, state);
+    }
+
     private void totp(Player player, PlayerAuthState state, String[] args) {
         AuthAccount account = requireAccount(player, state);
-        if (account == null) {
+        if (account == null || !auth.requireSecurityProof(player, state)) {
             return;
         }
-        if (args.length >= 1 && args[0].equalsIgnoreCase("off")) {
-            if (account.totpSecret() == null) {
-                player.sendMessage(P + "§7No tenés app autenticadora configurada.");
-                return;
+        if (args.length == 1 && args[0].equalsIgnoreCase("off")) {
+            if (account.totpSecret() != null && canRemove(player, state, AuthMethod.TOTP)) {
+                account.totpSecret(null);
+                auth.securityChanged(player, state, "totp-off");
+                player.sendMessage(P + "§eApp autenticadora eliminada.");
             }
-            var step = args.length < 2 ? java.util.OptionalLong.empty() : Totp.verify(account.totpSecret(), args[1],
-                System.currentTimeMillis() / 1000L, auth.settings().totpWindow(), account.totpLastStep());
-            if (step.isEmpty()) {
-                player.sendMessage(P + "§7Para quitarla confirmá con un código: §f/auth totp off <código>");
-                return;
-            }
-            account.totpSecret(null);
-            relaxTwoFactor(player, state);
-            auth.accounts().save(account);
-            player.sendMessage(P + "§eApp autenticadora eliminada.");
             return;
         }
-        if (args.length >= 1 && state.pendingTotpSecret != null) {
+        if (args.length > 0) {
+            if (args.length != 1 || state.pendingTotpSecret == null) {
+                player.sendMessage(P + "§7Usá /auth totp para configurar la app, o /auth totp off para quitarla.");
+                return;
+            }
             var step = Totp.verify(state.pendingTotpSecret, args[0], System.currentTimeMillis() / 1000L,
                 auth.settings().totpWindow(), Long.MIN_VALUE);
             if (step.isEmpty()) {
-                player.sendMessage(P + "§cEse código no coincide. Probá con el siguiente que muestre la app.");
+                auth.fail(player, state, "Ese código no coincide. Probá con el siguiente que muestre la app.");
                 return;
             }
             account.totpSecret(state.pendingTotpSecret);
             account.totpLastStep(step.getAsLong());
-            state.pendingTotpSecret = null;
-            auth.removeQrMaps(player);
-            auth.accounts().save(account);
-            player.sendMessage(P + "§a¡App autenticadora activada!");
-            if (account.recoveryDigests().isEmpty()) {
-                recoveryCodes(player, state);
-            }
+            auth.securityChanged(player, state, "totp-on");
+            player.sendMessage(P + "§a¡App autenticadora activada! Generá códigos de respaldo con /auth codigos.");
             return;
         }
+        auth.removeQrMaps(player);
         String secret = Totp.newSecret(auth.random());
         state.pendingTotpSecret = secret;
         String uri = Totp.otpauthUri(auth.settings().totpIssuer(), account.name(), secret);
@@ -303,14 +346,19 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             .append(AuthModule.suggest("/auth totp <código>", "/auth totp ", "El código de 6 dígitos de la app")));
     }
 
-    private void recoveryCodes(Player player, PlayerAuthState state) {
+    private void recoveryCodes(Player player, PlayerAuthState state, String[] args) {
         AuthAccount account = requireAccount(player, state);
-        if (account == null) {
+        if (account == null || !auth.requireSecurityProof(player, state)) {
+            return;
+        }
+        boolean confirming = args.length == 1 && args[0].equalsIgnoreCase("confirmar");
+        if (args.length > 0 && !confirming || !account.recoveryDigests().isEmpty() && !confirming) {
+            player.sendMessage(P + "§7Para reemplazar todos los códigos existentes usá §f/auth codigos confirmar§7.");
             return;
         }
         List<String> codes = RecoveryCodes.generate(auth.random(), 10);
         account.recoveryDigests(codes.stream().map(RecoveryCodes::digest).toList());
-        auth.accounts().save(account);
+        auth.securityChanged(player, state, "recovery-codes");
         String joined = String.join(" ", codes);
         player.sendMessage(Component.text("Códigos de recuperación (cada uno sirve una vez; se muestran solo ahora):",
             NamedTextColor.GOLD));
@@ -337,30 +385,34 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
                 + "escribila en un libro y usá §f/auth pgp libro§7 sosteniéndolo.");
             return;
         }
-        String first = args[0].toLowerCase(Locale.ROOT);
-        if (first.equals("quitar") || first.equals("remove")) {
-            account.pgpKey(null, null);
-            relaxTwoFactor(player, state);
-            auth.accounts().save(account);
-            player.sendMessage(P + "§eClave PGP eliminada.");
+        if (!auth.requireSecurityProof(player, state)) {
             return;
         }
-        Optional<OpenPgp.KeyRing> ring;
-        if (first.equals("libro") || first.equals("book")) {
-            ring = keyFromBook(player);
-        } else {
-            ring = auth.collectKey(player, state, String.join("", args));
+        String first = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 1 && (first.equals("quitar") || first.equals("remove"))) {
+            if (canRemove(player, state, AuthMethod.PGP)) {
+                account.pgpKey(null, null);
+                auth.securityChanged(player, state, "pgp-off");
+                player.sendMessage(P + "§eClave PGP eliminada.");
+            }
+            return;
         }
-        ring.ifPresent(keyRing -> {
-            account.pgpKey(keyRing.encoded(), keyRing.primaryFingerprint());
-            auth.accounts().save(account);
-            player.sendMessage(P + "§aClave PGP guardada: §f" + OpenPgp.describe(keyRing) + "§a. Probala la próxima vez "
-                + "con §f/login pgp§a.");
-        });
+        String text = args.length == 1 && (first.equals("libro") || first.equals("book"))
+            ? keyFromBook(player)
+            : auth.appendPgpChunk(player, state, state.keyBuffer, String.join("", args), OpenPgp.MAX_KEY_RING_BYTES * 2);
+        if (text != null) {
+            auth.pgpAsync(player, state, () -> OpenPgp.parseKeyRing(text), (current, ring) -> {
+                if (auth.hasSecurityProof(player, current)) {
+                    account.pgpKey(ring.encoded(), ring.primaryFingerprint());
+                    auth.securityChanged(player, current, "pgp-on");
+                    player.sendMessage(P + "§aClave PGP guardada: §f" + OpenPgp.describe(ring));
+                }
+            });
+        }
     }
 
-    private Optional<OpenPgp.KeyRing> keyFromBook(Player player) {
-        ItemStack held = player.getInventory().getItemInMainHand();
+    private String keyFromBook(Player player) {
+        ItemStack held = InventoryCore.mainHand(player);
         List<String> pages = new ArrayList<>();
         if (held.getType() == Material.WRITABLE_BOOK && held.getItemMeta() instanceof WritableBookMeta book) {
             pages.addAll(book.getPages());
@@ -369,14 +421,9 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
                 net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(page)));
         } else {
             player.sendMessage(P + "§cSostené un libro con tu clave pública.");
-            return Optional.empty();
+            return null;
         }
-        try {
-            return Optional.of(OpenPgp.parseKeyRing(String.join("\n", pages)));
-        } catch (OpenPgp.PgpException ex) {
-            player.sendMessage(P + "§c" + ex.getMessage());
-            return Optional.empty();
-        }
+        return String.join("\n", pages);
     }
 
     private void pattern(Player player, PlayerAuthState state, String[] args) {
@@ -388,11 +435,19 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§cEl patrón está desactivado en este servidor.");
             return;
         }
-        if (args.length >= 1 && (args[0].equalsIgnoreCase("quitar") || args[0].equalsIgnoreCase("remove"))) {
-            account.pattern(null);
-            relaxTwoFactor(player, state);
-            auth.accounts().save(account);
-            player.sendMessage(P + "§ePatrón eliminado.");
+        if (!auth.requireSecurityProof(player, state)) {
+            return;
+        }
+        if (args.length > 0) {
+            if (args.length == 1 && (args[0].equalsIgnoreCase("quitar") || args[0].equalsIgnoreCase("remove"))) {
+                if (canRemove(player, state, AuthMethod.PATTERN)) {
+                    account.pattern(null);
+                    auth.securityChanged(player, state, "pattern-off");
+                    player.sendMessage(P + "§ePatrón eliminado.");
+                }
+            } else {
+                player.sendMessage(P + "§7Usá /auth patron o /auth patron quitar.");
+            }
             return;
         }
         state.pendingPattern = null;
@@ -402,7 +457,7 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
     private void openPatternSetup(Player player, String title) {
         player.openInventory(new PatternMenu(title, sequence -> {
             PlayerAuthState current = auth.state(player);
-            if (current == null || !current.authenticated) {
+            if (!auth.requireSecurityProof(player, current)) {
                 player.closeInventory();
                 return;
             }
@@ -423,28 +478,38 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
                 return;
             }
             auth.hashAsync(player, PatternMenu.secretOf(sequence), (latest, hash) -> {
-                latest.account.pattern(hash);
-                auth.accounts().save(latest.account);
-                player.sendMessage(P + "§a¡Patrón guardado! Entrá con §f/login patron§a.");
+                if (auth.hasSecurityProof(player, latest)) {
+                    latest.account.pattern(hash);
+                    auth.securityChanged(player, latest, "pattern-on");
+                    player.sendMessage(P + "§a¡Patrón guardado! Entrá con §f/login patron§a.");
+                }
             });
         }).getInventory());
     }
 
     private void discord(Player player, PlayerAuthState state, String[] args) {
         AuthAccount account = requireAccount(player, state);
+        Boolean enable = switchValue(args);
         if (account == null) {
             return;
         }
-        if (args.length == 0) {
+        if (enable == null) {
             player.sendMessage(P + "§7Uso: §f/auth discord <on|off>§7 (vinculá antes con §f/linkeardiscord§7)");
             return;
         }
-        account.discordLogin(args[0].equalsIgnoreCase("on"));
-        if (!account.discordLogin()) {
-            relaxTwoFactor(player, state);
+        if (!auth.requireSecurityProof(player, state)) {
+            return;
         }
-        auth.accounts().save(account);
-        player.sendMessage(P + (account.discordLogin() ? "§aIngreso por Discord activado." : "§eIngreso por Discord desactivado."));
+        if (enable && auth.discordLink(state).isEmpty()) {
+            player.sendMessage(P + "§cNecesitás un Discord vinculado y habilitado.");
+            return;
+        }
+        if (!enable && !canRemove(player, state, AuthMethod.DISCORD)) {
+            return;
+        }
+        account.discordLogin(enable);
+        auth.securityChanged(player, state, enable ? "discord-on" : "discord-off");
+        player.sendMessage(P + (enable ? "§aIngreso por Discord activado." : "§eIngreso por Discord desactivado."));
     }
 
     private void trust(Player player, PlayerAuthState state, String[] args, boolean add) {
@@ -453,75 +518,93 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             player.sendMessage(P + "§7Uso: §f/auth " + (add ? "confiar" : "desconfiar") + " <jugador>");
             return;
         }
-        if (args[0].equalsIgnoreCase(player.getName())) {
-            player.sendMessage(P + "§cNo podés ser tu propio amigo de confianza.");
+        if (!auth.requireSecurityProof(player, state)) {
+            return;
+        }
+        if (!auth.settings().friendsEnabled() || args[0].equalsIgnoreCase(player.getName())) {
+            player.sendMessage(P + "§cNo se puede usar ese amigo para aprobar ingresos.");
             return;
         }
         if (add) {
-            if (auth.accounts().find(args[0]).isEmpty()) {
-                player.sendMessage(P + "§c" + args[0] + " no tiene una cuenta registrada.");
+            if (auth.accounts().find(args[0]).isEmpty() || !account.trust(args[0])) {
+                player.sendMessage(P + "§cElegí otra cuenta registrada.");
                 return;
             }
-            account.trust(args[0]);
-            player.sendMessage(P + "§a" + args[0] + " puede aprobar tus ingresos.");
         } else {
-            account.untrust(args[0]);
-            relaxTwoFactor(player, state);
-            player.sendMessage(P + "§e" + args[0] + " ya no puede aprobar tus ingresos.");
+            if (account.trustedFriends().size() == 1 && !canRemove(player, state, AuthMethod.FRIEND)) {
+                return;
+            }
+            if (!account.untrust(args[0])) {
+                return;
+            }
         }
-        auth.accounts().save(account);
+        auth.securityChanged(player, state, add ? "trust-add" : "trust-remove");
+        player.sendMessage(P + "§aLista de amigos de confianza actualizada.");
     }
 
     private void twoFactor(Player player, PlayerAuthState state, String[] args) {
         AuthAccount account = requireAccount(player, state);
+        Boolean enable = switchValue(args);
         if (account == null) {
             return;
         }
-        boolean enable = args.length >= 1 && args[0].equalsIgnoreCase("on");
-        if (enable && availableMethods(state) < 2) {
-            player.sendMessage(P + "§cNecesitás al menos dos métodos configurados (por ejemplo contraseña + app).");
+        if (enable == null) {
+            player.sendMessage(P + "§7Uso: §f/auth 2fa <on|off>");
             return;
         }
+        if (!auth.requireSecurityProof(player, state)) {
+            return;
+        }
+        if (enable) {
+            Set<AuthMethod> methods = availableMethods(state);
+            methods.remove(AuthMethod.RECOVERY_CODE);
+            if (methods.size() < 2) {
+                player.sendMessage(P + "§cNecesitás al menos dos métodos habilitados (por ejemplo contraseña y app).");
+                return;
+            }
+        }
         account.requireTwoFactors(enable);
-        auth.accounts().save(account);
+        auth.securityChanged(player, state, enable ? "2fa-on" : "2fa-off");
         player.sendMessage(P + (enable ? "§aDesde ahora tu cuenta pide dos métodos distintos." : "§eYa alcanza con un método."));
     }
 
-    private void sessionResume(Player player, PlayerAuthState state, String[] args) {
-        AuthAccount account = requireAccount(player, state);
-        if (account == null) {
-            return;
-        }
-        account.sessionResume(args.length >= 1 && args[0].equalsIgnoreCase("on"));
-        auth.accounts().save(account);
-        player.sendMessage(P + (account.sessionResume()
-            ? "§aTu sesión se recuerda unas horas si volvés desde la misma conexión."
-            : "§eTu sesión ya no se recuerda: siempre vas a iniciar sesión."));
+    static Boolean switchValue(String[] args) {
+        return args.length != 1 ? null : switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "on" -> true;
+            case "off" -> false;
+            default -> null;
+        };
     }
 
-    private void forgetSession(Player player, PlayerAuthState state) {
-        AuthAccount account = requireAccount(player, state);
-        if (account != null) {
-            account.recordLogin(null, 0L);
-            auth.accounts().save(account);
-            player.sendMessage(P + "§eSesión olvidada: la próxima vez vas a tener que iniciar sesión.");
+    private boolean canRemove(Player player, PlayerAuthState state, AuthMethod method) {
+        Set<AuthMethod> methods = availableMethods(state);
+        if (!methods.remove(method) && method != AuthMethod.PREMIUM) {
+            return true;
         }
-    }
-
-    private void relaxTwoFactor(Player player, PlayerAuthState state) {
-        if (state.account.requireTwoFactors() && availableMethods(state) < 2) {
-            state.account.requireTwoFactors(false);
-            player.sendMessage(P + "§eTe quedó un solo método: se desactivó el requisito de dos métodos.");
-        }
-    }
-
-    private int availableMethods(PlayerAuthState state) {
-        Set<AuthMethod> methods = new java.util.HashSet<>(state.account.configuredMethods());
         methods.remove(AuthMethod.RECOVERY_CODE);
+        int required = state.account.requireTwoFactors() ? 2 : 1;
+        if (methods.size() >= required) {
+            return true;
+        }
+        player.sendMessage(P + "§cConfigurá otro método de ingreso antes de quitar este.");
+        return false;
+    }
+
+    private Set<AuthMethod> availableMethods(PlayerAuthState state) {
+        Set<AuthMethod> methods = new HashSet<>(state.account.configuredMethods());
+        if (!auth.settings().pgpEnabled()) {
+            methods.remove(AuthMethod.PGP);
+        }
+        if (!auth.settings().patternEnabled()) {
+            methods.remove(AuthMethod.PATTERN);
+        }
+        if (!auth.settings().friendsEnabled()) {
+            methods.remove(AuthMethod.FRIEND);
+        }
         if (auth.linkedDiscord(state).isPresent()) {
             methods.add(AuthMethod.DISCORD);
         }
-        return methods.size();
+        return methods;
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -533,7 +616,7 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage(P + "§7Uso: §f/auth admin <info|borrar|forzar|premium|resetpatron> <jugador> [on|off]");
+            sender.sendMessage(P + "§7Uso: §f/auth admin <info|borrar|forzar|premium> <jugador> [on|off]");
             return;
         }
         String target = args[1];
@@ -544,22 +627,36 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
                     + (account.requireTwoFactors() ? " §6[2 métodos]" : "")),
                 () -> sender.sendMessage(P + "§7" + target + " no está registrado."));
             case "borrar", "unregister" -> {
-                auth.forgetAccount(target);
-                sender.sendMessage(P + "§eCuenta de " + target + " eliminada; puede registrarse de nuevo.");
+                if (auth.forgetAccount(target)) {
+                    auth.audit(sender.getName(), "admin-delete", target);
+                    sender.sendMessage(P + "§eCuenta de " + target + " eliminada; puede registrarse de nuevo.");
+                } else {
+                    sender.sendMessage(P + "§7" + target + " no está registrado.");
+                }
             }
             case "forzar", "forcelogin" -> {
                 Player player = Bukkit.getPlayerExact(target);
                 if (player == null || !auth.isPending(player)) {
                     sender.sendMessage(P + "§c" + target + " no está esperando login.");
                 } else {
-                    auth.adminForceLogin(player);
-                    sender.sendMessage(P + "§aIngreso forzado para " + target + ".");
+                    if (auth.adminForceLogin(player)) {
+                        auth.audit(sender.getName(), "admin-force", player.getName());
+                        sender.sendMessage(P + "§aIngreso forzado para " + target + ".");
+                    } else {
+                        sender.sendMessage(P + "§cNo se pudo completar el ingreso forzado.");
+                    }
                 }
             }
             case "premium" -> auth.accounts().find(target).ifPresentOrElse(account -> {
-                boolean enable = args.length >= 3 && args[2].equalsIgnoreCase("on");
+                Boolean enable = switchValue(Arrays.copyOfRange(args, 2, args.length));
+                if (enable == null) {
+                    sender.sendMessage(P + "§7Uso: §f/auth admin premium <jugador> <on|off>");
+                    return;
+                }
                 account.premium(enable, enable ? account.premiumId() : null);
+                auth.invalidateCredentials(account);
                 auth.accounts().save(account);
+                auth.audit(sender.getName(), enable ? "admin-premium-on" : "admin-premium-off", account.name());
                 sender.sendMessage(P + "§7Premium de " + account.name() + ": " + (enable ? "§aon" : "§eoff"));
             }, () -> sender.sendMessage(P + "§7" + target + " no está registrado."));
             default -> sender.sendMessage(P + "§7Uso: §f/auth admin <info|borrar|forzar|premium> <jugador>");
@@ -592,7 +689,7 @@ final class AuthCommands implements CommandExecutor, TabCompleter {
             case "register" -> List.of("pgp");
             case "premium" -> List.of("off");
             default -> List.of("estado", "password", "totp", "codigos", "pgp", "patron", "discord", "confiar",
-                "desconfiar", "aprobar", "rechazar", "2fa", "sesion", "olvidar");
+                "desconfiar", "aprobar", "rechazar", "2fa", "confirmar");
         };
         String prefix = args[0].toLowerCase(Locale.ROOT);
         return options.stream().filter(option -> option.startsWith(prefix)).toList();

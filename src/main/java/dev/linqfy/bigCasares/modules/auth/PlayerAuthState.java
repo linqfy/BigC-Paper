@@ -1,6 +1,9 @@
 package dev.linqfy.bigCasares.modules.auth;
 
 import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.map.MapView;
 
 import java.net.InetAddress;
 import java.util.UUID;
@@ -14,18 +17,25 @@ final class PlayerAuthState {
     final String addressKey;
     final long joinedAtMillis;
     AuthAccount account;
+    Player onlinePlayer;
     LoginProgress progress;
-    boolean authenticated;
+    volatile boolean authenticated;
     boolean busy;
     int failures;
     boolean allowTeleport;
-    org.bukkit.Location returnLocation;
+    boolean limboStashed;
+    boolean limboReleased;
+    boolean completingLogin;
+    boolean verifiedInitialIdentity;
+    Location returnLocation;
+    InventoryStash.Stashed cachedStash;
     Component deferredJoinMessage;
 
     String pgpChallenge;
     long pgpChallengeExpiresAt;
     final StringBuilder pgpBuffer = new StringBuilder();
     OpenPgp.KeyRing pendingRegistrationKey;
+    OpenPgp.KeyRing parsedPgpKey;
     final StringBuilder keyBuffer = new StringBuilder();
 
     String discordRequestId;
@@ -36,7 +46,10 @@ final class PlayerAuthState {
     String friendApprover;
     long friendExpiresAt;
 
+    long securityProofUntil;
+    long nextPluginMessageAt;
     String pendingTotpSecret;
+    MapView qrView;
     String pendingPattern;
 
     PlayerAuthState(UUID playerId, String name, InetAddress address, String addressKey, long joinedAtMillis,

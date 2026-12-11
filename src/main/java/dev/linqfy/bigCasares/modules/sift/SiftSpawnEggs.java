@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.sift;
 
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.FluidCollisionMode;
@@ -132,7 +133,7 @@ final class SiftSpawnEggs implements Listener {
             ? clicked.getRelative(event.getBlockFace()).getLocation().add(0.5, 0.0, 0.5)
             : surfaceOfAimedWater(player);
         if (at != null && egg.spawner().spawn(at) && player.getGameMode() != GameMode.CREATIVE) {
-            player.getInventory().getItem(event.getHand()).subtract(1);
+            InventoryCore.editItem(player, event.getHand(), stack -> stack.subtract(1));
         }
     }
 
@@ -146,7 +147,7 @@ final class SiftSpawnEggs implements Listener {
     /** Vanilla spawns a baby of the base mob when its egg is used on a mob of that type. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onUseOnEntity(PlayerInteractEntityEvent event) {
-        if (eggOf(event.getPlayer().getInventory().getItem(event.getHand())).isPresent()) {
+        if (eggOf(InventoryCore.getItem(event.getPlayer(), event.getHand())).isPresent()) {
             event.setCancelled(true);
         }
     }

@@ -4,8 +4,10 @@ import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
+import org.bukkit.inventory.ItemStack;
 
 public final class InventoryLimitModule implements PluginModule {
 
@@ -75,7 +77,15 @@ public final class InventoryLimitModule implements PluginModule {
     }
 
     public int enforce(Player player) {
-        return service == null ? 0 : service.enforcePlayerInventory(player);
+        return service == null || !AuthReadiness.ready(plugin, player) ? 0 : service.enforcePlayerInventory(player);
+    }
+
+    public static boolean allowsDelivery(org.bukkit.plugin.Plugin plugin, Player player, ItemStack item) {
+        if (!(plugin instanceof BigCasares bigCasares) || bigCasares.getInventoryLimitModule() == null) {
+            return true;
+        }
+        InventoryLimitService active = bigCasares.getInventoryLimitModule().service;
+        return active == null || active.canAccept(player, item);
     }
 
     public void enforceLater(Player player) {
