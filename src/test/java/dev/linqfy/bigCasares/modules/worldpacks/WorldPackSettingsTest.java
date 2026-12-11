@@ -16,7 +16,7 @@ class WorldPackSettingsTest {
         assertTrue(settings.download());
         assertTrue(settings.lootPatch());
         assertTrue(settings.densityPatch());
-        assertTrue(settings.autoResetWorld());
+        assertFalse(settings.autoResetWorld());
         assertEquals(WorldPackCatalog.packs().size(), settings.enabledPacks().size());
     }
 

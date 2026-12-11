@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.io.File;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldPackModuleWiringTest {
@@ -39,6 +40,6 @@ class WorldPackModuleWiringTest {
         assertTrue(config.getBoolean("modules.world-packs.enabled"));
         assertTrue(config.getBoolean("world-packs.loot-patch"));
         assertTrue(config.getBoolean("world-packs.density-patch"));
-        assertTrue(config.getBoolean("world-packs.first-run.auto-reset-world"));
+        assertFalse(config.getBoolean("world-packs.first-run.auto-reset-world"));
     }
 }

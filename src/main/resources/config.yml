@@ -2428,7 +2428,7 @@ world-packs:
     # En una temporada nueva, copia los packs a <level>-worldpacks, cambia level-name
     # en server.properties y reinicia una vez para generar el mundo con los packs.
     # Solo actúa si nunca entró un jugador. El mundo vanilla original queda intacto.
-    auto-reset-world: true
+    auto-reset-world: false
   packs:
     terralith: true
     structory: true

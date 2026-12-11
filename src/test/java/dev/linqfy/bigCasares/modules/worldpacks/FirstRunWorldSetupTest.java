@@ -37,6 +37,11 @@ class FirstRunWorldSetupTest {
         Files.createDirectories(advanced.resolve("advancements"));
         Files.writeString(advanced.resolve("advancements/00000000-0000-0000-0000-000000000000.json"), "{}");
         assertFalse(FirstRunWorldSetup.isFresh(advanced));
+
+        Path modern = freshWorld(temp.resolve("modern"));
+        Files.createDirectories(modern.resolve("players/data"));
+        Files.writeString(modern.resolve("players/data/player.dat"), "player");
+        assertFalse(FirstRunWorldSetup.isFresh(modern));
     }
 
     @Test
@@ -49,7 +54,7 @@ class FirstRunWorldSetupTest {
         Files.writeString(level.getParent().resolve("server.properties"), "motd=hi\nlevel-name=world\n");
 
         FirstRunWorldSetup setup = setup(temp.resolve("data"));
-        assertTrue(setup.prepare(level, true));
+        assertTrue(prepare(setup, level, true));
 
         Path fresh = level.getParent().resolve("world-worldpacks");
         assertTrue(Files.isRegularFile(fresh.resolve("datapacks/terralith/pack.mcmeta")));
@@ -67,7 +72,7 @@ class FirstRunWorldSetupTest {
         Files.writeString(level.getParent().resolve("server.properties"), "level-name=world\n");
 
         FirstRunWorldSetup setup = setup(temp.resolve("data"));
-        assertFalse(setup.prepare(level, true));
+        assertFalse(prepare(setup, level, true));
         assertFalse(Files.exists(level.getParent().resolve("world-worldpacks")));
     }
 
@@ -79,8 +84,8 @@ class FirstRunWorldSetupTest {
         Path data = temp.resolve("data");
 
         FirstRunWorldSetup first = setup(data);
-        assertTrue(first.prepare(level, true));
-        assertFalse(setup(data).prepare(level, true));
+        assertTrue(prepare(first, level, true));
+        assertFalse(prepare(setup(data), level, true));
     }
 
 
@@ -98,7 +103,8 @@ class FirstRunWorldSetupTest {
         pending.addProperty("new-level", fresh.toAbsolutePath().normalize().toString());
         WorldPackJson.write(data.resolve(FirstRunWorldSetup.STATE_FILE), pending);
 
-        assertTrue(setup(data).prepare(level, false));
+        assertFalse(prepare(setup(data), level, false));
+        assertTrue(prepare(setup(data), level, true));
         assertTrue(Files.isRegularFile(fresh.resolve("datapacks/terralith/pack.mcmeta")));
         assertEquals("DONE", state(data).get("status").getAsString());
     }
@@ -109,7 +115,12 @@ class FirstRunWorldSetupTest {
         Files.createDirectories(level.resolve("datapacks"));
         Files.writeString(level.getParent().resolve("server.properties"), "level-name=world\n");
 
-        assertFalse(setup(temp.resolve("data")).prepare(level, false));
+        assertFalse(prepare(setup(temp.resolve("data")), level, false));
+    }
+
+    private static boolean prepare(FirstRunWorldSetup setup, Path level, boolean packsReady) throws IOException {
+        FirstRunWorldSetup.Prepared prepared = setup.stage(level, packsReady);
+        return prepared != null && setup.activate(prepared);
     }
 
     private static FirstRunWorldSetup setup(Path data) {

@@ -10,6 +10,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * {@code world-packs}: installs the pinned Stardust Labs world-generation datapacks and
@@ -19,6 +23,7 @@ import java.time.Clock;
 public final class WorldPackModule implements PluginModule {
 
     public static final String MODULE_ID = "world-packs";
+    private static final Object WORLD_PACK_INSTALLATION = new Object();
 
     private final JavaPlugin plugin;
     private RuntimeRegistrationScope compatibilityScope;
@@ -26,6 +31,9 @@ public final class WorldPackModule implements PluginModule {
     private WorldPackInstaller installer;
     private WorldPackInstaller.InstallReport lastReport;
     private Path levelDirectory;
+    private BukkitRuntimeRegistrations registrations;
+    private ExecutorService worker;
+    private boolean installing;
 
     public WorldPackModule(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -57,17 +65,18 @@ public final class WorldPackModule implements PluginModule {
             Clock.systemUTC(),
             plugin.getLogger()
         );
-        this.lastReport = installNow();
-
-        BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         PluginCommand command = plugin.getCommand("worldpacks");
         if (command == null) {
             throw new IllegalStateException("Required command is not declared: worldpacks");
         }
+        registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        worker = Executors.newSingleThreadExecutor(task -> Thread.ofPlatform()
+            .name("bigcasares-world-packs").daemon().unstarted(task));
+        registrations.ownCleanup("world-packs-worker", worker::shutdownNow);
         WorldPackCommand executor = new WorldPackCommand(this);
         registrations.bindCommand("world-packs-command", command, executor, executor);
-        maybeResetFirstWorld(registrations, loaded);
         scope.register("world-packs-state", this::clearRuntimeState);
+        installAsync(report -> {});
     }
 
     @Override
@@ -85,20 +94,15 @@ public final class WorldPackModule implements PluginModule {
         installer = null;
         lastReport = null;
         levelDirectory = null;
+        registrations = null;
+        worker = null;
+        installing = false;
     }
 
-    private void maybeResetFirstWorld(BukkitRuntimeRegistrations registrations, WorldPackSettings loaded) {
-        if (!loaded.autoResetWorld()) {
-            return;
-        }
-        FirstRunWorldSetup setup = new FirstRunWorldSetup(
-            plugin.getDataFolder().toPath(), plugin.getLogger(), Clock.systemUTC());
+    private void activateFreshWorld(FirstRunWorldSetup setup, FirstRunWorldSetup.Prepared prepared) {
+        if (prepared == null || !plugin.getServer().getOnlinePlayers().isEmpty()) return;
         try {
-            boolean installedNow = lastReport != null && lastReport.changed();
-            if (!setup.prepare(levelDirectory, installedNow)) {
-                return;
-            }
-            registrations.scheduleDelayed("world-packs-first-run-restart", this::restartForFreshWorld, 20L);
+            if (setup.activate(prepared)) restartForFreshWorld();
         } catch (IOException failure) {
             plugin.getLogger().severe("[WorldPacks] Could not prepare the first-run world: "
                 + failure.getMessage());
@@ -116,20 +120,51 @@ public final class WorldPackModule implements PluginModule {
         }
     }
 
-    WorldPackInstaller.InstallReport installNow() {
+    boolean installAsync(Consumer<WorldPackInstaller.InstallReport> completion) {
         WorldPackInstaller current = installer;
         Path level = levelDirectory;
-        if (current == null || level == null) {
-            return new WorldPackInstaller.InstallReport(java.util.List.of());
-        }
+        if (worker == null || installing) return false;
+        var server = plugin.getServer();
+        var logger = plugin.getLogger();
+        var directory = plugin.getDataFolder().toPath();
+        var owner = registrations;
+        var loaded = settings;
+        boolean stageFreshWorld = loaded.autoResetWorld() && server.getOnlinePlayers().isEmpty();
+        installing = true;
+        worker.execute(() -> {
+            WorldPackInstaller.InstallReport report;
+            FirstRunWorldSetup.Prepared prepared = null;
+            FirstRunWorldSetup setup = new FirstRunWorldSetup(directory, logger, Clock.systemUTC());
+            synchronized (WORLD_PACK_INSTALLATION) {
+                if (Thread.currentThread().isInterrupted()) return;
+                report = install(current, level, directory);
+                if (stageFreshWorld) {
+                    try {
+                        prepared = setup.stage(level, report.readyForNewWorld(loaded));
+                    } catch (IOException failure) {
+                        logger.warning("[WorldPacks] Could not stage the fresh world: " + failure.getMessage());
+                    }
+                }
+            }
+            if (Thread.currentThread().isInterrupted() || !plugin.isEnabled()) return;
+            FirstRunWorldSetup.Prepared preparedWorld = prepared;
+            owner.scheduleImmediate("world-packs-install-result", () -> {
+                installing = false;
+                lastReport = report;
+                logReport(report);
+                completion.accept(report);
+                activateFreshWorld(setup, preparedWorld);
+            });
+        });
+        return true;
+    }
+
+    private WorldPackInstaller.InstallReport install(WorldPackInstaller current, Path level, Path directory) {
         try {
-            WorldPackInstaller.InstallReport report = current.install(level, plugin.getDataFolder().toPath());
-            this.lastReport = report;
-            logReport(report);
-            return report;
+            return current.install(level, directory);
         } catch (RuntimeException failure) {
             plugin.getLogger().severe("[WorldPacks] Installation failed: " + failure.getMessage());
-            return new WorldPackInstaller.InstallReport(java.util.List.of(
+            return new WorldPackInstaller.InstallReport(List.of(
                 new WorldPackInstaller.PackResult("world-packs", WorldPackInstaller.Outcome.FAILED,
                     level.resolve("datapacks"), failure.getClass().getSimpleName() + ": " + failure.getMessage())));
         }

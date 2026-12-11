@@ -26,6 +26,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldPackInstallerTest {
 
+    @Test
+    void freshWorldRequiresEveryEnabledPack(@TempDir Path level) {
+        var settings = new WorldPackSettings(false, true, true, java.util.Set.of("terralith", "incendium"), List.of());
+        var installed = new WorldPackInstaller.PackResult("terralith", WorldPackInstaller.Outcome.INSTALLED, level, "");
+        var failed = new WorldPackInstaller.PackResult("incendium", WorldPackInstaller.Outcome.FAILED, level, "");
+        var ready = new WorldPackInstaller.PackResult("incendium", WorldPackInstaller.Outcome.UNCHANGED, level, "");
+        assertFalse(new WorldPackInstaller.InstallReport(List.of(installed, failed)).readyForNewWorld(settings));
+        assertTrue(new WorldPackInstaller.InstallReport(List.of(installed, ready)).readyForNewWorld(settings));
+    }
+
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-10T20:00:00Z"), ZoneOffset.UTC);
 
     @Test

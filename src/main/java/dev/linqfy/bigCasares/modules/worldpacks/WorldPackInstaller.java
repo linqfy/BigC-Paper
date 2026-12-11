@@ -67,6 +67,16 @@ public final class WorldPackInstaller {
         public List<PackResult> failures() {
             return results.stream().filter(result -> result.outcome() == Outcome.FAILED).toList();
         }
+
+        public boolean readyForNewWorld(WorldPackSettings settings) {
+            return !settings.enabledPacks().isEmpty()
+                && failures().isEmpty()
+                && settings.enabledPacks().stream().allMatch(id -> results.stream().anyMatch(result ->
+                    id.equals(result.id()) && switch (result.outcome()) {
+                        case INSTALLED, UPDATED, UNCHANGED -> true;
+                        default -> false;
+                    }));
+        }
     }
 
     private final List<WorldPack> packs;
@@ -112,6 +122,7 @@ public final class WorldPackInstaller {
         }
 
         for (WorldPack pack : packs) {
+            if (Thread.currentThread().isInterrupted()) break;
             Path target = datapacks.resolve(pack.folder());
             if (!settings.enabled(pack.id())) {
                 try {
@@ -142,12 +153,12 @@ public final class WorldPackInstaller {
             }
         }
 
-        if (results.stream().anyMatch(result -> result.outcome() == Outcome.INSTALLED
-            || result.outcome() == Outcome.UPDATED || result.outcome() == Outcome.REMOVED)) {
+        if (!Thread.currentThread().isInterrupted()) {
             try {
                 patcher.mergeCommonMetadata(installed);
             } catch (IOException | RuntimeException failure) {
                 logger.log(Level.WARNING, "[WorldPacks] Could not merge common worldgen metadata", failure);
+                results.add(new PackResult("world-packs", Outcome.FAILED, datapacks, "Could not merge worldgen metadata"));
             }
         }
         return new InstallReport(results);
@@ -174,11 +185,13 @@ public final class WorldPackInstaller {
                 throw new IOException("Archive has no pack.mcmeta at its root: " + archive);
             }
             patcher.patch(pack, staging);
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("World pack install cancelled");
+            writeMarker(staging, marker, pack);
             boolean existed = Files.exists(target);
             if (existed) {
                 backup(target, backups);
-            }            move(staging, target);
-            writeMarker(target, marker, pack);
+            }
+            move(staging, target);
             return new PackResult(pack.id(), existed ? Outcome.UPDATED : Outcome.INSTALLED, target,
                 existed ? "reinstalled and patched" : "installed and patched");
         } finally {

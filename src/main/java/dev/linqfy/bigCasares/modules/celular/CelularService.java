@@ -100,7 +100,7 @@ public final class CelularService {
             return path.toLowerCase(Locale.ROOT).startsWith("chests/village/");
         }
         if ("terralith".equals(namespace)) {
-            return path.toLowerCase(Locale.ROOT).startsWith("loot_table/village/");
+            return path.toLowerCase(Locale.ROOT).startsWith("village/");
         }
         return false;
     }

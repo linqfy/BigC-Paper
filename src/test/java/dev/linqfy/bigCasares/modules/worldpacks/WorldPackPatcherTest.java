@@ -36,6 +36,22 @@ class WorldPackPatcherTest {
     }
 
     @Test
+    void sanitizesDeclaredOverlayLoot(@TempDir Path temp) throws IOException {
+        write(temp.resolve("pack.mcmeta"), """
+            {"overlays":{"entries":[{"directory":"modern","min_format":107,"max_format":[107,1]}]}}
+            """);
+        Path loot = temp.resolve("modern/data/structory_towers/loot_table/top/ocean_pillar_top.json");
+        write(loot, """
+            {"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:enchanted_golden_apple"},
+            {"type":"minecraft:item","name":"minecraft:apple"}]}]}
+            """);
+        new WorldPackPatcher(true, false).patch(
+            WorldPackCatalog.byId(WorldPackCatalog.STRUCTORY_TOWERS).orElseThrow(), temp);
+        assertFalse(Files.readString(loot).contains("enchanted_golden_apple"));
+        assertTrue(Files.readString(loot).contains("minecraft:apple"));
+    }
+
+    @Test
     void commonMapMetadataIsMergedIntoEveryPack(@TempDir Path temp) throws IOException {
         Path first = temp.resolve("first");
         Path second = temp.resolve("second");

@@ -35,7 +35,7 @@ public record WorldPackSettings(
         Set<String> enabledPacks,
         List<String> warnings
     ) {
-        this(download, lootPatch, densityPatch, true, enabledPacks, warnings);
+        this(download, lootPatch, densityPatch, false, enabledPacks, warnings);
     }
 
     public WorldPackSettings {
@@ -44,7 +44,7 @@ public record WorldPackSettings(
     }
 
     public static WorldPackSettings defaults() {
-        return new WorldPackSettings(true, true, true, true,
+        return new WorldPackSettings(true, true, true, false,
             WorldPackCatalog.packs().stream().map(WorldPack::id).collect(
                 java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
             List.of());
@@ -56,14 +56,14 @@ public record WorldPackSettings(
         boolean download = true;
         boolean lootPatch = true;
         boolean densityPatch = true;
-        boolean autoResetWorld = true;
+        boolean autoResetWorld = false;
         Set<String> packs = WorldPackCatalog.packs().stream().map(WorldPack::id)
             .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         if (section != null) {
             download = section.getBoolean("download", true);
             lootPatch = section.getBoolean("loot-patch", true);
             densityPatch = section.getBoolean("density-patch", true);
-            autoResetWorld = section.getBoolean("first-run.auto-reset-world", true);
+            autoResetWorld = section.getBoolean("first-run.auto-reset-world", false);
             ConfigurationSection toggles = section.getConfigurationSection("packs");
             if (toggles != null) {
                 List<String> unknown = new ArrayList<>();
