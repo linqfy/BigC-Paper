@@ -549,8 +549,11 @@ final class ToffyEventRuntime implements Listener {
         }
         // Every inventory of the batch is on disk before any of them is cleared; a failed write refuses the whole batch.
         List<EventPlayerSnapshot> snapshots = new ArrayList<>(ready.size());
+        Map<UUID, InventoryCore.Checkpoint> inventories = new LinkedHashMap<>();
         for (Player player : ready) {
-            snapshots.add(capture(player));
+            InventoryCore.Checkpoint inventory = InventoryCore.checkpoint(player);
+            snapshots.add(capture(player, inventory.contents()));
+            inventories.put(player.getUniqueId(), inventory);
             inFlightAdmits.add(player.getUniqueId());
         }
         store.putAllAsync(snapshots, persistence).whenCompleteAsync((ignored, failure) -> {
@@ -581,6 +584,7 @@ final class ToffyEventRuntime implements Listener {
                 UUID playerId = player.getUniqueId();
                 current.pending.remove(playerId);
                 if (!player.isOnline() || player.isDead()
+                    || !inventories.get(playerId).matches(player)
                     || !tournaments.signedUp(current.tournament, current.group, playerId)
                     || !tournaments.levelFits(current.tournament, current.group, player)
                     || InventoryCore.ownedByOther(plugin.getServer(), playerId, custody)) {

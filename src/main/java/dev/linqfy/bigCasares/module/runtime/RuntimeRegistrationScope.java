@@ -9,17 +9,24 @@ import java.util.Set;
 public final class RuntimeRegistrationScope {
 
     private final RuntimeGeneration generation;
+    private final RuntimeGeneration localLifetime;
     private final String ownerId;
     private final List<Registration> registrations = new ArrayList<>();
     private final Set<String> resourceIds = new HashSet<>();
     private boolean closed;
 
     public RuntimeRegistrationScope() {
-        this(new RuntimeGeneration(0), "runtime");
+        this(new RuntimeGeneration(0), "runtime", true);
     }
 
+    /** Creates a scope within a shared generation, whose owner controls retirement. */
     public RuntimeRegistrationScope(RuntimeGeneration generation, String ownerId) {
+        this(generation, ownerId, false);
+    }
+
+    private RuntimeRegistrationScope(RuntimeGeneration generation, String ownerId, boolean ownsGeneration) {
         this.generation = Objects.requireNonNull(generation, "generation");
+        this.localLifetime = ownsGeneration ? generation : new RuntimeGeneration(generation.id());
         this.ownerId = Objects.requireNonNull(ownerId, "ownerId").trim();
         if (this.ownerId.isEmpty()) {
             throw new IllegalArgumentException("ownerId must not be blank");
@@ -59,12 +66,12 @@ public final class RuntimeRegistrationScope {
                 return new RuntimeCleanupReport(List.of(), true);
             }
             closed = true;
-            generation.retire();
             snapshot = List.copyOf(registrations);
             registrations.clear();
             resourceIds.clear();
         }
 
+        localLifetime.retire();
         List<RuntimeCleanupOutcome> outcomes = new ArrayList<>(snapshot.size());
         for (int index = snapshot.size() - 1; index >= 0; index--) {
             Registration registration = snapshot.get(index);
@@ -87,7 +94,8 @@ public final class RuntimeRegistrationScope {
     }
 
     public Runnable guard(Runnable callback) {
-        return generation.guard(callback);
+        Runnable guarded = localLifetime.guard(callback);
+        return localLifetime == generation ? guarded : generation.guard(guarded);
     }
 
     private record Registration(String resourceId, RuntimeCleanupAction action) {

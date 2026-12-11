@@ -555,6 +555,7 @@ final class DuelService implements InventoryCustody {
                 && sessions.get(session.second()) == session
                 && first != null && second != null
                 && !first.isDead() && !second.isDead()
+                && snapFirst.inventory().matches(first) && snapSecond.inventory().matches(second)
                 && !eitherOwnedByOther(session);
             if (!firstSaved || !secondSaved || !sessionLive) {
                 unappliedRevisions.remove(snapFirst.playerId(), snapFirst.revision());
@@ -603,7 +604,6 @@ final class DuelService implements InventoryCustody {
     }
 
     private void prepare(Player player, DuelKit kit, Location spawn) {
-        player.closeInventory();
         ensureRunning();
         if (ownedByOther(player.getUniqueId())) throw new IllegalStateException("Inventario adquirido por otro evento");
         for (PotionEffect effect : player.getActivePotionEffects()) {

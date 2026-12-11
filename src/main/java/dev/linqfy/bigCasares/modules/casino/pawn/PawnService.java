@@ -61,7 +61,7 @@ public final class PawnService implements CasinoServices {
     private final Map<UUID, PawnTransaction> pending = new LinkedHashMap<>();
     private final Set<UUID> inFlight = new LinkedHashSet<>();
     private final InventoryCustody custody = this::ownsInventory;
-    private boolean storageFaulted;
+    private volatile boolean storageFaulted;
     private boolean closing;
 
     public PawnService(CasinoSettings.Pawn settings, CasinoBank bank, File file, Logger logger, LongSupplier clock) {
@@ -1221,17 +1221,11 @@ public final class PawnService implements CasinoServices {
         if (storageFaulted) {
             return;
         }
-        String serialized = serializeYaml().saveToString();
         if (closing) {
-            try {
-                CasinoFiles.durableSave(serialized, file);
-            } catch (IOException failure) {
-                storageFaulted = true;
-                logger.log(Level.SEVERE, "[Casino] Could not save the pawn shop", failure);
-            }
+            saveRequiredOrFault();
             return;
         }
-        persistence.run("pawn", () -> CasinoFiles.durableSave(serialized, file))
+        saveSnapshotAsync()
             .whenComplete((ignored, failure) -> {
                 if (failure != null) {
                     storageFaulted = true;
@@ -1245,8 +1239,8 @@ public final class PawnService implements CasinoServices {
             throw new IllegalStateException("La casa de empeños está bloqueada por un error de guardado.");
         }
         try {
-            CasinoFiles.durableSave(serializeYaml(), file);
-        } catch (IOException failure) {
+            saveSnapshotAsync().join();
+        } catch (RuntimeException failure) {
             storageFaulted = true;
             throw new IllegalStateException("Could not save the pawn shop", failure);
         }

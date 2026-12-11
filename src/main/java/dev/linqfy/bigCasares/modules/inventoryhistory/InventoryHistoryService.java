@@ -169,7 +169,7 @@ final class InventoryHistoryService implements InventoryCustody {
                 outcome.completeExceptionally(unwrap(backupFailure));
                 return;
             }
-            if (!canRestore(player)) {
+            if (!canRestore(player) || !before.matches(player)) {
                 activeRestores.remove(playerId);
                 outcome.complete(false);
                 return;

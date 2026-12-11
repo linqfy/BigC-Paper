@@ -388,11 +388,8 @@ public final class RouletteTable extends Attraction {
         Map<RouletteBet, Long> mine = bets.computeIfAbsent(id, ignored -> new LinkedHashMap<>());
         if (click.isRightClick()) {
             long current = mine.getOrDefault(bet, 0L);
-            long removed = Math.min(chip, current);
+            long removed = context.escrow().refund(key(id), Math.min(chip, current));
             if (removed > 0) {
-                long held = context.escrow().held(key(id));
-                context.escrow().adjust(key(id), id, held - removed);
-                context.bank().deposit(id, removed);
                 if (current - removed == 0) {
                     mine.remove(bet);
                 } else {

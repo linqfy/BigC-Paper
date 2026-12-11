@@ -452,11 +452,9 @@ public final class AuthModule implements PluginModule {
                 stash.retireRestored(playerId, acknowledgedRevision);
             }
             Optional<InventoryStash.RawStash> existing = stash.readRaw(playerId);
-            if (existing.isPresent()) {
-                return new PreparedJoin(existing.get(), false);
-            }
+            if (existing.isPresent()) return existing.get();
             stash.writeRaw(playerId, candidate);
-            return new PreparedJoin(candidate, true);
+            return candidate;
         }).whenCompleteAsync((prepared, error) -> {
             PlayerAuthState actual = states.get(playerId);
             if (error != null) {
@@ -467,14 +465,11 @@ public final class AuthModule implements PluginModule {
                 return;
             }
             if (!player.isOnline() || actual != state) {
-                if (prepared.wroteNew()) {
-                    // Disconnect happened before live inventory was cleared; Paper kept it, so drop the unused stash.
-                    persistence.run(playerId, () -> stash.retireRestored(playerId, prepared.raw().revision()));
-                }
+                // A reconnect may already rely on this revision. Its checkpoint owns retirement.
                 return;
             }
             player.getPersistentDataContainer().remove(restoredStashKey);
-            state.cachedStash = stash.decodeRaw(prepared.raw());
+            state.cachedStash = stash.decodeRaw(prepared);
             state.limboStashed = true;
             state.busy = false;
             InventoryCore.clear(player);
@@ -1249,7 +1244,7 @@ public final class AuthModule implements PluginModule {
     }
 
     boolean forgetAccount(String name) {
-        if (!accounts.delete(name)) {
+        if (!accounts.delete(name, persistence)) {
             return false;
         }
         premiumGate.invalidate(name);
@@ -1938,9 +1933,6 @@ public final class AuthModule implements PluginModule {
     }
 
     private record OriginalSpawn(PlayerConfigurationConnection connection, Location location, long expiresAt) {
-    }
-
-    private record PreparedJoin(InventoryStash.RawStash raw, boolean wroteNew) {
     }
 
     private record PreAuth(PlayerConfigurationConnection connection, String name, AuthAccount account, long revision,

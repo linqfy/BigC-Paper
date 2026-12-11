@@ -154,7 +154,7 @@ public final class InventoryStash implements InventoryCustody {
                 }
                 return false;
             }
-            if (!player.isOnline() || !stillValid.getAsBoolean()) {
+            if (!player.isOnline() || !stillValid.getAsBoolean() || !prepared.inventory().matches(player)) {
                 deleteIfRevisionAsync(playerId, prepared.revision());
                 return false;
             }
@@ -179,7 +179,8 @@ public final class InventoryStash implements InventoryCustody {
     private PreparedStash captureStash(Player player) {
         YamlConfiguration yaml = new YamlConfiguration();
         List<String> items = new ArrayList<>();
-        for (ItemStack item : InventoryCore.snapshot(player)) {
+        InventoryCore.Checkpoint inventory = InventoryCore.checkpoint(player);
+        for (ItemStack item : inventory.contents()) {
             items.add(item == null || item.getType().isAir() ? "" : Base64.getEncoder().encodeToString(item.serializeAsBytes()));
         }
         String revision = UUID.randomUUID().toString();
@@ -189,7 +190,7 @@ public final class InventoryStash implements InventoryCustody {
         yaml.set("level", player.getLevel());
         yaml.set("exp", (double) player.getExp());
         yaml.set("return", player.getLocation());
-        return new PreparedStash(player.getUniqueId(), player.getName(), revision, yaml);
+        return new PreparedStash(player.getUniqueId(), player.getName(), revision, yaml, inventory);
     }
 
     /** Returns a result only after the entire saved inventory was restored. */
@@ -468,7 +469,8 @@ public final class InventoryStash implements InventoryCustody {
     private record StashHeader(String revision, boolean recoveryPending) {
     }
 
-    private record PreparedStash(UUID playerId, String playerName, String revision, YamlConfiguration yaml) {
+    private record PreparedStash(UUID playerId, String playerName, String revision, YamlConfiguration yaml,
+                                 InventoryCore.Checkpoint inventory) {
     }
 
     private record LoadedRaw(YamlConfiguration yaml, String revision, boolean recoveryPending,

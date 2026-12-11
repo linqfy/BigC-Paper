@@ -4,14 +4,16 @@ import org.bukkit.Server;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,6 +27,7 @@ public final class AsyncPersistence implements AutoCloseable {
 
     private static final CompletableFuture<Void> COMPLETED = CompletableFuture.completedFuture(null);
     private static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
+    private static final int MAX_PENDING = 128;
 
     @FunctionalInterface
     public interface ThrowingSupplier<T> {
@@ -40,9 +43,10 @@ public final class AsyncPersistence implements AutoCloseable {
     private final ExecutorService ownedPool;
     private final Duration shutdownTimeout;
     private final Object lifecycle = new Object();
-    private final ConcurrentHashMap<Object, CompletableFuture<Void>> tails = new ConcurrentHashMap<>();
-    private final Set<CompletableFuture<?>> inFlight = ConcurrentHashMap.newKeySet();
+    private final Map<Object, CompletableFuture<Void>> tails = new HashMap<>();
+    private final Map<CompletableFuture<Void>, CompletableFuture<?>> inFlight = new HashMap<>();
     private boolean closed;
+    private volatile boolean aborting;
 
     public AsyncPersistence(String threadPrefix) {
         this(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors())), threadPrefix, DEFAULT_SHUTDOWN_TIMEOUT);
@@ -117,49 +121,44 @@ public final class AsyncPersistence implements AutoCloseable {
         Objects.requireNonNull(task, "task");
         CompletableFuture<Void> prev;
         CompletableFuture<T> result = new CompletableFuture<>();
-        CompletableFuture<Void> tail = result.handle((ignored, err) -> null);
+        CompletableFuture<Void> tail = new CompletableFuture<>();
         synchronized (lifecycle) {
             if (closed) {
                 return CompletableFuture.failedFuture(new IllegalStateException("Async persistence is closed"));
             }
+            if (inFlight.size() >= MAX_PENDING) {
+                return CompletableFuture.failedFuture(new RejectedExecutionException("Async persistence queue is full"));
+            }
             prev = tails.getOrDefault(key, COMPLETED);
             tails.put(key, tail);
-            inFlight.add(tail);
+            inFlight.put(tail, result);
         }
-        try {
-            prev.whenCompleteAsync((ignored, err) -> {
-                T value = null;
-                Throwable failure = null;
-                try {
-                    value = task.get();
-                } catch (Throwable thrown) {
-                    failure = thrown;
-                }
-                try {
-                    if (failure != null) {
-                        result.completeExceptionally(failure);
-                    } else {
-                        result.complete(value);
-                    }
-                } finally {
-                    synchronized (lifecycle) {
-                        inFlight.remove(tail);
-                        tails.remove(key, tail);
-                    }
-                }
-            }, executor);
-        } catch (RuntimeException rejected) {
-            synchronized (lifecycle) {
-                inFlight.remove(tail);
-                tails.remove(key, tail);
+        prev.thenApplyAsync(ignored -> {
+            if (aborting) throw new RejectedExecutionException("Async persistence is stopping");
+            try {
+                return task.get();
+            } catch (Exception failure) {
+                throw new CompletionException(failure);
             }
-            result.completeExceptionally(rejected);
-        }
+        }, executor).whenComplete((value, failure) -> {
+            try {
+                if (failure == null) result.complete(value);
+                else result.completeExceptionally(failure);
+            } finally {
+                synchronized (lifecycle) {
+                    inFlight.remove(tail);
+                    tails.remove(key, tail);
+                }
+                tail.complete(null);
+            }
+        });
         return result;
     }
 
     public int pendingCount() {
-        return inFlight.size();
+        synchronized (lifecycle) {
+            return inFlight.size();
+        }
     }
 
     /** Waits for currently queued I/O tasks to finish without closing the executor. */
@@ -172,11 +171,11 @@ public final class AsyncPersistence implements AutoCloseable {
                 if (inFlight.isEmpty()) {
                     return true;
                 }
-                snapshot = List.copyOf(inFlight);
+                snapshot = List.copyOf(inFlight.keySet());
             }
             long remainingNanos = deadlineNanos - System.nanoTime();
             if (remainingNanos <= 0L) {
-                return inFlight.isEmpty();
+                return pendingCount() == 0;
             }
             try {
                 CompletableFuture.allOf(snapshot.toArray(CompletableFuture[]::new))
@@ -195,20 +194,26 @@ public final class AsyncPersistence implements AutoCloseable {
     @Override
     public void close() {
         synchronized (lifecycle) {
+            if (closed) return;
             closed = true;
         }
-        drain(shutdownTimeout);
-        if (ownedPool != null) {
-            ownedPool.shutdown();
-            try {
-                if (!ownedPool.awaitTermination(Math.max(100L, shutdownTimeout.toMillis()), TimeUnit.MILLISECONDS)) {
-                    ownedPool.shutdownNow();
-                }
-            } catch (InterruptedException interrupted) {
-                ownedPool.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
+        if (drain(shutdownTimeout)) {
+            if (ownedPool != null) ownedPool.shutdown();
+            return;
         }
+        Map<CompletableFuture<Void>, CompletableFuture<?>> unfinished;
+        synchronized (lifecycle) {
+            aborting = true;
+            unfinished = Map.copyOf(inFlight);
+            inFlight.clear();
+            tails.clear();
+        }
+        if (ownedPool != null) ownedPool.shutdownNow();
+        var stopped = new RejectedExecutionException("Async persistence shutdown deadline expired");
+        unfinished.forEach((tail, result) -> {
+            result.completeExceptionally(stopped);
+            tail.complete(null);
+        });
     }
 
     private static boolean isActive(Plugin plugin, RuntimeRegistrationScope scope) {

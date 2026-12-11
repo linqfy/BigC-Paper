@@ -67,20 +67,18 @@ public final class CasinoModule implements PluginModule {
         created.loans().creditRating(creditRating);
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         var services = plugin.getServer().getServicesManager();
-        InventoryCustody custody = created.inventoryCustody();
-        services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
-        try {
-            registrations.ownCleanup("casino-inventory-custody", () -> services.unregister(InventoryCustody.class, custody));
-        } catch (RuntimeException | Error failure) {
-            services.unregister(InventoryCustody.class, custody);
-            throw failure;
-        }
+        java.util.Map.of("casino-pit-custody", created.inventoryCustody(), "casino-pawn-custody", created.pawn().custody())
+            .forEach((id, custody) -> {
+            registrations.ownCleanup(id, () -> services.unregister(InventoryCustody.class, custody));
+            services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
+        });
         registrations.ownCleanup("casino-runtime", created::stop);
         registrations.registerListener("casino-listener", new CasinoListener(created, registrations));
         CasinoCommand handler = new CasinoCommand(created);
         registrations.bindCommand("casino-command", command, handler, handler);
         created.start();
         registrations.scheduleRepeating("casino-tick", created::tick, 1L, 1L);
+        registrations.scheduleRepeating("casino-payout-retry", created::retryPayouts, 100L, 100L);
         runtime = created;
     }
 

@@ -74,9 +74,12 @@ public abstract class Attraction {
     /** Refunds what is in play and removes every entity. */
     public void despawn() {
         cancelScheduled();
-        onDespawn();
-        context.router().unbindAll(props);
-        props.removeAll();
+        try {
+            onDespawn();
+        } finally {
+            context.router().unbindAll(props);
+            props.removeAll();
+        }
     }
 
     protected void onDespawn() {

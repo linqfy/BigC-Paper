@@ -111,7 +111,8 @@ class DuelStateStoreRecoveryTest {
         UUID id = UUID.randomUUID();
         var revision = UUID.randomUUID().toString();
         var store = new DuelStateStore(directory.toFile(), null, Logger.getAnonymousLogger());
-        var prepared = new DuelStateStore.PreparedSnapshot(id, "player", revision, "revision: " + revision + "\nrecovery-pending: false\n");
+        var prepared = new DuelStateStore.PreparedSnapshot(id, "player", revision,
+            "revision: " + revision + "\nrecovery-pending: false\n", null);
         try (AsyncPersistence persistence = new AsyncPersistence("duels-test")) {
             assertTrue(store.writePreparedAsync(prepared, persistence).get(5, TimeUnit.SECONDS));
             assertTrue(store.has(id));

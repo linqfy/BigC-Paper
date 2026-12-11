@@ -91,10 +91,11 @@ public final class CasinoRuntime {
         File stateFile = new File(folder, "state.yml");
         double savedJackpot = YamlConfiguration.loadConfiguration(stateFile).getDouble("jackpot", 0);
         this.jackpot = new JackpotPool(settings.slots().jackpotSeed(), settings.slots().jackpotContribution(), savedJackpot);
-        CasinoEscrow escrow = new CasinoEscrow(bank, new YamlEscrowStore(new File(folder, "escrow.yml"), plugin.getLogger()));
+        CasinoEscrow escrow = new CasinoEscrow(bank, new YamlEscrowStore(new File(folder, "escrow.yml"), plugin.getLogger()),
+            plugin.getLogger());
         int refunded = escrow.refundAll();
         if (refunded > 0) {
-            plugin.getLogger().warning("[Casino] Refunded " + refunded + " bet(s) left in play by the last shutdown.");
+            plugin.getLogger().warning("[Casino] Processed refunds for " + refunded + " bet(s) left in play.");
         }
         this.pawn = new PawnService(settings.pawn(), bank, new File(folder, "pawn.yml"), plugin.getLogger(),
             System::currentTimeMillis, persistence, mainThread);
@@ -149,11 +150,16 @@ public final class CasinoRuntime {
         collector.dismissAll();
         drinkEffects.shutdown();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!AuthReadiness.awaitingAuthentication(plugin, player) && stash.has(player.getUniqueId())) {
+            if (!AuthReadiness.awaitingAuthentication(plugin, player) && stash.has(player.getUniqueId())
+                && !InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), stash)) {
                 stash.restore(player);
             }
         }
-        context.escrow().refundAll();
+        try {
+            context.escrow().refundAll();
+        } catch (RuntimeException failure) {
+            plugin.getLogger().log(Level.SEVERE, "[Casino] Escrow recovery is pending", failure);
+        }
         for (String ticket : List.copyOf(tickets)) {
             releaseTicket(ticket);
         }
@@ -276,7 +282,11 @@ public final class CasinoRuntime {
     }
 
     InventoryCustody inventoryCustody() {
-        return playerId -> stash.ownsInventory(playerId) || pawn.ownsInventory(playerId);
+        return stash;
+    }
+
+    void retryPayouts() {
+        context.escrow().retryPayouts(1);
     }
 
     void releaseInventoryCustody(Player player) {
@@ -288,10 +298,8 @@ public final class CasinoRuntime {
         if (AuthReadiness.awaitingAuthentication(plugin, player)) {
             return;
         }
-        if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), inventoryCustody())) {
-            return;
-        }
         if (stash.has(player.getUniqueId())) {
+            if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), stash)) return;
             stash.restoreAsync(player, null).thenAcceptAsync(restored -> {
                 if (!player.isOnline()) {
                     return;
@@ -301,10 +309,17 @@ public final class CasinoRuntime {
                     return;
                 }
                 player.sendMessage("§7[Casino] Te devolvimos lo que tenías guardado en el foso.");
+                recoverPawnAndDrinks(player);
             }, mainThread);
+            return;
         }
-        pawn.recover(plugin, player, context.settings().pawn().holdHours());
+        recoverPawnAndDrinks(player);
+    }
+
+    private void recoverPawnAndDrinks(Player player) {
+        if (InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), pawn.custody())) return;
         drinkEffects.restoreInventory(player);
+        pawn.recover(plugin, player, context.settings().pawn().holdHours());
     }
 
     public void saveState() {

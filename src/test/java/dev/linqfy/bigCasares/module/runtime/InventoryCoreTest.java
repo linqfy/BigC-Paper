@@ -69,8 +69,8 @@ class InventoryCoreTest {
         inventory.selected = 5;
         InventoryCore.Checkpoint saved = InventoryCore.checkpoint(inventory.player);
         TestInventory other = new TestInventory();
-
         InventoryCore.clear(inventory.player);
+        assertFalse(saved.matches(inventory.player));
         assertEquals(3, inventory.cursor.getAmount());
         inventory.cursor.setAmount(1);
         InventoryCore.setHeldItemSlot(inventory.player, 1);
@@ -81,6 +81,19 @@ class InventoryCoreTest {
         assertEquals(Material.DIAMOND, inventory.contents[5].getType());
         assertEquals(3, inventory.cursor.getAmount());
         assertEquals(5, inventory.selected);
+    }
+
+    @Test
+    void delayedReplacementRejectsAChangeInSlotsOrCursor() {
+        TestInventory inventory = new TestInventory();
+        InventoryCore.Checkpoint saved = InventoryCore.checkpoint(inventory.player);
+        assertTrue(saved.matches(inventory.player));
+
+        inventory.contents[4] = new ItemStack(Material.STONE);
+        assertFalse(saved.matches(inventory.player));
+        inventory.contents[4] = null;
+        inventory.cursor = new ItemStack(Material.APPLE);
+        assertFalse(saved.matches(inventory.player));
     }
 
     @Test

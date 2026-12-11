@@ -3,7 +3,6 @@ package dev.linqfy.bigCasares.modules.casino;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,6 +15,8 @@ class CasinoEscrowTest {
 
     static final class FakeBank implements CasinoBank {
         final Map<UUID, Long> balances = new HashMap<>();
+        boolean refuseDeposits;
+        boolean throwAfterDeposit;
 
         @Override
         public long balance(UUID player) {
@@ -33,7 +34,13 @@ class CasinoEscrowTest {
 
         @Override
         public boolean deposit(UUID player, long amount) {
+            if (refuseDeposits) {
+                return false;
+            }
             balances.merge(player, amount, Long::sum);
+            if (throwAfterDeposit) {
+                throw new IllegalStateException("Provider response lost");
+            }
             return true;
         }
 
@@ -44,16 +51,18 @@ class CasinoEscrowTest {
     }
 
     static final class MemoryStore implements CasinoEscrow.Store {
-        Map<String, CasinoEscrow.Hold> saved = new LinkedHashMap<>();
+        CasinoEscrow.Ledger saved = new CasinoEscrow.Ledger(Map.of(), Map.of());
+        boolean failWrite;
 
         @Override
-        public Map<String, CasinoEscrow.Hold> load() {
-            return new LinkedHashMap<>(saved);
+        public CasinoEscrow.Ledger load() {
+            return saved;
         }
 
         @Override
-        public void save(Map<String, CasinoEscrow.Hold> holds) {
-            saved = new LinkedHashMap<>(holds);
+        public void save(CasinoEscrow.Ledger ledger) {
+            if (failWrite) throw new IllegalStateException("Ledger unavailable");
+            saved = ledger;
         }
     }
 
@@ -96,7 +105,7 @@ class CasinoEscrowTest {
         CasinoEscrow after = new CasinoEscrow(bank, store);
         assertEquals(2, after.refundAll());
         assertEquals(500, bank.balance(player));
-        assertTrue(store.saved.isEmpty());
+        assertTrue(store.saved.holds().isEmpty());
     }
 
     @Test
@@ -110,5 +119,19 @@ class CasinoEscrowTest {
         assertEquals(1, escrow.refundPrefix("poker:a:"));
         assertEquals(850, bank.balance(player));
         assertEquals(400, escrow.held("poker:b:0:" + player));
+    }
+
+    @Test
+    void aFailedPayoutWriteLeavesTheOriginalHoldAndNeverCallsTheBank() {
+        FakeBank bank = new FakeBank();
+        bank.deposit(player, 1_000);
+        MemoryStore store = new MemoryStore();
+        CasinoEscrow escrow = new CasinoEscrow(bank, store);
+        assertTrue(escrow.take("k", player, 100));
+        store.failWrite = true;
+
+        assertThrows(IllegalStateException.class, () -> escrow.settle("k", 450));
+        assertEquals(900, bank.balance(player));
+        assertEquals(100, new CasinoEscrow(bank, store).held("k"));
     }
 }

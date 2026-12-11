@@ -58,14 +58,13 @@ public final class AuthAccountStore {
             cache.put(account.key(), account);
         }
         return persistence.submit("account:" + encoded.key(), () -> {
-            try {
-                writeEncoded(encoded);
-                return true;
-            } catch (RuntimeException ex) {
+            writeEncoded(encoded);
+            return true;
+        }).whenComplete((created, failure) -> {
+            if (failure != null) {
                 synchronized (AuthAccountStore.this) {
                     cache.remove(encoded.key(), account);
                 }
-                throw ex;
             }
         });
     }
@@ -84,13 +83,23 @@ public final class AuthAccountStore {
         }
     }
 
+    boolean delete(String name, AsyncPersistence persistence) {
+        if (persistence == null) return delete(name);
+        return persistence.submit("account:" + name.toLowerCase(Locale.ROOT), () -> delete(name)).join();
+    }
+
     public void save(AuthAccount account) {
         writeEncoded(prepareSave(account));
     }
 
     public CompletableFuture<Void> saveAsync(AuthAccount account, AsyncPersistence persistence) {
         EncodedAccount encoded = prepareSave(account);
-        return persistence.run("account:" + encoded.key(), () -> writeEncoded(encoded));
+        return persistence.run("account:" + encoded.key(), () -> {
+            synchronized (this) {
+                if (cache.get(encoded.key()) != account) return;
+            }
+            writeEncoded(encoded);
+        });
     }
 
     private synchronized EncodedAccount prepareSave(AuthAccount account) {

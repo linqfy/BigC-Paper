@@ -6,6 +6,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -309,6 +310,13 @@ public final class InventoryCore {
 
         public int heldItemSlot() {
             return heldItemSlot;
+        }
+
+        /** Checks that a delayed inventory replacement still has the state it backed up. */
+        public boolean matches(Player player) {
+            return playerId.equals(player.getUniqueId())
+                && Arrays.equals(contents, player.getInventory().getContents())
+                && Objects.equals(cursor, player.getItemOnCursor());
         }
     }
 }

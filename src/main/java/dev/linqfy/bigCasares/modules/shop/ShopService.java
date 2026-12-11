@@ -42,7 +42,7 @@ public final class ShopService {
     private final Executor mainThread;
     private final Logger logger;
     private final Set<UUID> inFlight = new LinkedHashSet<>();
-    private final InventoryCustody custody = this::ownsInventory;
+    private final InventoryCustody custody;
     private boolean closing;
 
     public ShopService(ShopItemResolver resolver, ShopEconomyGateway economy) {
@@ -67,6 +67,19 @@ public final class ShopService {
         AsyncPersistence persistence,
         Executor mainThread
     ) {
+        this(resolver, economy, postGrantEnforcer, plugin, store, persistence, mainThread, null);
+    }
+
+    ShopService(
+        ShopItemResolver resolver,
+        ShopEconomyGateway economy,
+        ToIntFunction<Player> postGrantEnforcer,
+        Plugin plugin,
+        ShopTransactionStore store,
+        AsyncPersistence persistence,
+        Executor mainThread,
+        InventoryCustody registeredCustody
+    ) {
         this.plugin = plugin;
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.economy = Objects.requireNonNull(economy, "economy");
@@ -74,6 +87,7 @@ public final class ShopService {
         this.store = store;
         this.persistence = Objects.requireNonNull(persistence, "persistence");
         this.mainThread = Objects.requireNonNull(mainThread, "mainThread");
+        this.custody = registeredCustody == null ? this::ownsInventory : registeredCustody;
         this.logger = plugin != null ? plugin.getLogger() : Logger.getLogger(ShopService.class.getName());
     }
 
@@ -224,7 +238,7 @@ public final class ShopService {
         );
         journal.put(tx);
         try {
-            journal.saveRequired();
+            journal.saveRequired(persistence);
         } catch (RuntimeException failure) {
             journal.remove(playerId);
             throw failure;
@@ -240,17 +254,17 @@ public final class ShopService {
             charged = economy.withdraw(player, tx.moneyAmount());
         } catch (RuntimeException failure) {
             journal.put(tx.withPhase(ShopTransaction.Phase.PAYMENT_UNCERTAIN));
-            journal.saveRequired();
+            journal.saveRequired(persistence);
             throw new IllegalStateException("El cobro de la compra quedó pendiente de revisión.", failure);
         }
         if (!charged) {
             journal.remove(player.getUniqueId());
-            journal.saveRequired();
+            journal.saveRequired(persistence);
             return Optional.empty();
         }
         ShopTransaction delivering = tx.withPhase(ShopTransaction.Phase.DELIVERING_ITEMS);
         journal.put(delivering);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
         return Optional.of(delivering);
     }
 
@@ -278,7 +292,7 @@ public final class ShopService {
         );
         journal.put(tx);
         try {
-            journal.saveRequired();
+            journal.saveRequired(persistence);
         } catch (RuntimeException failure) {
             journal.remove(playerId);
             throw failure;
@@ -291,7 +305,7 @@ public final class ShopService {
         ShopTransaction tx = requirePending(journal, playerId, txId, ShopTransaction.Phase.TAKING_ITEMS);
         ShopTransaction updated = tx.withItemAndInventoryAfter(ShopTransaction.Phase.TAKING_ITEMS, itemData, inventoryAfter);
         journal.put(updated);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
         return updated;
     }
 
@@ -300,7 +314,7 @@ public final class ShopService {
         ShopTransaction tx = requirePending(journal, playerId, txId, ShopTransaction.Phase.TAKING_ITEMS);
         ShopTransaction updated = tx.withPhase(ShopTransaction.Phase.PAYING_SELLER);
         journal.put(updated);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
         return updated;
     }
 
@@ -313,16 +327,16 @@ public final class ShopService {
             paid = economy.deposit(player, tx.moneyAmount());
         } catch (RuntimeException failure) {
             journal.put(tx.withPhase(ShopTransaction.Phase.PAYOUT_UNCERTAIN));
-            journal.saveRequired();
+            journal.saveRequired(persistence);
             throw new IllegalStateException("El pago de la venta quedó pendiente de revisión.", failure);
         }
         if (!paid) {
             journal.put(tx.withDeliveryReset(ShopTransaction.Phase.RETURNING_ITEMS, UUID.randomUUID().toString()));
-            journal.saveRequired();
+            journal.saveRequired(persistence);
             return false;
         }
         journal.remove(playerId);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
         return true;
     }
 
@@ -335,7 +349,7 @@ public final class ShopService {
         }
         ShopTransaction updated = tx.withInventoryAfter(tx.phase(), inventoryAfter);
         journal.put(updated);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
         return updated;
     }
 
@@ -346,7 +360,7 @@ public final class ShopService {
             return;
         }
         journal.remove(playerId);
-        journal.saveRequired();
+        journal.saveRequired(persistence);
     }
 
     public boolean cancelUnapplied(UUID playerId, String txId) {
@@ -358,7 +372,7 @@ public final class ShopService {
         if (tx.phase() == ShopTransaction.Phase.WITHDRAWING
             || (tx.phase() == ShopTransaction.Phase.TAKING_ITEMS && tx.inventoryAfter() == null)) {
             journal.remove(playerId);
-            journal.saveRequired();
+            journal.saveRequired(persistence);
             return true;
         }
         return false;
@@ -403,7 +417,7 @@ public final class ShopService {
                         store.put(tx.withPhase(ShopTransaction.Phase.PAYOUT_UNCERTAIN));
                     } else {
                         store.put(tx.withPhase(ShopTransaction.Phase.PAYING_SELLER));
-                        store.saveRequired();
+                        store.saveRequired(persistence);
                         completeSellPayout(online, tx.id());
                         return true;
                     }
@@ -418,7 +432,7 @@ public final class ShopService {
             }
         }
         try {
-            store.saveRequired();
+            store.saveRequired(persistence);
             return true;
         } catch (RuntimeException failure) {
             store.put(previous);
@@ -1008,7 +1022,7 @@ public final class ShopService {
 
     private void saveRequiredOrFault() {
         try {
-            store.saveRequired();
+            store.saveRequired(persistence);
         } catch (RuntimeException failure) {
             logger.log(Level.SEVERE, "[Shop] Could not persist shop transaction state", failure);
         }

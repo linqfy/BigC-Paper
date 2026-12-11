@@ -43,6 +43,7 @@ class AsyncPersistenceTest {
             third.orTimeout(5, TimeUnit.SECONDS).join();
 
             assertEquals(List.of("b1", "a1", "a2-fail", "a3"), log);
+            assertTrue(persistence.drain(Duration.ofSeconds(5)));
             assertEquals(0, persistence.pendingCount());
         }
     }
@@ -66,5 +67,25 @@ class AsyncPersistenceTest {
         CompletableFuture<Void> afterClose = persistence.run("k", () -> {});
         assertTrue(afterClose.isCompletedExceptionally());
         assertFalse(persistence.pendingCount() > 0);
+    }
+
+    @Test
+    void shutdownDeadlineFailsUnfinishedJobsIncludingSameKeyWaiters() throws Exception {
+        try (var persistence = new AsyncPersistence(1, "test-shutdown", Duration.ofMillis(5))) {
+            var running = new CountDownLatch(1);
+            var blocked = new CountDownLatch(1);
+            var first = persistence.run("k", () -> {
+                running.countDown();
+                blocked.await();
+            });
+            assertTrue(running.await(5, TimeUnit.SECONDS));
+            var second = persistence.run("k", () -> {});
+
+            persistence.close();
+
+            assertTrue(first.isCompletedExceptionally());
+            assertTrue(second.isCompletedExceptionally());
+            assertEquals(0, persistence.pendingCount());
+        }
     }
 }

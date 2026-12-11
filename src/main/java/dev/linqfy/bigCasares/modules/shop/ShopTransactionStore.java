@@ -57,13 +57,13 @@ public final class ShopTransactionStore {
         return transactions.remove(playerId);
     }
 
-    public void saveRequired() {
+    public void saveRequired(AsyncPersistence persistence) {
         if (storageFaulted) {
             throw new IllegalStateException("La tienda está bloqueada por un error de guardado.");
         }
         try {
-            writeDurable(serialize());
-        } catch (IOException failure) {
+            saveAsync(persistence).join();
+        } catch (RuntimeException failure) {
             storageFaulted = true;
             throw new IllegalStateException("Could not save shop transactions", failure);
         }

@@ -118,7 +118,8 @@ final class DuelStateStore {
         yaml.set("location.z", home.getZ());
         yaml.set("location.yaw", home.getYaw());
         yaml.set("location.pitch", home.getPitch());
-        ItemStack[] contents = InventoryCore.snapshot(player);
+        InventoryCore.Checkpoint inventory = InventoryCore.checkpoint(player);
+        ItemStack[] contents = inventory.contents();
         int remainingBytes = InventoryPayloadLimit.INVENTORY_BYTES;
         try {
             for (int slot = 0; slot < contents.length; slot++) {
@@ -145,7 +146,7 @@ final class DuelStateStore {
         yaml.set("escrow", escrow);
         String revision = UUID.randomUUID().toString();
         yaml.set("revision", revision);
-        return Optional.of(new PreparedSnapshot(player.getUniqueId(), player.getName(), revision, yaml.saveToString()));
+        return Optional.of(new PreparedSnapshot(player.getUniqueId(), player.getName(), revision, yaml.saveToString(), inventory));
     }
 
     CompletableFuture<Boolean> writePreparedAsync(PreparedSnapshot prepared, AsyncPersistence persistence) {
@@ -496,7 +497,8 @@ final class DuelStateStore {
         return new File(folder, player + ".yml");
     }
 
-    record PreparedSnapshot(UUID playerId, String playerName, String revision, String yamlText) {
+    record PreparedSnapshot(UUID playerId, String playerName, String revision, String yamlText,
+                            InventoryCore.Checkpoint inventory) {
     }
 
     private record SnapshotMeta(String revision, boolean recoveryPending) {

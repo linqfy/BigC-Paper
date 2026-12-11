@@ -44,6 +44,7 @@ public final class ShopModule implements PluginModule {
 
     private ShopCatalog catalog = new ShopCatalog(List.of());
     private ShopService service;
+    private final InventoryCustody custody = playerId -> service != null && service.ownsInventory(playerId);
     private ShopEconomyGateway economyGateway;
     private ShopGuiController guiController;
     private ShopNpcFactory npcFactory;
@@ -58,6 +59,7 @@ public final class ShopModule implements PluginModule {
     private BukkitRuntimeRegistrations registrations;
     private RuntimeRegistrationScope compatibilityScope;
     private long runtimeResourceSequence;
+    private long serviceGeneration;
 
     private volatile Supplier<MenuTitleStyle> menuTitleStyle = () -> MenuTitleStyle.PLAIN;
 
@@ -90,10 +92,6 @@ public final class ShopModule implements PluginModule {
         this.activeScope = scope;
         this.registrations = new BukkitRuntimeRegistrations(plugin, scope);
         this.persistence = registrations.ownCloseable("shop-persistence", new AsyncPersistence("bigcasares-shop-io"));
-        InventoryCustody custody = playerId -> {
-            ShopService active = service;
-            return active != null && active.ownsInventory(playerId);
-        };
         var services = plugin.getServer().getServicesManager();
         services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
         try {
@@ -120,6 +118,7 @@ public final class ShopModule implements PluginModule {
 
     @Override
     public void onDisable() {
+        serviceGeneration++;
         enabled = false;
         formGeneration.invalidate();
         if (service != null) {
@@ -153,13 +152,14 @@ public final class ShopModule implements PluginModule {
     }
 
     public void reload() {
+        long generation = ++serviceGeneration;
         enabled = false;
         formGeneration.invalidate();
         if (service != null) {
             service.beginShutdown();
         }
-        if (persistence != null) {
-            persistence.drain(Duration.ofSeconds(10));
+        if (persistence != null && !persistence.drain(Duration.ofSeconds(10))) {
+            throw new IllegalStateException("Shop persistence is still draining");
         }
         Economy economy = BountyEconomyGateway.resolveOrThrow(plugin);
         File file = new File(plugin.getDataFolder(), "shop.yml");
@@ -170,6 +170,7 @@ public final class ShopModule implements PluginModule {
             plugin.getDataFolder().toPath().resolve("data").resolve("shop-transactions.yml"),
             plugin.getLogger()
         );
+        var serverThread = AsyncPersistence.mainThread(plugin, activeScope);
         this.service = new ShopService(
             new ShopItemResolver(plugin.getCustomItemRegistry()),
             economyGateway,
@@ -177,7 +178,9 @@ public final class ShopModule implements PluginModule {
             plugin,
             transactionStore,
             persistence == null ? AsyncPersistence.direct() : persistence,
-            AsyncPersistence.mainThread(plugin, activeScope)
+            task -> serverThread.execute(() -> {
+                if (serviceGeneration == generation) task.run();
+            }), custody
         );
         if (guiController != null) {
             guiController.closeAll();
