@@ -3,19 +3,20 @@ package dev.linqfy.bigCasares.modules.worldpacks;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
  * One-shot first-run setup for a brand-new season. The server reads world datapacks
- * after {@code POSTWORLD} plugins enable, so the first boot can only create a vanilla
+ * before {@code POSTWORLD} plugins enable, so the first boot can only create a vanilla
  * world. Instead of deleting that world while it is open, this helper copies the freshly
  * installed datapacks into a sibling level directory and points {@code level-name} there.
  * The restart creates the new season with the packs already present, and the first
@@ -36,6 +37,9 @@ final class FirstRunWorldSetup {
     private record State(Status status, String oldLevel, String newLevel, String at) {
     }
 
+    record Prepared(Path current, Path next) {
+    }
+
     private final Path dataDirectory;
     private final Logger logger;
     private final Clock clock;
@@ -46,51 +50,62 @@ final class FirstRunWorldSetup {
         this.clock = clock;
     }
 
-    /** Creates the fresh sibling level and switches {@code server.properties}; the caller restarts. */
-    synchronized boolean prepare(Path currentLevel, boolean installedNow) throws IOException {
+    /** Copies the installed datapacks to a fresh sibling without selecting it. */
+    Prepared stage(Path currentLevel, boolean packsReady) throws IOException {
         Path current = currentLevel.toAbsolutePath().normalize();
         State state = readState();
         Path newLevel;
         if (state.status() == Status.PENDING) {
             if (state.oldLevel().isBlank() || state.newLevel().isBlank()) {
                 writeState(new State(Status.ABANDONED, current.toString(), "", clock.instant().toString()));
-                return false;
+                return null;
             }
             Path previous = Path.of(state.newLevel()).toAbsolutePath().normalize();
             if (current.equals(previous)) {
                 writeState(new State(Status.DONE, state.oldLevel(), state.newLevel(), clock.instant().toString()));
-                return false;
+                return null;
             }
             if (previous.getParent() == null || !previous.getParent().equals(current.getParent())
-                || !current.toString().equals(state.oldLevel()) || !isFresh(currentLevel)) {
+                || !current.toString().equals(state.oldLevel()) || !isFresh(current)
+                || Files.exists(previous.resolve("level.dat"))) {
                 writeState(new State(Status.ABANDONED, state.oldLevel(), state.newLevel(),
                     clock.instant().toString()));
-                return false;
+                return null;
             }
+            if (!packsReady) return null;
             newLevel = previous;
-            deleteTree(newLevel);
+            deleteTree(newLevel.resolve(DATAPACKS));
         } else {
-            if (state.status() != Status.NONE || !installedNow || !isFresh(currentLevel)) {
-                return false;
+            if (state.status() != Status.NONE || !packsReady || !isFresh(current)) {
+                return null;
             }
-            newLevel = siblingName(currentLevel);
+            newLevel = siblingName(current);
+            Files.createDirectory(newLevel);
             writeState(new State(Status.PENDING, current.toString(), newLevel.toString(),
                 clock.instant().toString()));
         }
         try {
-            copyTree(currentLevel.resolve(DATAPACKS), newLevel.resolve(DATAPACKS));
-            updateLevelName(currentLevel, newLevel);
+            copyTree(current.resolve(DATAPACKS), newLevel.resolve(DATAPACKS));
         } catch (IOException failure) {
-            deleteTree(newLevel);
-            writeState(new State(Status.FAILED, current.toString(), newLevel.toString(),
-                clock.instant().toString()));
+            deleteTree(newLevel.resolve(DATAPACKS));
             throw failure;
         }
-        writeState(new State(Status.DONE, current.toString(), newLevel.toString(),
-            clock.instant().toString()));
-        logger.warning("[WorldPacks] Fresh world: copied the packs to " + newLevel
+        return new Prepared(current, newLevel);
+    }
+
+    /** Selects a prepared level after the server thread confirms nobody is playing. */
+    boolean activate(Prepared prepared) throws IOException {
+        if (!isFresh(prepared.current()) || Files.exists(prepared.next().resolve("level.dat"))) return false;
+        updateLevelName(prepared.current(), prepared.next());
+        try {
+            writeState(new State(Status.DONE, prepared.current().toString(), prepared.next().toString(),
+                clock.instant().toString()));
+        } catch (IOException failure) {
+            logger.warning("[WorldPacks] Could not mark the first-run switch complete: " + failure.getMessage());
+        }
+        logger.warning("[WorldPacks] Fresh world: copied the packs to " + prepared.next()
             + " and set level-name; the restart will generate the new season there. "
-            + "The pristine vanilla world remains at " + currentLevel + ".");
+            + "The pristine vanilla world remains at " + prepared.current() + ".");
         return true;
     }
 
@@ -100,7 +115,10 @@ final class FirstRunWorldSetup {
         }
         return !hasFiles(levelDirectory.resolve("playerdata"), ".dat")
             && !hasFiles(levelDirectory.resolve("stats"), ".json")
-            && !hasFiles(levelDirectory.resolve("advancements"), ".json");
+            && !hasFiles(levelDirectory.resolve("advancements"), ".json")
+            && !hasFiles(levelDirectory.resolve("players/data"), ".dat")
+            && !hasFiles(levelDirectory.resolve("players/stats"), ".json")
+            && !hasFiles(levelDirectory.resolve("players/advancements"), ".json");
     }
 
     private Path siblingName(Path currentLevel) {
@@ -133,7 +151,13 @@ final class FirstRunWorldSetup {
         if (!replaced) {
             lines.add("level-name=" + newName);
         }
-        Files.write(properties, lines, StandardCharsets.UTF_8);
+        Path temporary = Files.createTempFile(properties.getParent(), "server-properties-", ".tmp");
+        try {
+            Files.write(temporary, lines, StandardCharsets.UTF_8);
+            Files.move(temporary, properties, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     private static void copyTree(Path source, Path destination) throws IOException {
@@ -145,6 +169,7 @@ final class FirstRunWorldSetup {
             paths = files.toList();
         }
         for (Path path : paths) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("World switch cancelled");
             Path target = destination.resolve(source.relativize(path));
             if (Files.isDirectory(path)) {
                 Files.createDirectories(target);

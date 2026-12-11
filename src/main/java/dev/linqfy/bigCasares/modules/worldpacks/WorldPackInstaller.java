@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -75,6 +76,16 @@ public final class WorldPackInstaller {
         public List<PackResult> failures() {
             return results.stream().filter(result -> result.outcome() == Outcome.FAILED).toList();
         }
+
+        public boolean readyForNewWorld(WorldPackSettings settings) {
+            return !settings.enabledPacks().isEmpty()
+                && failures().isEmpty()
+                && settings.enabledPacks().stream().allMatch(id -> results.stream().anyMatch(result ->
+                    id.equals(result.id()) && switch (result.outcome()) {
+                        case INSTALLED, UPDATED, UNCHANGED -> true;
+                        default -> false;
+                    }));
+        }
     }
 
     private final List<WorldPack> packs;
@@ -122,12 +133,18 @@ public final class WorldPackInstaller {
         Map<String, List<WorldPack>> enabled = new LinkedHashMap<>();
         Map<String, List<WorldPack>> disabled = new LinkedHashMap<>();
         for (WorldPack pack : packs) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             (settings.enabled(pack.id()) ? enabled : disabled)
                 .computeIfAbsent(pack.folder(), ignored -> new ArrayList<>()).add(pack);
         }
 
         Set<String> enabledFolders = new HashSet<>(enabled.keySet());
         for (Map.Entry<String, List<WorldPack>> entry : enabled.entrySet()) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             List<WorldPack> layers = entry.getValue();
             Path target = datapacks.resolve(entry.getKey());
             WorldPack base = layers.stream().filter(pack -> !pack.overlay()).findFirst().orElse(null);
@@ -175,6 +192,9 @@ public final class WorldPackInstaller {
 
         Set<String> removedFolders = new HashSet<>();
         for (Map.Entry<String, List<WorldPack>> entry : disabled.entrySet()) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             if (enabledFolders.contains(entry.getKey())) {
                 for (WorldPack pack : entry.getValue()) {
                     results.add(new PackResult(pack.id(), Outcome.SKIPPED,
@@ -200,12 +220,13 @@ public final class WorldPackInstaller {
             }
         }
 
-        if (results.stream().anyMatch(result -> result.outcome() == Outcome.INSTALLED
-            || result.outcome() == Outcome.UPDATED || result.outcome() == Outcome.REMOVED)) {
+        if (!Thread.currentThread().isInterrupted() && !patchableRoots.isEmpty()) {
             try {
                 patcher.mergeCommonMetadata(patchableRoots);
             } catch (IOException | RuntimeException failure) {
                 logger.log(Level.WARNING, "[WorldPacks] Could not merge common worldgen metadata", failure);
+                results.add(new PackResult("world-packs", Outcome.FAILED, datapacks,
+                    "Could not merge worldgen metadata"));
             }
         }
         return new InstallReport(results);
@@ -228,6 +249,9 @@ public final class WorldPackInstaller {
 
         List<Path> archives = new ArrayList<>();
         for (WorldPack layer : layers) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedIOException("World pack install cancelled");
+            }
             archives.add(ensureArchive(layer, cache));
         }
         Path staging = stagingRoot.resolve(base.folder() + "-" + UUID.randomUUID());
@@ -239,16 +263,22 @@ public final class WorldPackInstaller {
                 throw new IOException("Combined pack has no pack.mcmeta: " + target);
             }
             for (WorldPack layer : layers) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedIOException("World pack install cancelled");
+                }
                 if (layer.patchFiles()) {
                     patcher.patch(layer, staging);
                 }
+            }
+            writeMarker(staging, layers, marker);
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedIOException("World pack install cancelled");
             }
             boolean existed = Files.exists(target);
             if (existed) {
                 backup(target, backups);
             }
             move(staging, target);
-            writeMarker(target, layers, marker);
             Outcome outcome = existed ? Outcome.UPDATED : Outcome.INSTALLED;
             String detail = existed ? "reinstalled" : "installed";
             return layers.stream()
@@ -301,6 +331,9 @@ public final class WorldPackInstaller {
         try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(archive))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedIOException("World pack extraction cancelled");
+                }
                 String name = entry.getName().replace('\\', '/');
                 if (name.isBlank() || name.startsWith("/") || name.indexOf('\0') >= 0) {
                     throw new IOException("Unsafe archive entry: " + name);
@@ -323,7 +356,7 @@ public final class WorldPackInstaller {
         }
     }
 
-    private String groupMarker(List<WorldPack> layers) {
+    private static String groupMarker(List<WorldPack> layers) {
         return layers.stream()
             .map(layer -> layer.id() + ":" + layer.sha256() + ":" + layer.patchFiles())
             .collect(Collectors.joining(","));

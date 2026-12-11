@@ -56,8 +56,14 @@ final class WorldPackCommand implements CommandExecutor, TabCompleter {
     }
 
     private void install(CommandSender sender) {
-        sender.sendMessage(PREFIX + "§7Instalando y parchando packs...");
-        WorldPackInstaller.InstallReport report = module.installNow();
+        if (module.installAsync(report -> sendInstallReport(sender, report))) {
+            sender.sendMessage(PREFIX + "§7Instalando y parchando packs...");
+        } else {
+            sender.sendMessage(PREFIX + "§eEl instalador no está disponible o ya está trabajando.");
+        }
+    }
+
+    private void sendInstallReport(CommandSender sender, WorldPackInstaller.InstallReport report) {
         long installed = report.results().stream()
             .filter(result -> result.outcome() == WorldPackInstaller.Outcome.INSTALLED
                 || result.outcome() == WorldPackInstaller.Outcome.UPDATED)

@@ -43,6 +43,23 @@ public final class WorldPackPatcher {
     }
 
     public void patch(WorldPack pack, Path root) throws IOException {
+        patchDirectory(pack, root);
+        Path manifest = root.resolve("pack.mcmeta");
+        if (!Files.isRegularFile(manifest)) return;
+        JsonObject metadata = WorldPackJson.readObject(manifest);
+        JsonObject overlays = metadata.getAsJsonObject("overlays");
+        if (overlays == null || !overlays.has("entries")) return;
+        for (JsonElement entry : overlays.getAsJsonArray("entries")) {
+            String directory = entry.getAsJsonObject().get("directory").getAsString();
+            Path overlay = root.resolve(directory).normalize();
+            if (!overlay.startsWith(root.normalize()) || overlay.equals(root.normalize())) {
+                throw new IOException("Overlay must be located inside the datapack: " + directory);
+            }
+            if (Files.isDirectory(overlay)) patchDirectory(pack, overlay);
+        }
+    }
+
+    private void patchDirectory(WorldPack pack, Path root) throws IOException {
         silenceToast(root);
         if (lootPatch) {
             LootTableSanitizer.sanitize(root);
