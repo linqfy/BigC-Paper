@@ -16,6 +16,7 @@ class WorldPackSettingsTest {
         assertTrue(settings.download());
         assertTrue(settings.lootPatch());
         assertTrue(settings.densityPatch());
+        assertTrue(settings.autoResetWorld());
         assertEquals(WorldPackCatalog.packs().size(), settings.enabledPacks().size());
     }
 
@@ -27,6 +28,8 @@ class WorldPackSettingsTest {
               download: false
               loot-patch: false
               density-patch: false
+              first-run:
+                auto-reset-world: false
               packs:
                 terralith: false
                 incendium: true
@@ -37,6 +40,7 @@ class WorldPackSettingsTest {
         assertFalse(settings.download());
         assertFalse(settings.lootPatch());
         assertFalse(settings.densityPatch());
+        assertFalse(settings.autoResetWorld());
         assertFalse(settings.enabled(WorldPackCatalog.TERRALITH));
         assertTrue(settings.enabled(WorldPackCatalog.INCENDIUM));
         assertTrue(settings.warnings().stream().anyMatch(warning -> warning.contains("not-a-pack")));

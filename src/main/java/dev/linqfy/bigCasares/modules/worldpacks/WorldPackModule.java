@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -65,6 +66,7 @@ public final class WorldPackModule implements PluginModule {
         }
         WorldPackCommand executor = new WorldPackCommand(this);
         registrations.bindCommand("world-packs-command", command, executor, executor);
+        maybeResetFirstWorld(registrations, loaded);
         scope.register("world-packs-state", this::clearRuntimeState);
     }
 
@@ -83,6 +85,35 @@ public final class WorldPackModule implements PluginModule {
         installer = null;
         lastReport = null;
         levelDirectory = null;
+    }
+
+    private void maybeResetFirstWorld(BukkitRuntimeRegistrations registrations, WorldPackSettings loaded) {
+        if (!loaded.autoResetWorld()) {
+            return;
+        }
+        FirstRunWorldSetup setup = new FirstRunWorldSetup(
+            plugin.getDataFolder().toPath(), plugin.getLogger(), Clock.systemUTC());
+        try {
+            boolean installedNow = lastReport != null && lastReport.changed();
+            if (!setup.prepare(levelDirectory, installedNow)) {
+                return;
+            }
+            registrations.scheduleDelayed("world-packs-first-run-restart", this::restartForFreshWorld, 20L);
+        } catch (IOException failure) {
+            plugin.getLogger().severe("[WorldPacks] Could not prepare the first-run world: "
+                + failure.getMessage());
+        }
+    }
+
+    private void restartForFreshWorld() {
+        plugin.getLogger().warning("[WorldPacks] Restarting for the first-run world reset.");
+        try {
+            plugin.getServer().restart();
+        } catch (RuntimeException failure) {
+            plugin.getLogger().warning("[WorldPacks] Automatic restart is unavailable ("
+                + failure.getMessage() + "); stopping. Start the server again to generate the new world.");
+            plugin.getServer().shutdown();
+        }
     }
 
     WorldPackInstaller.InstallReport installNow() {
@@ -116,11 +147,7 @@ public final class WorldPackModule implements PluginModule {
             }
         }
         if (report.restartRequired()) {
-            plugin.getLogger().warning("[WorldPacks] Datapacks changed; restart the server before opening the "
-                + "world. World generation is only read at startup.");
-            plugin.getLogger().warning("[WorldPacks] If this is a brand-new world, stop now, delete its region "
-                + "and level data but keep " + levelDirectory.resolve("datapacks")
-                + ", then start again: chunks generated before this install stay vanilla.");
+            plugin.getLogger().warning("[WorldPacks] Datapacks changed; world generation is only read at startup.");
         }
     }
 

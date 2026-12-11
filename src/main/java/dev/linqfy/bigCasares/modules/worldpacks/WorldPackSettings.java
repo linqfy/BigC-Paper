@@ -14,6 +14,8 @@ import java.util.Set;
  * @param download      fetch missing archives from their pinned official URL
  * @param lootPatch     apply the progression loot sanitizer after installation
  * @param densityPatch  lower the density of the most generous structure sets
+ * @param autoResetWorld move the first vanilla world aside and restart once so the new
+ *                       season generates with the packs
  * @param enabledPacks  catalog ids that should be installed
  * @param warnings      human-readable config problems, already shaped for the logger
  */
@@ -21,9 +23,20 @@ public record WorldPackSettings(
     boolean download,
     boolean lootPatch,
     boolean densityPatch,
+    boolean autoResetWorld,
     Set<String> enabledPacks,
     List<String> warnings
 ) {
+
+    public WorldPackSettings(
+        boolean download,
+        boolean lootPatch,
+        boolean densityPatch,
+        Set<String> enabledPacks,
+        List<String> warnings
+    ) {
+        this(download, lootPatch, densityPatch, true, enabledPacks, warnings);
+    }
 
     public WorldPackSettings {
         enabledPacks = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(enabledPacks));
@@ -31,7 +44,7 @@ public record WorldPackSettings(
     }
 
     public static WorldPackSettings defaults() {
-        return new WorldPackSettings(true, true, true,
+        return new WorldPackSettings(true, true, true, true,
             WorldPackCatalog.packs().stream().map(WorldPack::id).collect(
                 java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
             List.of());
@@ -43,12 +56,14 @@ public record WorldPackSettings(
         boolean download = true;
         boolean lootPatch = true;
         boolean densityPatch = true;
+        boolean autoResetWorld = true;
         Set<String> packs = WorldPackCatalog.packs().stream().map(WorldPack::id)
             .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         if (section != null) {
             download = section.getBoolean("download", true);
             lootPatch = section.getBoolean("loot-patch", true);
             densityPatch = section.getBoolean("density-patch", true);
+            autoResetWorld = section.getBoolean("first-run.auto-reset-world", true);
             ConfigurationSection toggles = section.getConfigurationSection("packs");
             if (toggles != null) {
                 List<String> unknown = new ArrayList<>();
@@ -67,7 +82,7 @@ public record WorldPackSettings(
                 }
             }
         }
-        return new WorldPackSettings(download, lootPatch, densityPatch, packs, warnings);
+        return new WorldPackSettings(download, lootPatch, densityPatch, autoResetWorld, packs, warnings);
     }
 
     public boolean enabled(String packId) {

@@ -2424,6 +2424,11 @@ world-packs:
   loot-patch: true
   # Baja la densidad de las torres de Structory y de las estructuras de Incendium.
   density-patch: true
+  first-run:
+    # En una temporada nueva, copia los packs a <level>-worldpacks, cambia level-name
+    # en server.properties y reinicia una vez para generar el mundo con los packs.
+    # Solo actúa si nunca entró un jugador. El mundo vanilla original queda intacto.
+    auto-reset-world: true
   packs:
     terralith: true
     structory: true
@@ -2435,8 +2440,8 @@ world-packs:
 # Custom dimensions (see docs/dimensions/README.md). Dimensions, dimension types
 # and biomes are read by Minecraft only at server start: after the datapack is
 # installed or changed, restart the server.
-# El worldgen usa las dimensiones vanilla: después de la primera instalación, pará el servidor
-# y borrá el mundo dejando solo <level>/datapacks; si no, los chunks ya generados quedan vanilla.
+# El worldgen usa las dimensiones vanilla. Con world-packs.first-run.auto-reset-world apagado,
+# el mundo creado antes de instalar los packs queda vanilla: borralo dejando <level>/datapacks.
 dimension-framework:
   datapack:
     # auto: write <level>/datapacks/<folder>; manual: only write

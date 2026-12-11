@@ -39,5 +39,6 @@ class WorldPackModuleWiringTest {
         assertTrue(config.getBoolean("modules.world-packs.enabled"));
         assertTrue(config.getBoolean("world-packs.loot-patch"));
         assertTrue(config.getBoolean("world-packs.density-patch"));
+        assertTrue(config.getBoolean("world-packs.first-run.auto-reset-world"));
     }
 }
