@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "alexscaves:font/nuke_white.png",
+      "ascent": 512,
+      "height": 1024,
+      "chars": [""]
+    }
+  ]
+}

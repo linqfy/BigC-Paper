@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.Event;
@@ -18,13 +19,18 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 public final class CustomCrossbowChargeListener implements Listener {
+    private static final NamespacedKey MANDINGA_ITEM_ID =
+        Objects.requireNonNull(NamespacedKey.fromString("bigcasares:item_id"));
+
 
     private final BigCasares plugin;
     private final CustomCrossbowData crossbowData;
@@ -81,6 +87,9 @@ public final class CustomCrossbowChargeListener implements Listener {
         ItemStack offhand = player.getInventory().getItemInOffHand();
         var chargeType = CustomCrossbowRules.resolveCharge(offhand.getType());
         if (chargeType.isEmpty() || BossSoulItem.isSoul(offhand)) {
+            return false;
+        }
+        if (isMandingaGuitar(crossbow)) {
             return false;
         }
         if (chargeType.get() == CustomCrossbowChargeType.ECHO_SHARD && countEchoChargedCrossbows(player) >= settings.maxEchoChargedCrossbows()) {
@@ -143,6 +152,16 @@ public final class CustomCrossbowChargeListener implements Listener {
         consumeOffhandItem(player, offhand, loadResult.remainingOffhandAmount());
         player.updateInventory();
         player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 1.0f, 1.0f);
+    }
+
+    /** La guitarra de Mandinga usa una ballesta para disparar notas sin municion. */
+    private static boolean isMandingaGuitar(ItemStack item) {
+        if (!item.hasItemMeta()) {
+            return false;
+        }
+        String id = item.getItemMeta().getPersistentDataContainer()
+            .get(MANDINGA_ITEM_ID, PersistentDataType.STRING);
+        return "mandinga_guitar".equals(id);
     }
 
     private boolean sameStackIgnoringAmount(ItemStack current, ItemStack expected) {

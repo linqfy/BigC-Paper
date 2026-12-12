@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.quadrants;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.Location;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
@@ -66,6 +67,9 @@ final class QuadrantListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPvpApplied(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player victim)) {
             return;
         }

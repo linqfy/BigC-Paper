@@ -2,16 +2,16 @@
   "format_version": 2,
   "header": {
     "name": "BigCasares Frameworks V2",
-    "description": "Modelos, sonidos e interfaces Bedrock de BigCasares",
+    "description": "Modelos, sonidos e interfaces Bedrock de BigCasares. Incluye assets de Alex's Caves (AlexModGuy, LGPL): ver licenses/alexscaves/CREDITS.txt",
     "uuid": "7e1cc35b-7a9f-4af4-b930-93f936f9cb64",
-    "version": [2, 0, 1],
+    "version": [2, 0, 3],
     "min_engine_version": [1, 21, 0]
   },
   "modules": [
     {
       "type": "resources",
       "uuid": "fd66f86d-d853-4a7f-a01f-ad474e790f37",
-      "version": [2, 0, 1]
+      "version": [2, 0, 3]
     }
   ],
   "metadata": {

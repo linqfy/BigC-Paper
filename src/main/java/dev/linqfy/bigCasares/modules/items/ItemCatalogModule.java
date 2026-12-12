@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.items;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.items.catalog.CustomItemCatalog;
+import dev.linqfy.bigCasares.items.catalog.CustomItemDefinition;
 import dev.linqfy.bigCasares.items.catalog.BukkitCatalogRecipeGateway;
 import dev.linqfy.bigCasares.items.catalog.CatalogRecipeRuntime;
 import dev.linqfy.bigCasares.items.catalog.ItemCatalogLoader;
@@ -15,11 +16,16 @@ import dev.linqfy.bigCasares.items.catalog.OnlineItemReconciler;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesItemIds;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
 import org.bukkit.Material;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 public final class ItemCatalogModule implements PluginModule {
 
@@ -49,7 +55,26 @@ public final class ItemCatalogModule implements PluginModule {
         "glider_tier_4.yml",
         "glider_tier_5.yml",
         "glider_tier_6.yml",
-        "keep_inventory_totem.yml"
+        "keep_inventory_totem.yml",
+        "hate_fragment_greek.yml",
+        "boss_summoner_greek.yml",
+        "hate_fragment_norse.yml",
+        "boss_summoner_norse.yml",
+        "hate_fragment_medieval.yml",
+        "boss_summoner_medieval.yml",
+        "hate_fragment_egyptian.yml",
+        "boss_summoner_egyptian.yml",
+        "hate_fragment_mesopotamian.yml",
+        "boss_summoner_mesopotamian.yml",
+        "hate_fragment_japanese.yml",
+        "boss_summoner_japanese.yml",
+        "hate_fragment_mesoamerican.yml",
+        "boss_summoner_mesoamerican.yml",
+        "hate_fragment_arabian.yml",
+        "boss_summoner_arabian.yml",
+        "hate_fragment_andean.yml",
+        "boss_summoner_andean.yml",
+        "mandinga_guitar.yml"
     );
 
     private final BigCasares plugin;
@@ -149,14 +174,35 @@ public final class ItemCatalogModule implements PluginModule {
     }
 
     private void seedDefaults() {
-        new ItemCatalogSeeder(DEFAULT_FILES).seed(
+        new ItemCatalogSeeder(defaultFiles()).seed(
             name -> plugin.getResource("content/items/" + name), itemDirectory());
+    }
+
+    /** Alex's Caves items come from a generated list and only exist while that module is opted in. */
+    private List<String> defaultFiles() {
+        if (!AlexsCavesModule.isExplicitlyEnabled(plugin.getConfig())) {
+            return DEFAULT_FILES;
+        }
+        return Stream.concat(DEFAULT_FILES.stream(), AlexsCavesItemIds.defaultFiles().stream()).toList();
     }
 
     private CustomItemCatalog loadCandidate() {
         CustomItemCatalog candidate = new ItemCatalogLoader().load(itemDirectory());
+        if (!AlexsCavesModule.isExplicitlyEnabled(plugin.getConfig())) {
+            candidate = withoutAlexsCaves(candidate);
+        }
         new ItemCatalogValidator(ItemCatalogModule::isAvailableMaterial).validate(candidate, contentDirectory().resolve("pack"));
         return candidate;
+    }
+
+    static CustomItemCatalog withoutAlexsCaves(CustomItemCatalog catalog) {
+        Map<String, CustomItemDefinition> kept = new LinkedHashMap<>();
+        catalog.definitions().forEach((id, definition) -> {
+            if (!AlexsCavesItemIds.contains(id)) {
+                kept.put(id, definition);
+            }
+        });
+        return kept.size() == catalog.size() ? catalog : new CustomItemCatalog(kept);
     }
 
     private Path contentDirectory() {

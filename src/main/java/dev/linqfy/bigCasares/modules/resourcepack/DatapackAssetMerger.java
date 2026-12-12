@@ -1,8 +1,11 @@
 package dev.linqfy.bigCasares.modules.resourcepack;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import java.io.IOException;
@@ -11,7 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -24,6 +29,7 @@ import java.util.stream.Stream;
  * Dungeons and Taverns, Strongholds and Woodland Mansions in one item definition.</p>
  */
 final class DatapackAssetMerger {
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     void merge(List<Path> assetRoots, Path javaRoot) throws IOException {
         List<Path> roots = assetRoots.stream()
@@ -62,60 +68,78 @@ final class DatapackAssetMerger {
     }
 
     private static void mergeJson(Path destination, Path source, String name) throws IOException {
-        JsonElement existingElement;
-        JsonElement incomingElement;
-        try {
-            existingElement = JsonParser.parseString(Files.readString(destination, StandardCharsets.UTF_8));
-            incomingElement = JsonParser.parseString(Files.readString(source, StandardCharsets.UTF_8));
-        } catch (RuntimeException invalid) {
-            Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
-            return;
-        }
-        if (!existingElement.isJsonObject() || !incomingElement.isJsonObject()) {
-            Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
-            return;
-        }
-        JsonObject existing = existingElement.getAsJsonObject();
-        JsonObject incoming = incomingElement.getAsJsonObject();
+        JsonObject existing = readObject(destination);
+        JsonObject incoming = readObject(source);
+        JsonObject merged = existing;
         if (name.startsWith("assets/minecraft/lang/")) {
             incoming.entrySet().forEach(entry -> existing.add(entry.getKey(), entry.getValue()));
-        } else {
-            mergeItemDefinition(existing, incoming);
+        } else if (!mergeItemDefinition(existing, incoming)) {
+            merged = incoming;
         }
-        Files.writeString(destination, new com.google.gson.GsonBuilder()
-            .setPrettyPrinting().disableHtmlEscaping().create().toJson(existing), StandardCharsets.UTF_8);
+        Files.writeString(destination, JSON.toJson(merged), StandardCharsets.UTF_8);
     }
 
-    private static void mergeItemDefinition(JsonObject existing, JsonObject incoming) {
+    private static JsonObject readObject(Path file) throws IOException {
+        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonElement data = JsonParser.parseReader(reader);
+            if (data.isJsonObject()) {
+                return data.getAsJsonObject();
+            }
+            throw new IOException("Expected a JSON object in resource-pack asset " + file);
+        } catch (JsonParseException failure) {
+            throw new IOException("Invalid resource-pack asset " + file, failure);
+        }
+    }
+
+    private static boolean mergeItemDefinition(JsonObject existing, JsonObject incoming) throws IOException {
         JsonElement existingModel = existing.get("model");
         JsonElement incomingModel = incoming.get("model");
         if (existingModel == null || !existingModel.isJsonObject()
             || incomingModel == null || !incomingModel.isJsonObject()) {
-            existing.asMap().clear();
-            incoming.entrySet().forEach(entry -> existing.add(entry.getKey(), entry.getValue()));
-            return;
+            return false;
         }
         JsonObject existingSelect = existingModel.getAsJsonObject();
         JsonObject incomingSelect = incomingModel.getAsJsonObject();
         JsonElement existingCases = existingSelect.get("cases");
         JsonElement incomingCases = incomingSelect.get("cases");
         if (existingCases == null || !existingCases.isJsonArray()
-            || incomingCases == null || !incomingCases.isJsonArray()) {
-            existing.asMap().clear();
-            incoming.entrySet().forEach(entry -> existing.add(entry.getKey(), entry.getValue()));
-            return;
+            || incomingCases == null || !incomingCases.isJsonArray()
+            || !selectorFields(existingSelect).equals(selectorFields(incomingSelect))) {
+            return false;
         }
-        JsonArray cases = existingCases.getAsJsonArray();
-        for (JsonElement candidate : incomingCases.getAsJsonArray()) {
-            boolean duplicate = false;
-            for (JsonElement present : cases) {
-                if (present.equals(candidate)) {
-                    duplicate = true;
-                    break;
-                }
+
+        Map<JsonElement, JsonObject> bySelector = new LinkedHashMap<>();
+        indexCases(existingCases.getAsJsonArray(), bySelector);
+        indexCases(incomingCases.getAsJsonArray(), bySelector);
+        JsonArray merged = new JsonArray();
+        bySelector.forEach((selector, entry) -> {
+            JsonObject selected = new JsonObject();
+            entry.asMap().forEach(selected::add);
+            selected.add("when", selector);
+            merged.add(selected);
+        });
+        existingSelect.add("cases", merged);
+        return true;
+    }
+
+    private static Map<String, JsonElement> selectorFields(JsonObject model) {
+        Map<String, JsonElement> fields = new LinkedHashMap<>(model.asMap());
+        fields.remove("cases");
+        fields.remove("fallback");
+        return fields;
+    }
+
+    private static void indexCases(JsonArray cases, Map<JsonElement, JsonObject> bySelector) throws IOException {
+        for (JsonElement candidate : cases) {
+            if (!candidate.isJsonObject() || !candidate.getAsJsonObject().has("when")) {
+                throw new IOException("Resource-pack select case is missing its when selector");
             }
-            if (!duplicate) {
-                cases.add(candidate);
+            JsonObject entry = candidate.getAsJsonObject();
+            JsonElement selector = entry.get("when");
+            if (selector.isJsonArray()) {
+                selector.getAsJsonArray().forEach(value -> bySelector.put(value, entry));
+            } else {
+                bySelector.put(selector, entry);
             }
         }
     }

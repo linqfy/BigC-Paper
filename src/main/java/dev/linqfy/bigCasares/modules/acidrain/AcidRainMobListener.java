@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.acidrain;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -32,6 +33,9 @@ final class AcidRainMobListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         LivingEntity attacker = attacker(event);
         if (attacker != null && isAcidMob(attacker)) {
             runtime.onMobAttack(attacker);

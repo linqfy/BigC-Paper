@@ -87,6 +87,7 @@ public final class GeyserIntegrationModule implements PluginModule {
                 customItemDefinitions().forEach(runtime::registerCustomItem);
                 celularItemDefinitions().forEach(runtime::registerCustomItem);
                 GeyserCaiChetItems.definitions(CaiChetBedrockItems.all()).forEach(runtime::registerCustomItem);
+                GeyserRellenoItems.definitions().forEach(runtime::registerCustomItem);
                 GeyserSiftContent.items().forEach(runtime::registerCustomItem);
             }
             if (settings.customBlocks()) {

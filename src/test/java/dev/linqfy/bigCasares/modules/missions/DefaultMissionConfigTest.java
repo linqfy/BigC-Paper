@@ -40,6 +40,21 @@ class DefaultMissionConfigTest {
         assertEquals(67, byId.get("daily-whisper-spam-67").goal());
         assertEquals(MissionType.BREAK_CURSED_HELMET, byId.get("daily-break-cursed-helmet").type());
         assertEquals(67, byId.get("daily-horse-67").goal());
+        assertEquals(MissionType.KILL_FRAGMENT_ENTITY, byId.get("daily-fragment-kill").type());
+        assertEquals("Susto de laburo", byId.get("daily-laburini-scare").title());
+        assertEquals(MissionType.LABURINI_JUMPSCARE, byId.get("daily-laburini-scare").type());
+        assertEquals(MissionScope.DAILY, byId.get("daily-laburini-scare").scope());
+    }
+
+    @Test
+    void bundledConfigShipsAlexsCavesMissions() throws Exception {
+        Map<String, MissionDefinition> byId = new MissionCatalogLoader().load(bundledConfig()).all().stream()
+            .collect(Collectors.toMap(MissionDefinition::id, definition -> definition));
+
+        assertEquals(MissionType.TAME_DINOSAUR, byId.get("weekly-ac-tame-dinosaur").type());
+        assertEquals(MissionScope.WEEKLY, byId.get("weekly-ac-tame-dinosaur").scope());
+        assertEquals("alexscaves:vallumraptor", byId.get("daily-ac-vallumraptor-5").params().get("target"));
+        assertEquals(MissionScope.DAILY, byId.get("daily-glowstone-dust-32").scope());
     }
 
     private static YamlConfiguration bundledConfig() throws Exception {

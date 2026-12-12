@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -364,6 +365,9 @@ final class DonPollosBossMinions implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         kind(event.getEntity()).ifPresent(kind ->
             event.getEntity().getWorld().playSound(event.getEntity().getLocation(), kind.hurt, 1.2f,
                 kind.isLabubu() ? 1.5f : 0.9f));

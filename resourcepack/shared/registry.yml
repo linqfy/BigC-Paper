@@ -188,3 +188,107 @@ assets:
     type: item-model
     java-model: caichet:item/alma_ojo
     texture: item/caichet_alma_ojo
+  relleno-boina:
+    type: item-model
+    java-model: relleno:item/boina_icono
+    texture: item/relleno_boina
+  relleno-labubu:
+    type: item-model
+    java-model: relleno:item/labubu
+    texture: item/relleno_labubu
+  relleno-matcha:
+    type: item-model
+    java-model: relleno:item/matcha
+    texture: item/relleno_matcha
+  relleno-libro-feminista:
+    type: item-model
+    java-model: relleno:item/libro_feminista
+    texture: item/relleno_libro_feminista
+  relleno-cigarrillo:
+    type: item-model
+    java-model: relleno:item/cigarrillo
+    texture: item/relleno_cigarrillo
+  relleno-porro:
+    type: item-model
+    java-model: relleno:item/porro
+    texture: item/relleno_porro
+  relleno-anteojos:
+    type: item-model
+    java-model: relleno:item/anteojos_icono
+    texture: item/relleno_anteojos
+  relleno-teclado:
+    type: item-model
+    java-model: relleno:item/teclado
+    texture: item/relleno_teclado
+  relleno-mouse:
+    type: item-model
+    java-model: relleno:item/mouse
+    texture: item/relleno_mouse
+  relleno-fusta:
+    type: item-model
+    java-model: relleno:item/fusta
+    texture: item/relleno_fusta
+  relleno-gorra:
+    type: item-model
+    java-model: relleno:item/gorra_icono
+    texture: item/relleno_gorra
+  relleno-gorro-judio:
+    type: item-model
+    java-model: relleno:item/gorro_judio_icono
+    texture: item/relleno_gorro_judio
+  relleno-mate:
+    type: item-model
+    java-model: relleno:item/mate
+    texture: item/relleno_mate
+  relleno-termo:
+    type: item-model
+    java-model: relleno:item/termo
+    texture: item/relleno_termo
+  relleno-bombilla:
+    type: item-model
+    java-model: relleno:item/bombilla
+    texture: item/relleno_bombilla
+  relleno-alfajor:
+    type: item-model
+    java-model: relleno:item/alfajor
+    texture: item/relleno_alfajor
+  relleno-fernet:
+    type: item-model
+    java-model: relleno:item/fernet
+    texture: item/relleno_fernet
+  relleno-manaos:
+    type: item-model
+    java-model: relleno:item/manaos
+    texture: item/relleno_manaos
+  relleno-bizcochitos:
+    type: item-model
+    java-model: relleno:item/bizcochitos
+    texture: item/relleno_bizcochitos
+  relleno-medialunas:
+    type: item-model
+    java-model: relleno:item/medialunas
+    texture: item/relleno_medialunas
+  relleno-milanesa:
+    type: item-model
+    java-model: relleno:item/milanesa
+    texture: item/relleno_milanesa
+  relleno-chorizo:
+    type: item-model
+    java-model: relleno:item/chorizo
+    texture: item/relleno_chorizo
+  relleno-choripan:
+    type: item-model
+    java-model: relleno:item/choripan
+    texture: item/relleno_choripan
+  relleno-facturas:
+    type: item-model
+    java-model: relleno:item/facturas
+    texture: item/relleno_facturas
+  relleno-yerba:
+    type: item-model
+    java-model: relleno:item/yerba
+    texture: item/relleno_yerba
+  relleno-bolsa-consorcio:
+    type: item-model
+    java-model: relleno:item/bolsa_consorcio
+    texture: item/relleno_bolsa_consorcio

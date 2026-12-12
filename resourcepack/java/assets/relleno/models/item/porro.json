@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "bigcasares:item/relleno_porro"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "rotation": [0, 90, -25],
+      "translation": [1.13, 4.2, -1.5],
+      "scale": [0.68, 0.68, 0.68]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, -90, 25],
+      "translation": [1.13, 4.2, -1.5],
+      "scale": [0.68, 0.68, 0.68]
+    }
+  }
+}

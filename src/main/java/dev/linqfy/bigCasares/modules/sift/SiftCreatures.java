@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.sift;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
@@ -336,6 +337,9 @@ final class SiftCreatures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Wolf wolf) || !isBlub(wolf)) {
             return;
         }
@@ -350,6 +354,9 @@ final class SiftCreatures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onAttack(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (isBlub(event.getDamager())) {
             event.getDamager().getWorld().playSound(event.getDamager().getLocation(), "the_sift:entity.blub.attack", 1.0F, 1.0F);
         }
