@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.worldpacks;
 
+import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -156,6 +157,7 @@ public final class WorldPackModule implements PluginModule {
                 lastReport = report;
                 logReport(report);
                 completion.accept(report);
+                refreshResourcePack(report);
                 activateFreshWorld(setup, preparedWorld);
             });
         });
@@ -170,6 +172,18 @@ public final class WorldPackModule implements PluginModule {
             return new WorldPackInstaller.InstallReport(List.of(
                 new WorldPackInstaller.PackResult("world-packs", WorldPackInstaller.Outcome.FAILED,
                     level.resolve("datapacks"), failure.getClass().getSimpleName() + ": " + failure.getMessage())));
+        }
+    }
+
+    private void refreshResourcePack(WorldPackInstaller.InstallReport report) {
+        if (!report.changed()) {
+            return;
+        }
+        if (plugin instanceof BigCasares bigCasares) {
+            var resourcePack = bigCasares.getResourcePackModule();
+            if (resourcePack != null) {
+                resourcePack.reloadPack();
+            }
         }
     }
 
