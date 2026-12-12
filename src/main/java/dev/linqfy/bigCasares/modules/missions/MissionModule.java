@@ -2,6 +2,8 @@ package dev.linqfy.bigCasares.modules.missions;
 
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
+import dev.linqfy.bigCasares.modules.alexscaves.core.block.PaperBlockUpdates;
 import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
@@ -78,8 +80,11 @@ public final class MissionModule implements PluginModule {
         this.registrations = registrations;
         Economy economy = VaultEconomyGateway.resolveOrThrow(plugin);
         // A mission that belongs to a module (params.module) only enters the rotation while that module is on.
+        boolean alexsCavesAvailable = AlexsCavesModule.isExplicitlyEnabled(plugin.getConfig())
+            && PaperBlockUpdates.current(plugin).noteBlocksFrozen();
         this.catalog = new MissionCatalogLoader().load(plugin.getConfig())
-            .only(definition -> isModuleAvailable(plugin.getConfig(), definition));
+            .only(definition -> isModuleAvailable(plugin.getConfig(), definition)
+                && (alexsCavesAvailable || !AlexsCavesModule.MODULE_ID.equals(definition.params().get("module"))));
         this.storage = new YamlMissionStorage(plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("players"));
         this.economyGateway = new VaultEconomyGateway(plugin, economy);
         this.playerMissionService = new PlayerMissionService(
@@ -251,6 +256,33 @@ public final class MissionModule implements PluginModule {
         }
         if (updated != state) {
             cacheUpdated(updated);
+        }
+    }
+
+    /** Marks {@code marker} on every assigned mission of the given type; progress is the number of distinct markers. */
+    public void markWhere(Player player, MissionType type, Predicate<MissionDefinition> filter, String marker) {
+        MissionPlayerState state = getOrCreateState(player);
+        MissionPlayerState updated = state;
+        for (MissionScope scope : MissionScope.values()) {
+            for (MissionAssignment assignment : assignmentsFor(updated, scope).values()) {
+                MissionDefinition definition = assignment.definition();
+                if (definition.type() == type && filter.test(definition)) {
+                    updated = playerMissionService.addProgressMarker(updated, scope, definition.id(), marker);
+                }
+            }
+        }
+        if (updated != state) {
+            cacheUpdated(updated);
+        }
+    }
+
+    /** Like {@code incrementWhere} by one, for a player who may have disconnected before earning it. */
+    public void creditEvenIfOffline(UUID playerId, MissionType type, Predicate<MissionDefinition> filter) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) {
+            incrementWhere(player, type, filter, 1);
+        } else if (enabled && !stateCache.containsKey(playerId)) {
+            OfflineMissionCredit.increment(storage, playerMissionService, playerId, type, filter);
         }
     }
 

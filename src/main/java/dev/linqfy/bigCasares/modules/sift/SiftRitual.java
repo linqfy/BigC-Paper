@@ -157,6 +157,9 @@ final class SiftRitual implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
+        if (event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY) {
+            return;
+        }
         Action action = event.getAction();
         ItemStack item = event.getItem();
         Block block = event.getClickedBlock();

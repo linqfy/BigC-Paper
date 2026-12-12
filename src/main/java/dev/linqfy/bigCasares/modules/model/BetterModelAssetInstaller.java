@@ -53,6 +53,14 @@ public final class BetterModelAssetInstaller {
     private static final List<String> SIFT_MODEL_KEYS = List.of("the_sift_blub", "the_sift_blub_tamed", "the_sift_singer",
         "the_sift_rift", "the_sift_rift_overworld", "the_sift_sifter", "the_sift_echo_golem", "the_sift_dark_sniffer");
 
+    private static final List<String> FRAGMENT_MODEL_KEYS = List.of(
+        "bigcasares_frag_laburini", "bigcasares_frag_chancho_rayado", "bigcasares_frag_pollo_opa",
+        "bigcasares_frag_pollo_abueno", "bigcasares_frag_peruano", "bigcasares_frag_boliviano",
+        "bigcasares_frag_buka", "bigcasares_frag_tio_jeffrey", "bigcasares_frag_los_devs");
+
+    private static final List<String> FRAGMENT_ASSETS = FRAGMENT_MODEL_KEYS.stream()
+        .map(key -> key + ".bbmodel").toList();
+
     private BetterModelAssetInstaller() { }
 
     public static void installSahurModels(JavaPlugin plugin) {
@@ -78,6 +86,11 @@ public final class BetterModelAssetInstaller {
      */
     public static void installSiftModels(JavaPlugin plugin) {
         install(plugin, SIFT_ASSETS, SIFT_MODEL_KEYS, "The Sift");
+    }
+
+    /** Installs the models of the rare fragment entities. */
+    public static void installFragmentModels(JavaPlugin plugin) {
+        install(plugin, FRAGMENT_ASSETS, FRAGMENT_MODEL_KEYS, "Brainrot67");
     }
 
     private static void install(JavaPlugin plugin, List<String> assetNames, List<String> modelKeys, String label) {

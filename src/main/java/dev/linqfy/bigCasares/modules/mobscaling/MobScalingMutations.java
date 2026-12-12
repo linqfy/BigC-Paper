@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mobscaling;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosEntityFactory;
 import org.bukkit.*;
@@ -419,6 +420,9 @@ public class MobScalingMutations implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player player)) return;
 
         Entity damager = event.getDamager();
@@ -497,6 +501,9 @@ public class MobScalingMutations implements Listener {
 
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         String mutation = getMutation(event.getEntity());
         if ("ILLUSIONER".equals(mutation)) {
             if (!event.getEntity().getPersistentDataContainer().has(new NamespacedKey(plugin, "split"), PersistentDataType.BYTE)) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.shop;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import io.papermc.paper.entity.LookAnchor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -24,7 +25,8 @@ public final class ShopNpcListener implements Listener {
     public void onDamage(EntityDamageEvent event) {
         factory.shopId(event.getEntity()).ifPresent(shopId -> {
             event.setCancelled(true);
-            if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Player player) {
+            if (!(event instanceof HarmProbeEvent) && event instanceof EntityDamageByEntityEvent byEntity
+                    && byEntity.getDamager() instanceof Player player) {
                 openShop.accept(player, shopId);
             }
         });

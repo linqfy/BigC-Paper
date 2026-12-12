@@ -4,7 +4,7 @@ main: dev.linqfy.bigCasares.BigCasares
 api-version: '26.2'
 load: POSTWORLD
 depend: [BetterModel]
-softdepend: [Vault, PlaceholderAPI, Geyser-Spigot, floodgate, GeyserModelEngine]
+softdepend: [Vault, PlaceholderAPI, Geyser-Spigot, floodgate, GeyserModelEngine, packetevents]
 authors: [ linqfy ]
 description: BigCasares core plugin for server modules
 libraries:
@@ -74,6 +74,13 @@ commands:
     description: Mutango Boss (spawn, fases, ruinas, santuario y premios)
     usage: /<command> [quitar|atacar|fase|ruinas|santuario|premios]
     permission: bigcasares.mutango.admin
+  alexscaves:
+    description: Alex's Caves (créditos, estado y administración)
+    usage: /<command> [creditos|info|efecto|spawn|items|give]
+    aliases: [ ac ]
+  mazmorra:
+    description: Mazmorras míticas (créditos; los admins dan items, crean mobs y jefes, limpian, ven info y localizan)
+    usage: /<command> <creditos|dar <fragmento|invocador> <cultura> [jugador] [cantidad]|mob <id|cultura> [mazmorra]|jefe <cultura>|quitar|info|localizar <cultura>>
   caichet:
     description: Cai chet (objetos, viajes entre el desierto, el hotel y el Sueno, y el tren)
     usage: /<command> <give <objeto> [cantidad]|entidad <sonrisa|666|juancarlos|arana|payaso>|tp|tren [aqui]|hotel|sueno|pozo>
@@ -94,6 +101,10 @@ commands:
     description: Sign up for a tournament, leave it, see which ones are open, or check the running staff event
     usage: /<command> [torneo [grupo] | salir <torneo> | estado]
     permission: bigcasares.toffy.anotar
+  relleno:
+    description: Give the filler items that appear in structure chests
+    usage: /<command> give <item|todos> [amount] [player] | lista
+    permission: bigcasares.relleno.admin
   celular:
     description: Give a Celular (the phone that plays videos)
     usage: /<command> give [player]
@@ -197,6 +208,10 @@ commands:
     description: Inspect and travel between BigCasares custom dimensions
     usage: /<command> <list|info|tp|leave|locate|phase|pack|export>
     aliases: [ dim ]
+  worldpacks:
+    description: Install, patch and inspect the BigCasares world-generation datapacks
+    usage: /<command> <status|install|list>
+    permission: bigcasares.worldpacks.admin
   netherita:
     description: Misiones de armadura de netherita (estado, activar y almas de boss)
     usage: /<command> [estado|activar <casco|peto|pantalones|botas>|alma <jugador> <boss> [cantidad]|reset <jugador>]
@@ -213,6 +228,10 @@ commands:
     usage: /<command> spawn [cantidad]
     aliases: [ pirana ]
     permission: bigcasares.piranhas.admin
+  brainrot67:
+    description: Entidades raras que sueltan fragmentos y la Pechera del Coleccionista
+    usage: /<command> <spawn <entidad|todos>|give <fragmento|pechera> [cantidad]|info>
+    permission: bigcasares.brainrot67.admin
   content:
     description: List and give code-defined content items (e.g. The Sift)
     usage: /<command> <list [namespace]|give <id> [player] [amount]>
@@ -242,6 +261,12 @@ permissions:
   bigcasares.donpollos.admin:
     description: Manage Don Pollos (spawn, boss, cities, dances and items)
     default: op
+  bigcasares.mythicdungeons.admin:
+    description: Manage the mythic dungeons (items, mobs, bosses, cleanup and locate)
+    default: op
+  bigcasares.mythicdungeons.credits:
+    description: See the credits of the mythic dungeons with /mazmorra creditos
+    default: true
   bigcasares.anticheat.bypass:
     description: Skip BigCasares movement and combat checks (not granted to operators by default)
     default: false
@@ -281,6 +306,7 @@ permissions:
       bigcasares.danger.view: true
       bigcasares.danger.view.others: true
       bigcasares.acidrain.admin: true
+      bigcasares.alexscaves.admin: true
       bigcasares.acidrain.start: true
       bigcasares.acidrain.stop: true
       bigcasares.acidrain.reload: true
@@ -291,10 +317,12 @@ permissions:
       bigcasares.donpollos.admin: true
       bigcasares.netherita.admin: true
       bigcasares.mutango.admin: true
+      bigcasares.mythicdungeons.admin: true
       bigcasares.caichet.admin: true
       bigcasares.jeremy.start: true
       bigcasares.jeremy.stop: true
       bigcasares.celular.admin: true
+      bigcasares.relleno.admin: true
       bigcasares.toffy.admin: true
       bigcasares.schizophrenia.admin: true
       bigcasares.casino.admin: true
@@ -306,8 +334,10 @@ permissions:
       bigcasares.glider.give: true
       bigcasares.dimension.admin: true
       bigcasares.dimension.leave: true
+      bigcasares.worldpacks.admin: true
       bigcasares.content.admin: true
       bigcasares.piranhas.admin: true
+      bigcasares.brainrot67.admin: true
 
   bigcasares.command.timer:
     description: Start a bossbar timer
@@ -404,6 +434,10 @@ permissions:
   
   bigcasares.airdrop.spawn:
     description: Spawn airdrop manually
+    default: op
+
+  bigcasares.alexscaves.admin:
+    description: Administer the Alex's Caves module (status and effects)
     default: op
 
   bigcasares.acidrain.admin:
@@ -509,6 +543,10 @@ permissions:
     description: Give Celular phones with /celular give
     default: op
 
+  bigcasares.relleno.admin:
+    description: Give filler items with /relleno give
+    default: op
+
   bigcasares.casino.admin:
     description: Build the casino, place or remove attractions and give drinks with /casino
     default: op
@@ -598,6 +636,10 @@ permissions:
     description: Leave a custom dimension with /dimension leave
     default: op
 
+  bigcasares.worldpacks.admin:
+    description: Install, patch and inspect the world-generation datapacks
+    default: op
+
   bigcasares.content.admin:
     description: List and give code-defined content items
     default: op
@@ -608,6 +650,10 @@ permissions:
 
   bigcasares.piranhas.admin:
     description: Spawn piranha schools with /piranha spawn
+    default: op
+
+  bigcasares.brainrot67.admin:
+    description: Spawn fragment entities and give fragments or the chestplate with /brainrot67
     default: op
 
   bigcasares.duels.bypass:

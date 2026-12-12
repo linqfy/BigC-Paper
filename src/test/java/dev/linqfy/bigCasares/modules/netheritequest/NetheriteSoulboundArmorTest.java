@@ -148,6 +148,22 @@ class NetheriteSoulboundArmorTest {
     }
 
     @Test
+    void offhandSwapsIntoContainersRespectSoulbinding() {
+        SoulboundArmorListener listener = new SoulboundArmorListener();
+        UUID owner = UUID.randomUUID();
+        InventoryClickEvent bound = new InventoryClickEvent(containerView(owner, boundArmor(owner)),
+            InventoryType.SlotType.CONTAINER, 0, ClickType.SWAP_OFFHAND, InventoryAction.HOTBAR_SWAP);
+        InventoryClickEvent ordinary = new InventoryClickEvent(containerView(owner, new ItemStack(Material.SHIELD)),
+            InventoryType.SlotType.CONTAINER, 0, ClickType.SWAP_OFFHAND, InventoryAction.HOTBAR_SWAP);
+
+        listener.onInventoryClick(bound);
+        listener.onInventoryClick(ordinary);
+
+        assertTrue(bound.isCancelled());
+        assertFalse(ordinary.isCancelled());
+    }
+
+    @Test
     void soulboundArmorCanBePutInASmithingTableToTrimIt() {
         SoulboundArmorListener listener = new SoulboundArmorListener();
         ItemStack bound = boundArmor();
@@ -364,11 +380,15 @@ class NetheriteSoulboundArmorTest {
     }
 
     private static InventoryView containerView(UUID viewer) {
+        return containerView(viewer, null);
+    }
+
+    private static InventoryView containerView(UUID viewer, ItemStack offhand) {
         Inventory chest = proxy(Inventory.class, (method, args) -> switch (method.getName()) {
             case "getSize" -> 27;
             default -> defaultValue(method.getReturnType());
         });
-        return view(chest, viewer);
+        return view(chest, viewer, offhand);
     }
 
     private static InventoryView workstationView() {
@@ -376,12 +396,13 @@ class NetheriteSoulboundArmorTest {
             case "getSize" -> 3;
             default -> defaultValue(method.getReturnType());
         });
-        return view(smithing, UUID.randomUUID());
+        return view(smithing, UUID.randomUUID(), null);
     }
 
-    private static InventoryView view(Inventory top, UUID viewer) {
+    private static InventoryView view(Inventory top, UUID viewer, ItemStack offhand) {
         PlayerInventory player = proxy(PlayerInventory.class, (method, args) -> switch (method.getName()) {
             case "getSize" -> 36;
+            case "getItemInOffHand" -> offhand;
             default -> defaultValue(method.getReturnType());
         });
         int topSize = top.getSize();
@@ -390,7 +411,7 @@ class NetheriteSoulboundArmorTest {
         return proxy(InventoryView.class, (method, args) -> switch (method.getName()) {
             case "getTopInventory" -> top;
             case "getBottomInventory" -> player;
-            case "getPlayer" -> player(viewer);
+            case "getPlayer" -> player(viewer, player);
             case "getInventory" -> ((Integer) args[0]) < topSize ? top : player;
             case "getCursor" -> cursor[0];
             case "setCursor" -> {

@@ -22,10 +22,16 @@ public final class ResourcePackBuilder {
 
     private final Path sourceRoot;
     private final Path outputDirectory;
+    private final List<Path> extraAssetRoots;
 
     public ResourcePackBuilder(Path sourceRoot, Path outputDirectory) {
+        this(sourceRoot, outputDirectory, List.of());
+    }
+
+    public ResourcePackBuilder(Path sourceRoot, Path outputDirectory, List<Path> extraAssetRoots) {
         this.sourceRoot = sourceRoot.toAbsolutePath().normalize();
         this.outputDirectory = outputDirectory.toAbsolutePath().normalize();
+        this.extraAssetRoots = List.copyOf(extraAssetRoots);
     }
 
     public ResourcePackBuildResult build() throws IOException {
@@ -34,7 +40,7 @@ public final class ResourcePackBuilder {
         Path bedrockSource = sourceRoot.resolve("bedrock");
         ResourcePackRegistry registry = ResourcePackRegistry.load(registryFile);
 
-        String inputSha = treeDigest(sourceRoot, "SHA-256");
+        String inputSha = treeDigest(sourceRoot, extraAssetRoots, "SHA-256");
         Path manifestFile = outputDirectory.resolve("manifest.json");
         Path javaPack = outputDirectory.resolve("bigcasares-java.zip");
         Path bedrockPack = outputDirectory.resolve("bigcasares-bedrock.mcpack");
@@ -50,6 +56,7 @@ public final class ResourcePackBuilder {
         Path javaRoot = assembledRoot.resolve("java");
         Path bedrockRoot = assembledRoot.resolve("bedrock");
         copyTree(javaSource, javaRoot);
+        new DatapackAssetMerger().merge(extraAssetRoots, javaRoot);
         copyTree(bedrockSource, bedrockRoot);
         new SharedResourcePackAssembler().assemble(sourceRoot, javaRoot, bedrockRoot, registry);
         new ResourcePackValidator().validate(registry, javaRoot, bedrockRoot);
@@ -102,8 +109,17 @@ public final class ResourcePackBuilder {
         return UUID.fromString(matcher.group(1));
     }
 
-    private static String treeDigest(Path root, String algorithm) throws IOException {
+    private static String treeDigest(Path root, List<Path> extraRoots, String algorithm) throws IOException {
         MessageDigest digest = digest(algorithm);
+        updateTree(digest, root, "source");
+        int index = 0;
+        for (Path extra : extraRoots) {
+            updateTree(digest, extra, "assets-" + index++);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void updateTree(MessageDigest digest, Path root, String prefix) throws IOException {
         List<Path> files;
         try (var stream = Files.walk(root)) {
             files = stream.filter(Files::isRegularFile)
@@ -111,12 +127,11 @@ public final class ResourcePackBuilder {
                 .toList();
         }
         for (Path file : files) {
-            String name = root.relativize(file).toString().replace('\\', '/');
+            String name = prefix + ":" + root.relativize(file).toString().replace('\\', '/');
             digest.update(name.getBytes(StandardCharsets.UTF_8));
             digest.update((byte) 0);
             update(digest, file);
         }
-        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static String fileDigest(Path file, String algorithm) throws IOException {

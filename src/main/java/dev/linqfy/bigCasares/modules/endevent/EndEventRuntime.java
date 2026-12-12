@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.endevent;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
@@ -475,7 +476,8 @@ public final class EndEventRuntime implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (service.phase() != EndEventPhase.HUNT || !(event.getEntity() instanceof Player target)) {
+        if (event instanceof HarmProbeEvent
+            || service.phase() != EndEventPhase.HUNT || !(event.getEntity() instanceof Player target)) {
             return;
         }
         if (attacker != null && service.isSurvivor(attacker.getUniqueId())

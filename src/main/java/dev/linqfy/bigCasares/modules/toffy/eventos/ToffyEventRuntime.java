@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.toffy.eventos;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
 import dev.linqfy.bigCasares.dimension.DimensionStatus;
 import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
@@ -1581,7 +1582,9 @@ final class ToffyEventRuntime implements Listener {
             case KOTH -> event.setDamage(0.0);
             case TNT_TAG -> {
                 event.setCancelled(true);
-                onTntHit(current, attacker, victim);
+                if (!(event instanceof HarmProbeEvent)) {
+                    onTntHit(current, attacker, victim);
+                }
             }
             default -> event.setCancelled(true);
         }

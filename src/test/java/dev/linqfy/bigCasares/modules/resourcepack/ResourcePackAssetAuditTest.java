@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.resourcepack;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -8,10 +10,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.zip.ZipFile;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * End-to-end audit of the real {@code resourcepack/} tree: runs the production
@@ -46,7 +50,8 @@ class ResourcePackAssetAuditTest {
 
         try (ZipFile java = new ZipFile(output.javaZip().toFile());
              ZipFile bedrock = new ZipFile(output.bedrockZip().toFile())) {
-            String itemTexture = readEntry(bedrock, "textures/item_texture.json");
+            JsonObject packagedTextures = textureData(readEntry(bedrock, "textures/item_texture.json"));
+            Set<String> generatedKeys = new HashSet<>();
             for (ResourcePackAsset asset : registry.assets()) {
                 if (!"item-model".equals(asset.type())) {
                     continue;
@@ -68,10 +73,17 @@ class ResourcePackAssetAuditTest {
                         "bedrock texture for " + asset.id());
                 }
                 String entryKey = "bigcasares." + asset.id().replace('-', '_');
-                assertTrue(itemTexture.contains("\"" + entryKey + "\""),
-                    "item_texture.json missing entry " + entryKey);
-                assertTrue(itemTexture.contains("\"textures/" + asset.texturePath() + "\""),
-                    "item_texture.json entry " + entryKey + " must reference textures/" + asset.texturePath());
+                generatedKeys.add(entryKey);
+                JsonObject packagedEntry = packagedTextures.getAsJsonObject(entryKey);
+                assertNotNull(packagedEntry, "item_texture.json missing entry " + entryKey);
+                assertEquals("textures/" + asset.texturePath(), packagedEntry.get("textures").getAsString(), entryKey);
+            }
+            JsonObject sourceTextures = textureData(Files.readString(
+                sourceRoot.resolve("bedrock/textures/item_texture.json"), StandardCharsets.UTF_8));
+            for (var entry : sourceTextures.entrySet()) {
+                if (!generatedKeys.contains(entry.getKey())) {
+                    assertEquals(entry.getValue(), packagedTextures.get(entry.getKey()), entry.getKey());
+                }
             }
         }
     }
@@ -126,6 +138,10 @@ class ResourcePackAssetAuditTest {
 
     private static void assertEntry(ZipFile zip, String name, String description) throws IOException {
         assertNotNull(zip.getEntry(name), "missing " + description + ": " + name);
+    }
+
+    private static JsonObject textureData(String atlas) {
+        return JsonParser.parseString(atlas).getAsJsonObject().getAsJsonObject("texture_data");
     }
 
     private static String readEntry(ZipFile zip, String name) throws IOException {

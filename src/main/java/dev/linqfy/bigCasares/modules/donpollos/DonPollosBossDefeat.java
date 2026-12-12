@@ -164,7 +164,7 @@ final class DonPollosBossDefeat implements Listener {
             boss.ravager.getWorld().spawnParticle(Particle.DUST, boss.ravager.getLocation().add(0, 1.55 * scale(boss.ravager), 0),
                 20, 1.5, 1.5, 1.5, 0, new Particle.DustOptions(Color.fromRGB(120, 200, 255), 1.6f), true);
             boss.ravager.getWorld().playSound(boss.ravager.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.5f, 0.8f);
-        } else {
+        } else if (!(event instanceof dev.linqfy.bigCasares.combat.HarmProbeEvent)) {
             raiseLevelIfStronger(boss, killer(event));
             // las fases no se saltean: un golpe frena en el umbral de la fase que sigue; solo desde la ultima se derrota
             double health = boss.ravager.getHealth();

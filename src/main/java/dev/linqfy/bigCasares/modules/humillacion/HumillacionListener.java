@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.humillacion;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.tombstone.TombstoneModule;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -41,6 +42,9 @@ final class HumillacionListener implements Listener {
     // HIGHEST so armor, enchantments and other modules have already shaped the final damage.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player victim)) return;
         Player attacker = attackingPlayer(event.getDamager());
         if (attacker != null && attacker.getUniqueId().equals(victim.getUniqueId())) attacker = null;

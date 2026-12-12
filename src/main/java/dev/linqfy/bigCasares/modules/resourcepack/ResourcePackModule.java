@@ -4,11 +4,13 @@ import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesPackLayer;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import dev.linqfy.bigCasares.platform.ClientPlatformGateway;
 import org.bukkit.event.HandlerList;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +20,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 import java.net.URI;
 import org.bukkit.entity.Player;
 import org.bukkit.ChatColor;
@@ -149,7 +152,7 @@ public final class ResourcePackModule implements PluginModule {
             @Override
             public PackPublication prepare(UUID jobId) throws Exception {
                 try (StagedPackCandidate candidate = new StagedPackBuilder(
-                    contentPackRoot, packsRoot, javaLayers()).build(jobId)) {
+                    contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots()).build(jobId)) {
                     try {
                         return artifactPublisher.prepare(candidate, ResourcePackModule.this::javaArtifactUri);
                     } catch (Throwable failure) {
@@ -255,7 +258,7 @@ public final class ResourcePackModule implements PluginModule {
 
     private ActivePackManifest buildOrReuseActivePack() {
         try (StagedPackCandidate candidate = new StagedPackBuilder(
-            contentPackRoot, packsRoot, javaLayers()).build(UUID.randomUUID())) {
+            contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots()).build(UUID.randomUUID())) {
             return artifactPublisher.publish(candidate, this::javaArtifactUri).manifest();
         } catch (IOException exception) {
             throw new IllegalStateException("Could not build or reuse runtime pack", exception);
@@ -296,8 +299,39 @@ public final class ResourcePackModule implements PluginModule {
         return PackDeliveryUriResolver.resolve(active, this::javaArtifactUri);
     }
 
+    /**
+     * Optional layers never fail the pack: a broken Alex's Caves layer only means module blocks
+     * look like note blocks, while an exception here would roll back every module at startup.
+     */
     private List<JavaPackLayerProvider> javaLayers() {
-        return List.of();
+        try {
+            return AlexsCavesPackLayer.provide(plugin, packsRoot.resolve("layers")).map(List::of).orElseGet(List::of);
+        } catch (IOException | RuntimeException exception) {
+            plugin.getLogger().log(Level.SEVERE, "Could not build the Alex's Caves pack layer; building the pack without it",
+                exception);
+            return List.of();
+        }
+    }
+
+    /**
+     * Datapacks may ship their own {@code assets/} folder (keys, models, translations).
+     * Merge them server-locally into the served Java pack; nothing is copied into Git.
+     */
+    private List<Path> datapackAssetRoots() {
+        Path datapacks = plugin.getServer().getLevelDirectory().resolve("datapacks");
+        if (!Files.isDirectory(datapacks)) {
+            return List.of();
+        }
+        try (Stream<Path> entries = Files.list(datapacks)) {
+            return entries.filter(Files::isDirectory)
+                .map(directory -> directory.resolve("assets"))
+                .filter(Files::isDirectory)
+                .sorted()
+                .toList();
+        } catch (IOException failure) {
+            plugin.getLogger().log(Level.WARNING, "Could not scan datapack resource assets", failure);
+            return List.of();
+        }
     }
 
     private List<JavaPackDelivery> reloadAndPublishBetterModel() {

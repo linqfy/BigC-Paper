@@ -17,6 +17,12 @@ public enum MissionType {
     OPEN_LOOT_TABLE,
     CATCH_FISH_IN_BIOME,
     KILL_ENTITY_IN_BIOME,
+    /** Matar mobs de las mazmorras miticas (params: culture, mobs). */
+    MYTHIC_MOB_KILL,
+    /** Derrotar jefes miticos pegandoles (params: culture, boss). */
+    MYTHIC_BOSS_KILL,
+    /** Matar mobs miticos en mazmorras distintas: cada mazmorra cuenta una vez. */
+    MYTHIC_DUNGEON_SET,
     ADMIN_APPROVAL,
     HIT_TARGET,
     KILL_TARGET,
@@ -25,6 +31,9 @@ public enum MissionType {
     WHISPER_SAME_PLAYER,
     BREAK_CURSED_HELMET,
     HORSE_JUMP_COUNT,
+    KILL_FRAGMENT_ENTITY,
+    LABURINI_JUMPSCARE,
     /** Something another module reports by name (params.event), e.g. "caichet:jarra". */
-    MODULE_EVENT
+    MODULE_EVENT,
+    TAME_DINOSAUR
 }

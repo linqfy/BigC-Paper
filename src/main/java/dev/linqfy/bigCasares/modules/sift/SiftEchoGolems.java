@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.sift;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
@@ -498,6 +499,9 @@ final class SiftEchoGolems implements Listener {
     /** {@code hurtServer} first lets go of the Soul Block, whatever the damage turns out to be. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onDamageStart(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Runtime golem = golems.get(event.getEntity().getUniqueId());
         if (golem != null && golem.brain.releaseCarriedSoul()) {
             golem.save();
@@ -506,6 +510,9 @@ final class SiftEchoGolems implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Runtime golem = golems.get(event.getEntity().getUniqueId());
         if (golem == null) {
             return;

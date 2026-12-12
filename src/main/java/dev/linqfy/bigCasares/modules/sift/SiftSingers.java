@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.sift;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
@@ -442,6 +443,9 @@ final class SiftSingers implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Runtime singer = singers.get(event.getEntity().getUniqueId());
         if (singer == null) {
             return;

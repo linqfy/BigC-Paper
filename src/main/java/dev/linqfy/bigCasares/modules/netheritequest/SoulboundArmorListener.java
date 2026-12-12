@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.netheritequest;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
@@ -7,6 +8,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -93,12 +95,9 @@ final class SoulboundArmorListener implements Listener {
                 player.sendMessage(FOREIGN_MESSAGE);
                 return;
             }
-            if (event.getAction() == InventoryAction.HOTBAR_SWAP && event.getHotbarButton() >= 0) {
-                ItemStack hotbar = player.getInventory().getItem(event.getHotbarButton());
-                if (SoulboundArmor.isSoulbound(hotbar)) {
-                    event.setCancelled(true);
-                    player.sendMessage(STORE_MESSAGE);
-                }
+            if (event.getAction() == InventoryAction.HOTBAR_SWAP && SoulboundArmor.isSoulbound(swapSource(event, player))) {
+                event.setCancelled(true);
+                player.sendMessage(STORE_MESSAGE);
             }
             return;
         }
@@ -110,6 +109,14 @@ final class SoulboundArmorListener implements Listener {
             event.setCancelled(true);
             player.sendMessage(STORE_MESSAGE);
         }
+    }
+
+    private static ItemStack swapSource(InventoryClickEvent event, Player player) {
+        if (event.getClick() == ClickType.SWAP_OFFHAND) {
+            return InventoryCore.offHand(player);
+        }
+        int button = event.getHotbarButton();
+        return button >= 0 ? player.getInventory().getItem(button) : null;
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
