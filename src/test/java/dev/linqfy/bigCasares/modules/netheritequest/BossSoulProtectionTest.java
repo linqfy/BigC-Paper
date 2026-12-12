@@ -256,6 +256,7 @@ class BossSoulProtectionTest {
             case "set" -> data.put(args[0], args[2]);
             case "get" -> data.get(args[0]);
             case "has" -> data.containsKey(args[0]);
+            case "isEmpty" -> data.isEmpty();
             default -> defaultValue(method.getReturnType());
         });
         ItemMeta[] meta = new ItemMeta[1];

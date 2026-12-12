@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.casino;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkType;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoMenu;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -78,8 +79,8 @@ final class CasinoListener implements Listener {
         }
         if (runtime.kit().isCasinoEntity(victim)) {
             event.setCancelled(true);
-            if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Player player
-                && runtime.collector().isCollector(victim)) {
+            if (!(event instanceof HarmProbeEvent) && event instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof Player player && runtime.collector().isCollector(victim)) {
                 runtime.collector().punched(player, victim);
             }
             return;
@@ -97,7 +98,8 @@ final class CasinoListener implements Listener {
             }
         }
         for (Attraction attraction : runtime.attractions()) {
-            if (attraction.onPlayerDamage(player, attacker, event.getFinalDamage())) {
+            // A question hurts nobody, so it can never be the hit that ends a fight.
+            if (attraction.onPlayerDamage(player, attacker, event instanceof HarmProbeEvent ? 0.0 : event.getFinalDamage())) {
                 event.setCancelled(true);
                 return;
             }

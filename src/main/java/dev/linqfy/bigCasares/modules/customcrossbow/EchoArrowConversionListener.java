@@ -1,7 +1,6 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
-import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -36,7 +35,7 @@ public final class EchoArrowConversionListener implements Listener {
             return;
         }
         ItemStack stack = event.getItem().getItemStack();
-        if (stack.getType() != Material.ECHO_SHARD || BossSoulItem.isSoul(stack)) {
+        if (!isPlainEchoShard(stack)) {
             return;
         }
         int accepted = Math.min(stack.getAmount(), Math.max(0, maxArrows - count(player)));
@@ -84,7 +83,7 @@ public final class EchoArrowConversionListener implements Listener {
         boolean changed = false;
         for (int index = 0; index < storage.length; index++) {
             ItemStack stack = storage[index];
-            if (stack == null || stack.getType() != Material.ECHO_SHARD || BossSoulItem.isSoul(stack)) {
+            if (!isPlainEchoShard(stack)) {
                 continue;
             }
             int accepted = Math.min(stack.getAmount(), Math.max(0, maxArrows - current));
@@ -104,7 +103,7 @@ public final class EchoArrowConversionListener implements Listener {
             player.getInventory().setStorageContents(storage);
         }
         ItemStack offhand = player.getInventory().getItemInOffHand();
-        if (offhand.getType() == Material.ECHO_SHARD && !BossSoulItem.isSoul(offhand)) {
+        if (isPlainEchoShard(offhand)) {
             int accepted = Math.min(offhand.getAmount(), Math.max(0, maxArrows - current));
             player.getInventory().setItemInOffHand(accepted > 0 ? echoArrow.createItemStack(accepted) : null);
             int overflow = offhand.getAmount() - accepted;
@@ -112,6 +111,17 @@ public final class EchoArrowConversionListener implements Listener {
                 player.getWorld().dropItemNaturally(player.getLocation(), echoArrow.createItemStack(overflow));
             }
         }
+    }
+
+    /**
+     * A vanilla echo shard: the ones carrying plugin data (a boss soul, which activates the netherite quests) are
+     * items of their own and must never turn into echo arrows.
+     */
+    static boolean isPlainEchoShard(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.ECHO_SHARD) {
+            return false;
+        }
+        return !stack.hasItemMeta() || stack.getItemMeta().getPersistentDataContainer().isEmpty();
     }
 
     private void reconcileNextTick(Player player) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.missions;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.modules.mythicdungeons.MythicBossDefeatedEvent;
 import dev.linqfy.bigCasares.modules.mythicdungeons.MythicCulture;
@@ -190,6 +191,13 @@ public final class MissionListener implements Listener {
             0.0,
             event.getEntityType().name()
         );
+        // Custom entities (Alex's Caves mobs, ...) are vanilla bases tagged in PDC: missions can also name them
+        // by that tag (e.g. alexscaves:teletor) without changing what the vanilla type name matches.
+        String customTag = event.getEntity().getPersistentDataContainer().get(customEntityKey, PersistentDataType.STRING);
+        if (MissionEntityKeys.isCustomKey(customTag)) {
+            module.recordOutboundProgress(
+                killer, MissionType.KILL_ENTITY_IN_BIOME, biomeKey(event.getEntity().getLocation()), 0.0, customTag);
+        }
     }
 
     private void recordMythicKill(Player killer, Entity victim) {
@@ -225,6 +233,9 @@ public final class MissionListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (event.getDamager() instanceof Player player) {
             module.recordTargetEvent(player, MissionType.HIT_TARGET, targetNames(event.getEntity()));
             module.requestPassiveRevalidation(player);
@@ -326,7 +337,8 @@ public final class MissionListener implements Listener {
             names.add(player.getName());
         }
         String customName = entity.getCustomName();
-        if (customName != null) {
+        // A name tag must not pass for a custom entity tag (namespace:id).
+        if (customName != null && customName.indexOf(':') < 0) {
             names.add(ChatColor.stripColor(customName));
         }
         return names;

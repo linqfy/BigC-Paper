@@ -34,5 +34,6 @@ public enum MissionType {
     KILL_FRAGMENT_ENTITY,
     LABURINI_JUMPSCARE,
     /** Something another module reports by name (params.event), e.g. "caichet:jarra". */
-    MODULE_EVENT
+    MODULE_EVENT,
+    TAME_DINOSAUR
 }

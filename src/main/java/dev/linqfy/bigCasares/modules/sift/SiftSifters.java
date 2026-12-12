@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.sift;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
@@ -560,6 +561,9 @@ final class SiftSifters implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Silverfish sifter) || !isSifter(sifter)) {
             return;
         }

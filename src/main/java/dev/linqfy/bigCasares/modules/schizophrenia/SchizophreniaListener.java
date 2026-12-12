@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -40,7 +41,8 @@ final class SchizophreniaListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Player player) {
+        if (!(event instanceof HarmProbeEvent) && event instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof Player player) {
             runtime.dispelPhantom(player, event.getEntity());
         }
     }
@@ -55,6 +57,9 @@ final class SchizophreniaListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLobotomy(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (event.getDamager() instanceof Player surgeon && event.getEntity() instanceof Player patient
             && lobotomizer.isLobotomizer(surgeon.getInventory().getItemInMainHand())) {
             runtime.lobotomize(surgeon, patient, lobotomizer);

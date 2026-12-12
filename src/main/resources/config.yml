@@ -79,6 +79,10 @@ modules:
     enabled: true
   elytra-failure:
     enabled: true
+  # Alex's Caves (recreación no oficial). Ajustes en alexs-caves.yml. Créditos: /alexscaves creditos
+  # Usa block-updates.disable-noteblock-updates: true en Paper. Dejá activadas las actualizaciones de hilo.
+  alexs-caves:
+    enabled: false
   mythic-dungeons:
     enabled: true
   dupe-restore:
@@ -2420,6 +2424,99 @@ mission-system:
       params:
         module: caichet
         event: "caichet:despertar"
+    daily-ac-vallumraptor-5:
+      scope: daily
+      title: "Cazador de raptores"
+      description: "Mata 5 Vallumraptors en las cuevas primordiales."
+      type: KILL_TARGET
+      goal: 5
+      reward: 450.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+        target: "alexscaves:vallumraptor"
+    daily-ac-trilocaris-8:
+      scope: daily
+      title: "Pesca prehistorica"
+      description: "Mata 8 Trilocaris."
+      type: KILL_TARGET
+      goal: 8
+      reward: 300.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+        target: "alexscaves:trilocaris"
+    daily-ac-teletor-3:
+      scope: daily
+      title: "Chatarra viva"
+      description: "Mata 3 Teletors en las cuevas magneticas."
+      type: KILL_TARGET
+      goal: 3
+      reward: 400.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+        target: "alexscaves:teletor"
+    daily-iron-ingot-40:
+      scope: daily
+      title: "Lingotera"
+      description: "Tene exactamente 40 lingotes de hierro en el inventario."
+      type: HOLD_EXACT_ITEM_COUNT
+      goal: 40
+      reward: 200.0
+      weight: 1
+      enabled: true
+      params:
+        material: IRON_INGOT
+    daily-glowstone-dust-32:
+      scope: daily
+      title: "Polvo brillante"
+      description: "Tene exactamente 32 de polvo de piedra luminosa en el inventario."
+      type: HOLD_EXACT_ITEM_COUNT
+      goal: 32
+      reward: 180.0
+      weight: 1
+      enabled: true
+      params:
+        material: GLOWSTONE_DUST
+    weekly-ac-tame-dinosaur:
+      scope: weekly
+      title: "Mi dinosaurio"
+      description: "Domestica un dinosaurio."
+      type: TAME_DINOSAUR
+      goal: 1
+      reward: 2500.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+    weekly-ac-deep-one-15:
+      scope: weekly
+      title: "Terror de las profundidades"
+      description: "Mata 15 Deep Ones en las fosas abisales."
+      type: KILL_TARGET
+      goal: 15
+      reward: 2500.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+        target: "alexscaves:deep_one"
+    weekly-ac-underzealot-25:
+      scope: weekly
+      title: "Contra el culto"
+      description: "Mata 25 Underzealots en las cuevas olvidadas."
+      type: KILL_TARGET
+      goal: 25
+      reward: 2000.0
+      weight: 1
+      enabled: true
+      params:
+        module: alexs-caves
+        target: "alexscaves:underzealot"
 
 bounty-system:
   economy:

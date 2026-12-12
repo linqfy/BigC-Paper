@@ -46,6 +46,7 @@ import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.airdrop.AirdropModule;
 import dev.linqfy.bigCasares.modules.auth.AuthModule;
 import dev.linqfy.bigCasares.modules.acidrain.AcidRainModule;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
 import dev.linqfy.bigCasares.modules.bloodmoon.BloodMoonModule;
 import dev.linqfy.bigCasares.modules.jeremy.JeremyModule;
 import dev.linqfy.bigCasares.modules.toffy.ToffyModule;
@@ -147,6 +148,7 @@ public final class BigCasares extends JavaPlugin {
     private DimensionModule dimensionModule;
     private CustomContentModule customContentModule;
     private SiftModule siftModule;
+    private AlexsCavesModule alexsCavesModule;
     private EmojiAliasService emojiAliasService;
     private final VanishSessionRegistry vanishSessionRegistry = new VanishSessionRegistry();
     private final ReloadCoordinator reloadCoordinator = new ReloadCoordinator();
@@ -268,6 +270,10 @@ public final class BigCasares extends JavaPlugin {
 
     public AcidRainModule getAcidRainModule() {
         return acidRainModule;
+    }
+
+    public AlexsCavesModule getAlexsCavesModule() {
+        return alexsCavesModule;
     }
 
     public BloodMoonModule getBloodMoonModule() {
@@ -498,6 +504,7 @@ public final class BigCasares extends JavaPlugin {
         );
         this.endEventModule = new EndEventModule(this);
         this.keepInventoryTotemModule = new KeepInventoryTotemModule(this);
+        this.alexsCavesModule = new AlexsCavesModule(this, javaModels);
         DuelsModule duelsModule = new DuelsModule(this);
         this.tombstoneModule.setDeathCaptureEligibility(playerId ->
             (endEventModule == null || !endEventModule.bypassTombstone(playerId))
@@ -576,6 +583,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(forexModule);
         moduleManager.register(auctionHouseModule);
         moduleManager.register(netheriteQuestModule);
+        moduleManager.register(alexsCavesModule);
         moduleManager.register(pveBossModule);
         moduleManager.register(mythicDungeonsModule);
         moduleManager.register(geyserIntegrationModule);
@@ -795,6 +803,7 @@ public final class BigCasares extends JavaPlugin {
         siftModule = null;
         contentItems = null;
         customBlocks = null;
+        alexsCavesModule = null;
         discordIntegrationModule = null;
         authModule = null;
         emojiAliasService = null;

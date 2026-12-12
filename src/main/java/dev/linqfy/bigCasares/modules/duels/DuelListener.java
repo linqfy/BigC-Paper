@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.duels;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -74,7 +75,8 @@ final class DuelListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (event.getFinalDamage() < player.getHealth() || holdsTotem(player, event.getCause())) {
+        if (event instanceof HarmProbeEvent
+            || event.getFinalDamage() < player.getHealth() || holdsTotem(player, event.getCause())) {
             return;
         }
         // Never let the duel kill: the loss is decided here, without drops or a respawn.

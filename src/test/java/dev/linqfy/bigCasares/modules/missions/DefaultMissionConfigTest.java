@@ -46,6 +46,17 @@ class DefaultMissionConfigTest {
         assertEquals(MissionScope.DAILY, byId.get("daily-laburini-scare").scope());
     }
 
+    @Test
+    void bundledConfigShipsAlexsCavesMissions() throws Exception {
+        Map<String, MissionDefinition> byId = new MissionCatalogLoader().load(bundledConfig()).all().stream()
+            .collect(Collectors.toMap(MissionDefinition::id, definition -> definition));
+
+        assertEquals(MissionType.TAME_DINOSAUR, byId.get("weekly-ac-tame-dinosaur").type());
+        assertEquals(MissionScope.WEEKLY, byId.get("weekly-ac-tame-dinosaur").scope());
+        assertEquals("alexscaves:vallumraptor", byId.get("daily-ac-vallumraptor-5").params().get("target"));
+        assertEquals(MissionScope.DAILY, byId.get("daily-glowstone-dust-32").scope());
+    }
+
     private static YamlConfiguration bundledConfig() throws Exception {
         var stream = DefaultMissionConfigTest.class.getResourceAsStream("/config.yml");
         assertNotNull(stream);

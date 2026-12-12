@@ -23,6 +23,11 @@ public final class MissionTargets {
     }
 
     public static boolean matches(Object expected, Collection<String> candidates) {
+        String raw = expected == null ? "" : String.valueOf(expected);
+        if (raw.indexOf(':') >= 0) {
+            // A namespaced target is a custom entity tag: only the tag itself matches, never a look-alike name.
+            return candidates.stream().anyMatch(raw::equalsIgnoreCase);
+        }
         String target = normalize(expected == null ? null : String.valueOf(expected));
         if (target.isEmpty()) {
             return false;

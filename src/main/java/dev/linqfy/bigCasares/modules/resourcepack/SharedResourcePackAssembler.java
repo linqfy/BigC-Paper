@@ -13,7 +13,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 
 final class SharedResourcePackAssembler {
-
     private static final Gson ATLAS_JSON = new GsonBuilder().setPrettyPrinting().create();
 
     void assemble(Path sourceRoot, Path javaRoot, Path bedrockRoot, ResourcePackRegistry registry) throws IOException {
@@ -74,6 +73,25 @@ final class SharedResourcePackAssembler {
             entry.addProperty("textures", "textures/" + asset.texturePath());
             // The shared registry owns its generated keys. Keep the other Bedrock entries intact.
             textures.add(key, entry);
+        }
+        // Module fragments (textures/item_texture.<module>.json) add their own icon keys; the
+        // fragment files are consumed here so they do not ship in the pack.
+        Path texturesRoot = bedrockRoot.resolve("textures");
+        if (Files.isDirectory(texturesRoot)) {
+            try (var fragments = Files.list(texturesRoot)) {
+                for (Path fragment : fragments.filter(path -> path.getFileName().toString().matches("item_texture\\.[a-z0-9_-]+\\.json"))
+                    .sorted(Comparator.naturalOrder()).toList()) {
+                    JsonObject data = JsonParser.parseString(Files.readString(fragment, StandardCharsets.UTF_8))
+                        .getAsJsonObject().getAsJsonObject("texture_data");
+                    for (var entry : data.entrySet()) {
+                        if (textures.has(entry.getKey())) {
+                            throw new IOException("Duplicate Bedrock icon " + entry.getKey() + " in " + fragment);
+                        }
+                        textures.add(entry.getKey(), entry.getValue());
+                    }
+                    Files.delete(fragment);
+                }
+            }
         }
         Files.createDirectories(output.getParent());
         Files.writeString(output, ATLAS_JSON.toJson(atlas) + "\n", StandardCharsets.UTF_8);
