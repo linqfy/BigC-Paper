@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
@@ -201,7 +202,7 @@ final class Watchers implements Runnable {
             world.playSound(at, Sound.ENTITY_VEX_DEATH, 1.5f, 0.5f);
             w.remove();
             dead.add(entry.getKey());
-            for (ItemStack rest : shooter.getInventory().addItem(HotelLoot.key()).values()) {
+            for (ItemStack rest : InventoryCore.addItem(shooter, HotelLoot.key()).values()) {
                 world.dropItem(shooter.getLocation(), rest);
             }
             CaiChetMissions.record(shooter, "llave");

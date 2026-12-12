@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import com.destroystokyo.paper.entity.ai.Goal;
 import org.bukkit.Bukkit;
 import org.bukkit.attribute.Attribute;
@@ -70,7 +71,7 @@ public final class ChickenListener implements Listener {
             return;
         }
         // directo al inventario: si cayera al piso saldria flotando (ver ItemFloater)
-        for (ItemStack rest : killer.getInventory().addItem(DreamItems.clock()).values()) {
+        for (ItemStack rest : InventoryCore.addItem(killer, DreamItems.clock()).values()) {
             killer.getWorld().dropItem(killer.getLocation(), rest);
         }
     }

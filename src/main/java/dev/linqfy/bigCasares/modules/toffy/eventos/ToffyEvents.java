@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.toffy.eventos;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
 import dev.linqfy.bigCasares.dimension.DimensionStatus;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -271,8 +272,13 @@ public final class ToffyEvents {
             registerDimension(scope);
         }
 
+        AsyncPersistence persistence = registrations.ownCloseable(
+            "toffy-events-persistence",
+            new AsyncPersistence("bigcasares-toffy-events-io")
+        );
         ToffyEventRuntime created = new ToffyEventRuntime(plugin, settings, store, dimensions, this::rewardItem,
-            pvpBaseline, endHuntDeath, registrations, messages, tournaments, folder.resolve("rewards-pending"));
+            pvpBaseline, endHuntDeath, registrations, messages, tournaments, folder.resolve("rewards-pending"),
+            persistence, AsyncPersistence.mainThread(plugin, scope));
         InventoryCustody custody = created.custody();
         var services = plugin.getServer().getServicesManager();
         try {

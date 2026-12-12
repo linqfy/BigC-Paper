@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.missions;
 
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
 import dev.linqfy.bigCasares.modules.alexscaves.core.block.PaperBlockUpdates;
@@ -129,6 +130,9 @@ public final class MissionModule implements PluginModule {
     }
 
     public void claimAll(Player player) {
+        if (!AuthReadiness.requireReady(plugin, player)) {
+            return;
+        }
         MissionPlayerState state = getOrCreateState(player);
         MissionPlayerState claimed = playerMissionService.claimAllCompleted(player.getUniqueId(), state, economyGateway);
         storage.save(claimed);

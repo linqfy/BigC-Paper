@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.content;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.blocks.CustomBlockRegistry;
 import dev.linqfy.bigCasares.blocks.CustomBlockService;
 import dev.linqfy.bigCasares.content.ContentItem;
@@ -128,7 +129,7 @@ public final class CustomContentModule implements PluginModule {
                 while (remaining > 0) {
                     int batch = Math.min(remaining, item.get().maxStackSize());
                     ItemStack stack = items.create(item.get(), batch);
-                    target.getInventory().addItem(stack).values()
+                    InventoryCore.addItem(target, stack).values()
                         .forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
                     remaining -= batch;
                 }

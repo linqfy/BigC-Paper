@@ -1,12 +1,13 @@
 package dev.linqfy.bigCasares.modules.duels;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.ItemTransferPolicy;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 
 import java.util.Map;
 import java.util.logging.Logger;
@@ -21,20 +22,19 @@ final class DuelKitItems {
     }
 
     void equip(Player player, DuelKit kit) {
-        PlayerInventory inventory = player.getInventory();
-        inventory.clear();
-        player.setItemOnCursor(null);
+        InventoryCore.clear(player);
+        InventoryCore.setCursor(player, null);
         for (int i = 0; i < kit.items().size(); i++) {
             ItemStack item = build(kit.items().get(i));
             if (item != null) {
-                inventory.setItem(i, item);
+                InventoryCore.setItem(player, i, item);
             }
         }
-        inventory.setHelmet(build(kit.armor().get(0)));
-        inventory.setChestplate(build(kit.armor().get(1)));
-        inventory.setLeggings(build(kit.armor().get(2)));
-        inventory.setBoots(build(kit.armor().get(3)));
-        inventory.setItemInOffHand(build(kit.offhand()));
+        InventoryCore.setHelmet(player, build(kit.armor().get(0)));
+        InventoryCore.setChestplate(player, build(kit.armor().get(1)));
+        InventoryCore.setLeggings(player, build(kit.armor().get(2)));
+        InventoryCore.setBoots(player, build(kit.armor().get(3)));
+        InventoryCore.setItemInOffHand(player, build(kit.offhand()));
         player.updateInventory();
     }
 
@@ -56,7 +56,7 @@ final class DuelKitItems {
             }
             item.addUnsafeEnchantment(enchantment, entry.getValue());
         }
-        return item;
+        return ItemTransferPolicy.temporaryKit(item);
     }
 
     Material icon(DuelKit kit) {

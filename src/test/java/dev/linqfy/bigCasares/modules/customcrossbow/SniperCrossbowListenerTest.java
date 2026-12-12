@@ -49,6 +49,14 @@ class SniperCrossbowListenerTest {
     });
     private final PlayerInventory inventory = proxy(PlayerInventory.class, (method, args) -> switch (method) {
         case "getItem" -> args[0] == EquipmentSlot.HAND ? main : offhand;
+        case "setItem" -> {
+            if (args[0] == EquipmentSlot.HAND) {
+                main = (ItemStack) args[1];
+            } else {
+                offhand = (ItemStack) args[1];
+            }
+            yield null;
+        }
         case "getHeldItemSlot" -> 0;
         default -> throw new UnsupportedOperationException(method);
     });
@@ -87,6 +95,17 @@ class SniperCrossbowListenerTest {
         assertSame(shield, offhand);
         assertEquals(0.2f, player.getWalkSpeed());
         assertEquals(20, health);
+    }
+
+    @Test
+    void crouchingUpdatesLegacyLoreInTheHeldSlot() {
+        UUID weapon = data.weaponId(sniper);
+        sniper.lore = List.of("§7Apuntá con un catalejo en la otra mano.");
+
+        crouch();
+
+        assertEquals(weapon, data.weaponId(main));
+        assertTrue(main.getItemMeta().getLore().containsAll(CrossbowEnchantment.SNIPER.description()));
     }
 
     @Test

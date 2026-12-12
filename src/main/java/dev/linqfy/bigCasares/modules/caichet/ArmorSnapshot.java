@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -45,10 +46,10 @@ public final class ArmorSnapshot implements Listener {
     static void take(Player player) {
         PersistentDataContainer pdc = player.getPersistentDataContainer();
         ItemStack[] armor = {
-                player.getInventory().getHelmet(),
-                player.getInventory().getChestplate(),
-                player.getInventory().getLeggings(),
-                player.getInventory().getBoots()};
+                InventoryCore.helmet(player),
+                InventoryCore.chestplate(player),
+                InventoryCore.leggings(player),
+                InventoryCore.boots(player)};
         for (int i = 0; i < KEYS.length; i++) {
             ItemStack item = armor[i];
             if (item == null || item.getType().isAir()) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -239,12 +240,12 @@ final class DonPollosCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("secreto")) {
-            player.getInventory().addItem(module.secret().secretBlock());
+            InventoryCore.addItem(player, module.secret().secretBlock());
             sender.sendMessage("§aRecibiste el Secreto del Don Pollo");
             return;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("balde")) {
-            player.getInventory().addItem(module.bosses().kfcBucket());
+            InventoryCore.addItem(player, module.bosses().kfcBucket());
             sender.sendMessage("§aRecibiste el Balde de KFC dado vuelta");
             return;
         }

@@ -2,24 +2,34 @@ package dev.linqfy.bigCasares.modules.shop;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
 import dev.linqfy.bigCasares.modules.bounties.BountyEconomyGateway;
 import dev.linqfy.bigCasares.modules.tideframe.MenuTitleStyle;
+import dev.linqfy.bigCasares.platform.ClientEntityPresentationRegistry;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import dev.linqfy.bigCasares.platform.ClientPlatformGateway;
-import dev.linqfy.bigCasares.platform.ClientEntityPresentationRegistry;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.ServicePriority;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,20 +42,24 @@ public final class ShopModule implements PluginModule {
 
     private final BigCasares plugin;
 
-    private ShopCatalog catalog = new ShopCatalog(java.util.List.of());
+    private ShopCatalog catalog = new ShopCatalog(List.of());
     private ShopService service;
+    private final InventoryCustody custody = playerId -> service != null && service.ownsInventory(playerId);
     private ShopEconomyGateway economyGateway;
     private ShopGuiController guiController;
     private ShopNpcFactory npcFactory;
     private ShopNpcListener npcListener;
-    private final List<org.bukkit.entity.Entity> npcs = new ArrayList<>();
+    private final List<Entity> npcs = new ArrayList<>();
     private ClientPlatformGateway platformGateway = ignored -> ClientPlatform.JAVA;
     private BedrockFormSender bedrockFormSender;
     private final ShopFormGeneration formGeneration = new ShopFormGeneration();
     private boolean enabled;
+    private AsyncPersistence persistence;
+    private RuntimeRegistrationScope activeScope;
     private BukkitRuntimeRegistrations registrations;
     private RuntimeRegistrationScope compatibilityScope;
     private long runtimeResourceSequence;
+    private long serviceGeneration;
 
     private volatile Supplier<MenuTitleStyle> menuTitleStyle = () -> MenuTitleStyle.PLAIN;
 
@@ -72,22 +86,53 @@ public final class ShopModule implements PluginModule {
 
     @Override
     public void onEnable(RuntimeRegistrationScope scope) {
+        if (plugin == null) {
+            return;
+        }
+        this.activeScope = scope;
         this.registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        this.persistence = registrations.ownCloseable("shop-persistence", new AsyncPersistence("bigcasares-shop-io"));
+        var services = plugin.getServer().getServicesManager();
+        services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
+        try {
+            scope.register("shop-inventory-custody", () -> services.unregister(InventoryCustody.class, custody));
+        } catch (RuntimeException | Error failure) {
+            services.unregister(InventoryCustody.class, custody);
+            throw failure;
+        }
         scope.register("module-state", this::clearRuntimeState);
+        registrations.registerListener("shop-recovery-listener", new Listener() {
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onJoin(PlayerJoinEvent event) {
+                recoverPlayer(event.getPlayer());
+            }
+
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onAuthReady(AuthReadyEvent event) {
+                recoverPlayer(event.player());
+            }
+        });
         plugin.saveResource("shop.yml", false);
         reload();
     }
 
     @Override
     public void onDisable() {
+        serviceGeneration++;
         enabled = false;
         formGeneration.invalidate();
+        if (service != null) {
+            service.beginShutdown();
+        }
+        if (persistence != null) {
+            persistence.drain(Duration.ofSeconds(10));
+        }
         if (guiController != null) {
             guiController.closeAll();
-            org.bukkit.event.HandlerList.unregisterAll(guiController);
+            HandlerList.unregisterAll(guiController);
         }
         if (npcListener != null) {
-            org.bukkit.event.HandlerList.unregisterAll(npcListener);
+            HandlerList.unregisterAll(npcListener);
             npcListener = null;
         }
         despawnNpcs();
@@ -102,29 +147,51 @@ public final class ShopModule implements PluginModule {
         return plugin;
     }
 
+    public ShopService service() {
+        return service;
+    }
+
     public void reload() {
+        long generation = ++serviceGeneration;
         enabled = false;
         formGeneration.invalidate();
+        if (service != null) {
+            service.beginShutdown();
+        }
+        if (persistence != null && !persistence.drain(Duration.ofSeconds(10))) {
+            throw new IllegalStateException("Shop persistence is still draining");
+        }
         Economy economy = BountyEconomyGateway.resolveOrThrow(plugin);
         File file = new File(plugin.getDataFolder(), "shop.yml");
         YamlConfiguration configuration = YamlConfiguration.loadConfiguration(file);
         this.catalog = new ShopCatalogLoader().load(configuration);
         this.economyGateway = new ShopEconomyGateway(plugin, economy);
+        ShopTransactionStore transactionStore = new ShopTransactionStore(
+            plugin.getDataFolder().toPath().resolve("data").resolve("shop-transactions.yml"),
+            plugin.getLogger()
+        );
+        var serverThread = AsyncPersistence.mainThread(plugin, activeScope);
         this.service = new ShopService(
             new ShopItemResolver(plugin.getCustomItemRegistry()),
             economyGateway,
-            plugin::enforceInventoryLimits
+            plugin::enforceInventoryLimits,
+            plugin,
+            transactionStore,
+            persistence == null ? AsyncPersistence.direct() : persistence,
+            task -> serverThread.execute(() -> {
+                if (serviceGeneration == generation) task.run();
+            }), custody
         );
         if (guiController != null) {
             guiController.closeAll();
-            org.bukkit.event.HandlerList.unregisterAll(guiController);
+            HandlerList.unregisterAll(guiController);
         }
         this.guiController = new ShopGuiController(this, catalog, service, () -> menuTitleStyle.get());
         ShopGuiController ownedGuiController = guiController;
         registrations.registerListener(nextResourceId("shop-gui-listener"), ownedGuiController);
         registrations.ownCleanup(nextResourceId("shop-gui-windows"), ownedGuiController::closeAll);
         if (npcListener != null) {
-            org.bukkit.event.HandlerList.unregisterAll(npcListener);
+            HandlerList.unregisterAll(npcListener);
         }
         despawnNpcs();
         this.npcFactory = new ShopNpcFactory(plugin);
@@ -133,6 +200,8 @@ public final class ShopModule implements PluginModule {
         spawnConfiguredNpcs(configuration);
         this.enabled = true;
         formGeneration.activateNext();
+        registrations.scheduleImmediate(nextResourceId("shop-initial-recover"),
+            () -> Bukkit.getOnlinePlayers().forEach(this::recoverPlayer));
     }
 
     public boolean isEnabled() {
@@ -142,6 +211,9 @@ public final class ShopModule implements PluginModule {
     public void openMainMenu(Player player) {
         if (!enabled || guiController == null) {
             player.sendMessage("§cEl shop no esta disponible.");
+            return;
+        }
+        if (!ShopService.canOpen(plugin, player)) {
             return;
         }
         if (platformGateway.resolvePlatform(player.getUniqueId()) == ClientPlatform.BEDROCK
@@ -157,7 +229,17 @@ public final class ShopModule implements PluginModule {
         this.bedrockFormSender = bedrockFormSender;
     }
 
+    private void recoverPlayer(Player player) {
+        ShopService active = service;
+        if (enabled && active != null) {
+            active.recover(player);
+        }
+    }
+
     private void openNpcShop(Player player, String shopId) {
+        if (!enabled || !ShopService.canOpen(plugin, player)) {
+            return;
+        }
         ShopCategory category = catalog.category(shopId).orElse(null);
         if (category == null) {
             openMainMenu(player);
@@ -238,8 +320,11 @@ public final class ShopModule implements PluginModule {
             if (activeService == null) {
                 return;
             }
-            ShopTransactionResult result = activeService.buy(player, entry);
-            player.sendMessage((result.success() ? "§a" : "§c") + result.message());
+            activeService.buyAsync(player, entry, result -> {
+                if (player.isOnline()) {
+                    player.sendMessage((result.success() ? "§a" : "§c") + result.message());
+                }
+            });
         });
     }
 
@@ -252,7 +337,7 @@ public final class ShopModule implements PluginModule {
     private void spawnConfiguredNpcs(YamlConfiguration configuration) {
         // Purge existing NPCs in worlds to avoid duplicates
         for (org.bukkit.World world : Bukkit.getWorlds()) {
-            for (org.bukkit.entity.Entity entity : world.getEntities()) {
+            for (Entity entity : world.getEntities()) {
                 if (npcFactory.isShopNpc(entity)) {
                     entity.remove();
                 }
@@ -285,8 +370,8 @@ public final class ShopModule implements PluginModule {
                 (float) location.getDouble("yaw"), (float) location.getDouble("pitch")
             );
             try {
-                java.util.List<org.bukkit.entity.Entity> spawnedEntities = npcFactory.spawn(spawn, definition);
-                for (org.bukkit.entity.Entity e : spawnedEntities) {
+                List<Entity> spawnedEntities = npcFactory.spawn(spawn, definition);
+                for (Entity e : spawnedEntities) {
                     npcs.add(e);
                     registrations.ownCleanup(nextResourceId("shop-npc"), () -> removeNpc(e));
                 }
@@ -330,7 +415,7 @@ public final class ShopModule implements PluginModule {
         npcs.clear();
     }
 
-    private void removeNpc(org.bukkit.entity.Entity entity) {
+    private void removeNpc(Entity entity) {
         if (entity != null) {
             ClientEntityPresentationRegistry.unregister(entity.getUniqueId());
         }
@@ -352,6 +437,8 @@ public final class ShopModule implements PluginModule {
         npcFactory = null;
         service = null;
         economyGateway = null;
+        persistence = null;
+        activeScope = null;
         registrations = null;
     }
 }

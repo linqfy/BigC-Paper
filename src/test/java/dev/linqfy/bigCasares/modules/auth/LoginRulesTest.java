@@ -24,9 +24,14 @@ final class LoginRulesTest {
     }
 
     @Test
-    void automaticMethodsAlwaysSuffice() {
-        assertTrue(new LoginProgress(true).satisfy(AuthMethod.PREMIUM));
-        assertTrue(new LoginProgress(true).satisfy(AuthMethod.BEDROCK));
+    void onlyExplicitAdminOverrideCanSkipTwoFactors() {
+        LoginProgress progress = new LoginProgress(true);
+        assertFalse(progress.satisfy(AuthMethod.PREMIUM));
+        assertFalse(progress.satisfy(AuthMethod.BEDROCK));
+        assertFalse(progress.satisfy(AuthMethod.PASSWORD));
+        assertTrue(progress.satisfy(AuthMethod.TOTP));
+        assertTrue(new LoginProgress(true).satisfy(AuthMethod.ADMIN));
+        assertTrue(new LoginProgress(false).satisfy(AuthMethod.PREMIUM));
     }
 
     @Test
@@ -47,8 +52,29 @@ final class LoginRulesTest {
 
         assertFalse(limiter.recordFailure("a", 0L));
         assertFalse(limiter.recordFailure("a", 20_000L));
-        limiter.recordSuccess("a");
-        assertFalse(limiter.recordFailure("a", 21_000L));
+        limiter.recordAccountSuccess("a");
+        assertTrue(limiter.recordFailure("a", 21_000L));
+    }
+
+    @Test
+    void accountBackoffSurvivesOtherLoginsAndGrowsAcrossConnections() {
+        LoginAttemptLimiter limiter = new LoginAttemptLimiter(3, 60_000L, 600_000L);
+        limiter.recordAccountFailure("steve", 0L);
+        assertEquals(1_000L, limiter.accountLockRemainingMillis("steve", 0L));
+        limiter.recordAccountSuccess("alex");
+        assertEquals(500L, limiter.accountLockRemainingMillis("steve", 500L));
+        limiter.recordAccountFailure("steve", 1_000L);
+        assertEquals(2_000L, limiter.accountLockRemainingMillis("steve", 1_000L));
+        limiter.recordAccountSuccess("steve");
+        assertEquals(0L, limiter.accountLockRemainingMillis("steve", 1_000L));
+    }
+
+    @Test
+    void floodgatePrefixMustSeparateBedrockFromTheJavaNameSpace() {
+        assertTrue(FloodgateIdentity.hasDistinctPrefix(".Steve", "."));
+        assertFalse(FloodgateIdentity.hasDistinctPrefix("Steve", ""));
+        assertFalse(FloodgateIdentity.hasDistinctPrefix("_Steve", "_"));
+        assertFalse(FloodgateIdentity.hasDistinctPrefix("Steve", "."));
     }
 
     @Test

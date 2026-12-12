@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -49,7 +50,7 @@ final class SchizophreniaCommand implements TabExecutor {
                 }
             });
             case "give" -> target(sender, args, 1).ifPresent(player -> {
-                player.getInventory().addItem(lobotomizer.create())
+                InventoryCore.addItem(player, lobotomizer.create())
                     .values().forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
                 sender.sendMessage("§aLe di un Lobotomizador a " + player.getName() + ".");
             });

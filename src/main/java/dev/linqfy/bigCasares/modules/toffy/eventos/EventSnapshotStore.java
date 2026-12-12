@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.toffy.eventos;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -126,6 +128,42 @@ public final class EventSnapshotStore {
     }
 
     /**
+     * Stores several snapshots with one write of the file on AsyncPersistence.
+     */
+    public synchronized CompletableFuture<Void> putAllAsync(
+        Collection<EventPlayerSnapshot> batch,
+        AsyncPersistence persistence
+    ) {
+        if (batch.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        Set<UUID> ids = new HashSet<>();
+        for (EventPlayerSnapshot snapshot : batch) {
+            if (!ids.add(snapshot.playerId())) {
+                throw new IllegalArgumentException("The batch holds two snapshots of " + snapshot.playerId());
+            }
+        }
+        Map<UUID, EventPlayerSnapshot> previous = new LinkedHashMap<>();
+        for (EventPlayerSnapshot snapshot : batch) {
+            previous.put(snapshot.playerId(), snapshots.put(snapshot.playerId(), snapshot));
+        }
+        String content = serialize();
+        return persistence.run("event-snapshots", () -> writeSerialized(content)).whenComplete((ignored, error) -> {
+            if (error != null) {
+                synchronized (EventSnapshotStore.this) {
+                    for (Map.Entry<UUID, EventPlayerSnapshot> entry : previous.entrySet()) {
+                        if (entry.getValue() == null) {
+                            snapshots.remove(entry.getKey());
+                        } else {
+                            snapshots.put(entry.getKey(), entry.getValue());
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /**
      * Stores several snapshots with one write of the file: the whole batch is saved or none of it is, so a failed batch
      * leaves nothing half-recorded. Used when several players enter an arena at once.
      *
@@ -173,13 +211,39 @@ public final class EventSnapshotStore {
         }
     }
 
-    private void save() throws IOException {
+    public synchronized CompletableFuture<Void> removeAsync(
+        UUID playerId,
+        AsyncPersistence persistence
+    ) {
+        EventPlayerSnapshot removed = snapshots.remove(playerId);
+        if (removed == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        String content = serialize();
+        return persistence.run("event-snapshots", () -> writeSerialized(content)).whenComplete((ignored, error) -> {
+            if (error != null) {
+                synchronized (EventSnapshotStore.this) {
+                    snapshots.put(playerId, removed);
+                }
+            }
+        });
+    }
+
+    private String serialize() {
         YamlConfiguration yaml = new YamlConfiguration();
         for (EventPlayerSnapshot snapshot : snapshots.values()) {
             write(yaml.createSection("players." + snapshot.playerId()), snapshot);
         }
+        return yaml.saveToString();
+    }
+
+    private void writeSerialized(String content) throws IOException {
         Files.createDirectories(file.getParent());
-        replaceFile(file, yaml.saveToString());
+        replaceFile(file, content);
+    }
+
+    private void save() throws IOException {
+        writeSerialized(serialize());
     }
 
     /**

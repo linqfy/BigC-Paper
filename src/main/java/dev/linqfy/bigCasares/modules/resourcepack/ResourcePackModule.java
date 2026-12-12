@@ -76,6 +76,11 @@ public final class ResourcePackModule implements PluginModule {
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         scope.register("module-state", this::clearRuntimeState);
         this.settings = ResourcePackSettings.load(plugin.getConfig());
+        var publicUri = settings.publisher().publicUri();
+        if (settings.required() && publicUri != null && loopbackHost(publicUri.getHost())) {
+            plugin.getLogger().warning("resource-pack-system: el pack obligatorio apunta a una URL local. "
+                + "Configurá una URL accesible para jugadores remotos.");
+        }
         this.contentPackRoot = plugin.getDataFolder().toPath().resolve("content/pack");
         this.packsRoot = plugin.getDataFolder().toPath().resolve("packs");
         seedRuntimeContent();
@@ -258,6 +263,11 @@ public final class ResourcePackModule implements PluginModule {
         } catch (IOException exception) {
             throw new IllegalStateException("Could not build or reuse runtime pack", exception);
         }
+    }
+
+    private static boolean loopbackHost(String host) {
+        return host != null && (host.equalsIgnoreCase("localhost") || host.startsWith("127.")
+            || host.equals("[::1]") || host.equals("::1"));
     }
 
     private void startHttpServer(RuntimeRegistrationScope scope) {

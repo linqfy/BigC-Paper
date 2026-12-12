@@ -14,8 +14,6 @@ public record AuthSettings(
     long lockoutMillis,
     int passwordMinLength,
     int pbkdf2Iterations,
-    boolean sessionResume,
-    long sessionResumeMillis,
     boolean bedrockAutoLogin,
     String totpIssuer,
     int totpWindow,
@@ -38,7 +36,6 @@ public record AuthSettings(
         int publicPort,
         String returnHost,
         int returnPort,
-        boolean bindAddress,
         boolean autoDetectNewPlayers,
         String sessionServer
     ) {
@@ -64,9 +61,7 @@ public record AuthSettings(
             clamp(section.getInt("ip-lockout.lock-minutes", 15), 1, 10_080) * 60_000L,
             clamp(section.getInt("password.min-length", 6), 4, 64),
             clamp(section.getInt("password.pbkdf2-iterations", 210_000), 10_000, 5_000_000),
-            section.getBoolean("session-resume.enabled", true),
-            clamp(section.getInt("session-resume.hours", 6), 1, 720) * 3_600_000L,
-            section.getBoolean("bedrock-auto-login", true),
+            section.getBoolean("bedrock-auto-login", false),
             section.getString("totp.issuer", "BigCasares"),
             clamp(section.getInt("totp.window", 1), 0, 3),
             section.getBoolean("discord.enabled", true),
@@ -85,8 +80,7 @@ public record AuthSettings(
                 premium.getInt("public-port", 0) <= 0 ? port : clamp(premium.getInt("public-port"), 1, 65535),
                 premium.getString("return-host", ""),
                 Math.max(0, Math.min(65535, premium.getInt("return-port", 0))),
-                premium.getBoolean("bind-address", true),
-                premium.getBoolean("auto-detect-new-players", true),
+                premium.getBoolean("auto-detect-new-players", false),
                 premium.getString("session-server", "https://sessionserver.mojang.com")
             )
         );

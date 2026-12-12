@@ -1,60 +1,118 @@
 package dev.linqfy.bigCasares.modules.auth;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
+
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 
 /** One YAML file per account under {@code data/auth/accounts}, keyed by the lower-cased name. */
 public final class AuthAccountStore {
 
     private final Path directory;
-    private final Map<String, Optional<AuthAccount>> cache = new ConcurrentHashMap<>();
+    private final AuthSecret secret;
+    private final SecureRandom random;
+    private final Map<String, AuthAccount> cache = new HashMap<>();
 
-    public AuthAccountStore(Path directory) {
+    public AuthAccountStore(Path directory, AuthSecret secret, SecureRandom random) {
         this.directory = directory;
+        this.secret = secret;
+        this.random = random;
     }
 
-    public Optional<AuthAccount> find(String name) {
+    public synchronized Optional<AuthAccount> find(String name) {
         String key = name.toLowerCase(Locale.ROOT);
-        return cache.computeIfAbsent(key, this::load);
+        return Optional.ofNullable(cache.computeIfAbsent(key, this::load));
     }
 
-    public void put(AuthAccount account) {
-        cache.put(account.key(), Optional.of(account));
+    public synchronized boolean create(AuthAccount account) {
+        if (find(account.name()).isPresent()) {
+            return false;
+        }
         save(account);
+        cache.put(account.key(), account);
+        return true;
     }
 
-    public boolean delete(String name) {
+    public CompletableFuture<Boolean> createAsync(AuthAccount account, AsyncPersistence persistence) {
+        EncodedAccount encoded;
+        synchronized (this) {
+            if (find(account.name()).isPresent()) {
+                return CompletableFuture.completedFuture(false);
+            }
+            encoded = prepareSave(account);
+            cache.put(account.key(), account);
+        }
+        return persistence.submit("account:" + encoded.key(), () -> {
+            writeEncoded(encoded);
+            return true;
+        }).whenComplete((created, failure) -> {
+            if (failure != null) {
+                synchronized (AuthAccountStore.this) {
+                    cache.remove(encoded.key(), account);
+                }
+            }
+        });
+    }
+
+    public synchronized boolean delete(String name) {
         String key = name.toLowerCase(Locale.ROOT);
-        cache.put(key, Optional.empty());
         try {
-            return Files.deleteIfExists(file(key));
+            boolean deleted = Files.deleteIfExists(file(key));
+            cache.remove(key);
+            if (deleted) {
+                AuthFiles.syncDirectory(directory);
+            }
+            return deleted;
         } catch (IOException ex) {
-            throw new IllegalStateException("Could not delete auth account " + key, ex);
+            throw new AccountFileException("Could not delete auth account " + key, ex);
         }
     }
 
+    boolean delete(String name, AsyncPersistence persistence) {
+        if (persistence == null) return delete(name);
+        return persistence.submit("account:" + name.toLowerCase(Locale.ROOT), () -> delete(name)).join();
+    }
+
     public void save(AuthAccount account) {
+        writeEncoded(prepareSave(account));
+    }
+
+    public CompletableFuture<Void> saveAsync(AuthAccount account, AsyncPersistence persistence) {
+        EncodedAccount encoded = prepareSave(account);
+        return persistence.run("account:" + encoded.key(), () -> {
+            synchronized (this) {
+                if (cache.get(encoded.key()) != account) return;
+            }
+            writeEncoded(encoded);
+        });
+    }
+
+    private synchronized EncodedAccount prepareSave(AuthAccount account) {
+        AuthAccount cached = cache.get(account.key());
+        if (cached != null && cached != account) {
+            throw new IllegalStateException("Could not save replaced auth account " + account.key());
+        }
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("name", account.name());
         yaml.set("registered-at", account.registeredAtMillis());
         writeSecret(yaml, "password", account.password());
-        yaml.set("totp.secret", account.totpSecret());
         if (account.totpSecret() != null) {
+            yaml.set("totp.encrypted-v1", secret.encryptTotp(account.key(), account.totpSecret(), random));
             yaml.set("totp.last-step", account.totpLastStep());
         }
         yaml.set("recovery-codes", account.recoveryDigests());
@@ -68,39 +126,47 @@ public final class AuthAccountStore {
         yaml.set("premium.uuid", account.premiumId() == null ? null : account.premiumId().toString());
         yaml.set("trusted-friends", account.trustedFriends().stream().sorted().toList());
         yaml.set("require-two-factors", account.requireTwoFactors());
-        yaml.set("session-resume", account.sessionResume());
         yaml.set("discord-login", account.discordLogin());
         yaml.set("last-login.address", account.lastAddressHash());
         yaml.set("last-login.at", account.lastLoginAtMillis());
+        return new EncodedAccount(account.key(), file(account.key()), yaml.saveToString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void writeEncoded(EncodedAccount encoded) {
         try {
-            Files.createDirectories(directory);
-            Path target = file(account.key());
-            Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
-            Files.writeString(temporary, yaml.saveToString(), StandardCharsets.UTF_8);
-            try {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            AuthFiles.write(encoded.target(), encoded.bytes());
         } catch (IOException ex) {
-            throw new IllegalStateException("Could not save auth account " + account.key(), ex);
+            throw new AccountFileException("Could not save auth account " + encoded.key(), ex);
         }
     }
 
-    private Optional<AuthAccount> load(String key) {
+    private record EncodedAccount(String key, Path target, byte[] bytes) {
+    }
+
+    private AuthAccount load(String key) {
         Path path = file(key);
-        if (!Files.isRegularFile(path)) {
-            return Optional.empty();
+        if (Files.notExists(path)) {
+            return null;
         }
-        YamlConfiguration yaml = new YamlConfiguration();
         try {
+            AuthFiles.privateFile(path);
+            YamlConfiguration yaml = new YamlConfiguration();
             yaml.loadFromString(Files.readString(path, StandardCharsets.UTF_8));
-        } catch (IOException | InvalidConfigurationException ex) {
-            throw new IllegalStateException("Could not read auth account " + key, ex);
+            return decode(key, yaml);
+        } catch (IOException | InvalidConfigurationException | IllegalArgumentException | IllegalStateException ex) {
+            throw new AccountFileException("Could not read auth account " + key, ex);
         }
+    }
+
+    private AuthAccount decode(String key, YamlConfiguration yaml) {
         AuthAccount account = new AuthAccount(yaml.getString("name", key), yaml.getLong("registered-at"));
+        if (!account.key().equals(key)) {
+            throw new IllegalArgumentException("Account name does not match filename");
+        }
         account.password(readSecret(yaml.getConfigurationSection("password")));
-        String totp = yaml.getString("totp.secret");
+        String legacyTotp = yaml.getString("totp.secret");
+        String encryptedTotp = yaml.getString("totp.encrypted-v1");
+        String totp = encryptedTotp == null ? legacyTotp : secret.decryptTotp(key, encryptedTotp);
         if (totp != null) {
             account.totpSecret(totp);
             account.totpLastStep(yaml.getLong("totp.last-step", Long.MIN_VALUE));
@@ -115,10 +181,18 @@ public final class AuthAccountStore {
         account.premium(yaml.getBoolean("premium.enabled"), premiumId == null ? null : UUID.fromString(premiumId));
         yaml.getStringList("trusted-friends").forEach(account::trust);
         account.requireTwoFactors(yaml.getBoolean("require-two-factors"));
-        account.sessionResume(yaml.getBoolean("session-resume", true));
         account.discordLogin(yaml.getBoolean("discord-login", true));
         account.recordLogin(yaml.getString("last-login.address"), yaml.getLong("last-login.at"));
-        return Optional.of(account);
+        if (legacyTotp != null) {
+            save(account);
+        }
+        return account;
+    }
+
+    static final class AccountFileException extends IllegalStateException {
+        AccountFileException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     private Path file(String key) {

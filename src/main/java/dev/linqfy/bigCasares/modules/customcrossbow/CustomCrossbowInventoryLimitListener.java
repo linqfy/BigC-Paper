@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -68,7 +69,7 @@ public final class CustomCrossbowInventoryLimitListener implements Listener {
             return 0;
         }
 
-        ItemStack[] storage = player.getInventory().getStorageContents();
+        ItemStack[] storage = InventoryCore.storage(player);
         for (int i = storage.length - 1; i >= 0 && remaining > 0; i--) {
             ItemStack stack = storage[i];
             if (stack == null) continue;
@@ -96,12 +97,12 @@ public final class CustomCrossbowInventoryLimitListener implements Listener {
                 }
             }
         }
-        player.getInventory().setStorageContents(storage);
+        InventoryCore.setStorage(player, storage);
 
-        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack offhand = InventoryCore.offHand(player);
         if (remaining > 0 && offhand != null) {
             if (crossbowData.isEchoChargedCrossbow(offhand)) {
-                player.getInventory().setItemInOffHand(null);
+                InventoryCore.setItemInOffHand(player, null);
                 remaining--;
                 player.getWorld().dropItemNaturally(player.getLocation(), offhand);
             } else if (offhand.hasItemMeta() && offhand.getItemMeta() instanceof org.bukkit.inventory.meta.BundleMeta bundleMeta) {
@@ -119,7 +120,7 @@ public final class CustomCrossbowInventoryLimitListener implements Listener {
                 if (changed) {
                     bundleMeta.setItems(bundledItems);
                     offhand.setItemMeta(bundleMeta);
-                    player.getInventory().setItemInOffHand(offhand);
+                    InventoryCore.setItemInOffHand(player, offhand);
                 }
             }
         }
@@ -128,10 +129,10 @@ public final class CustomCrossbowInventoryLimitListener implements Listener {
 
     public int countEchoChargedCrossbows(Player player) {
         int total = 0;
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
+        for (ItemStack stack : InventoryCore.storage(player)) {
             total += countInStack(stack);
         }
-        total += countInStack(player.getInventory().getItemInOffHand());
+        total += countInStack(InventoryCore.offHand(player));
         return total;
     }
 

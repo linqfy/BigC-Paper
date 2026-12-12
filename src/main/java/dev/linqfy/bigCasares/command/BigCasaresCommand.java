@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.command;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.modules.copperapple.CopperAppleCommand;
 import dev.linqfy.bigCasares.modules.skillrating.SkillRatingView;
@@ -27,6 +28,7 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
 
     private static final String SHOP_OPEN_PERMISSION = "bigcasares.shop.open";
     private static final String SHOP_RELOAD_PERMISSION = "bigcasares.shop.reload";
+    private static final String SHOP_ADMIN_PERMISSION = "bigcasares.shop.admin";
     private static final String PACK_RELOAD_PERMISSION = "bigcasares.pack.reload";
     private static final String PACK_INFO_PERMISSION = "bigcasares.pack.info";
     private static final String PACK_SEND_PERMISSION = "bigcasares.pack.send";
@@ -96,7 +98,7 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
 
     public static List<String> teamSubcommandSuggestions(String prefix) {
         String lowered = prefix.toLowerCase(Locale.ROOT);
-        return List.of("create", "invite", "join", "leave", "kick", "dissolve", "rename", "tag", "color", "appearance").stream()
+        return List.of("create", "invite", "join", "leave", "kick", "dissolve", "rename", "tag", "color", "appearance", "admin").stream()
             .filter(o -> o.startsWith(lowered))
             .collect(Collectors.toList());
     }
@@ -144,6 +146,9 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if ("shop".equalsIgnoreCase(command.getName())) {
+            if (args.length > 0 && "revisar".equalsIgnoreCase(args[0])) {
+                return handleShopReview(sender, label, dropFirst(args));
+            }
             sender.sendMessage(ChatColor.RED + "El comando /shop está desactivado. Por favor, busca a los Mercaderes en el mundo.");
             return true;
         }
@@ -204,6 +209,10 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
         }
 
         if (isShop(args[0])) {
+            String[] shopArgs = dropFirst(args);
+            if (shopArgs.length > 0 && "revisar".equalsIgnoreCase(shopArgs[0])) {
+                return handleShopReview(sender, label + " shop", dropFirst(shopArgs));
+            }
             sender.sendMessage(ChatColor.RED + "El comando /shop está desactivado. Por favor, busca a los Mercaderes en el mundo.");
             return true;
         }
@@ -242,7 +251,7 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if ("shop".equalsIgnoreCase(command.getName())) {
-            return List.of();
+            return shopReviewSuggestions(sender, args);
         }
         if ("peligro".equalsIgnoreCase(command.getName())) {
             if (args.length == 1) return "expandir".startsWith(args[0].toLowerCase(Locale.ROOT)) ? List.of("expandir") : null;
@@ -286,6 +295,10 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
             return reloadSuggestions(args[1]);
         }
 
+        if (isShop(args[0])) {
+            return shopReviewSuggestions(sender, dropFirst(args));
+        }
+
         if ("pack".equalsIgnoreCase(args[0])) {
             if (args.length == 2) {
                 return packSuggestions(args[1]);
@@ -322,6 +335,9 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
     }
 
     private boolean handleTeam(CommandSender sender, String[] args) {
+        if (args.length > 0 && "admin".equalsIgnoreCase(args[0])) {
+            return handleTeamManage(sender, dropFirst(args));
+        }
         if (!(sender instanceof Player player)) {
             sender.sendMessage(ChatColor.RED + "Solo jugadores pueden administrar equipos.");
             return true;
@@ -817,7 +833,7 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
             }
             var itemOpt = plugin.getCustomItemRegistry().findById("nexus");
             if (itemOpt.isPresent()) {
-                target.getInventory().addItem(itemOpt.get().createItemStack(1)).values()
+                InventoryCore.addItem(target, itemOpt.get().createItemStack(1)).values()
                     .forEach(left -> target.getWorld().dropItemNaturally(target.getLocation(), left));
                 sender.sendMessage(ChatColor.GREEN + "Diste un Nexus a " + target.getName() + ".");
             }
@@ -866,7 +882,7 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             var itemStack = customItem.createItemStack(1);
-            var leftovers = player.getInventory().addItem(itemStack);
+            var leftovers = InventoryCore.addItem(player, itemStack);
             if (!leftovers.isEmpty()) {
                 sender.sendMessage(ChatColor.RED + "Tu inventario está lleno.");
                 return true;
@@ -1011,12 +1027,12 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
     }
 
     private boolean hasNexusItem(Player player, dev.linqfy.bigCasares.items.CustomItem item) {
-        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getContents()) {
+        for (org.bukkit.inventory.ItemStack stack : InventoryCore.snapshot(player)) {
             if (stack != null && item.matches(stack)) {
                 return true;
             }
         }
-        org.bukkit.inventory.ItemStack cursor = player.getItemOnCursor();
+        org.bukkit.inventory.ItemStack cursor = InventoryCore.cursor(player);
         if (cursor != null && item.matches(cursor)) {
             return true;
         }
@@ -1024,27 +1040,30 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
     }
 
     private void consumeOneNexusItem(Player player, dev.linqfy.bigCasares.items.CustomItem item) {
-        org.bukkit.inventory.ItemStack mainHand = player.getInventory().getItemInMainHand();
+        org.bukkit.inventory.ItemStack mainHand = InventoryCore.mainHand(player);
         if (mainHand != null && item.matches(mainHand)) {
             mainHand.setAmount(mainHand.getAmount() - 1);
+            InventoryCore.setItemInMainHand(player, mainHand.getAmount() > 0 ? mainHand : null);
             return;
         }
-        org.bukkit.inventory.ItemStack offHand = player.getInventory().getItemInOffHand();
+        org.bukkit.inventory.ItemStack offHand = InventoryCore.offHand(player);
         if (offHand != null && item.matches(offHand)) {
             offHand.setAmount(offHand.getAmount() - 1);
+            InventoryCore.setItemInOffHand(player, offHand.getAmount() > 0 ? offHand : null);
             return;
         }
-        org.bukkit.inventory.ItemStack cursor = player.getItemOnCursor();
+        org.bukkit.inventory.ItemStack cursor = InventoryCore.cursor(player);
         if (cursor != null && item.matches(cursor)) {
             cursor.setAmount(cursor.getAmount() - 1);
+            InventoryCore.setCursor(player, cursor.getAmount() > 0 ? cursor : null);
             return;
         }
-        org.bukkit.inventory.ItemStack[] contents = player.getInventory().getContents();
+        org.bukkit.inventory.ItemStack[] contents = InventoryCore.snapshot(player);
         for (int i = 0; i < contents.length; i++) {
             org.bukkit.inventory.ItemStack stack = contents[i];
             if (stack != null && item.matches(stack)) {
                 stack.setAmount(stack.getAmount() - 1);
-                player.getInventory().setItem(i, stack.getAmount() > 0 ? stack : null);
+                InventoryCore.setItem(player, i, stack.getAmount() > 0 ? stack : null);
                 return;
             }
         }
@@ -1061,6 +1080,98 @@ public final class BigCasaresCommand implements CommandExecutor, TabCompleter {
         }
         plugin.openShop(player);
         return true;
+    }
+
+    private boolean handleShopReview(CommandSender sender, String prefix, String[] args) {
+        if (!sender.hasPermission(SHOP_ADMIN_PERMISSION) && !sender.hasPermission(SHOP_RELOAD_PERMISSION)) {
+            sender.sendMessage(ChatColor.RED + "No tenés permiso para revisar transacciones del shop.");
+            return true;
+        }
+        var module = plugin.getShopModule();
+        var service = module == null ? null : module.service();
+        if (service == null) {
+            sender.sendMessage(ChatColor.RED + "El módulo de tienda no está activo.");
+            return true;
+        }
+        if (args.length == 0 || "lista".equalsIgnoreCase(args[0])) {
+            var pending = service.pendingTransactions();
+            if (pending.isEmpty()) {
+                sender.sendMessage(ChatColor.GREEN + "No hay transacciones de tienda pendientes de revisión.");
+                return true;
+            }
+            sender.sendMessage(ChatColor.GOLD + "Transacciones de tienda pendientes (" + pending.size() + "):");
+            for (var tx : pending) {
+                sender.sendMessage(ChatColor.DARK_GRAY + " - " + ChatColor.WHITE + tx.playerId()
+                    + ChatColor.GRAY + " (" + tx.kind() + "/" + tx.phase() + " · " + tx.entryId()
+                    + " · $" + tx.moneyAmount() + ")");
+            }
+            sender.sendMessage(ChatColor.GRAY + "Uso: /" + prefix + " revisar <uuid> <confirmado|revertir> confirmar");
+            return true;
+        }
+        Boolean outcome = parseShopOutcome(args.length > 1 ? args[1] : "");
+        if (args.length != 3 || !"confirmar".equalsIgnoreCase(args[2]) || outcome == null) {
+            sender.sendMessage(ChatColor.YELLOW + "Uso: /" + prefix + " revisar lista");
+            sender.sendMessage(ChatColor.YELLOW + "Uso: /" + prefix + " revisar <uuid> <confirmado|revertir> confirmar");
+            return true;
+        }
+        try {
+            UUID playerId = UUID.fromString(args[0]);
+            if (service.resolveTransaction(playerId, outcome)) {
+                sender.getServer().getLogger().info("[Shop] " + sender.getName()
+                    + " resolved shop transaction for " + playerId + " as " + (outcome ? "confirmed" : "reverted"));
+                sender.sendMessage(ChatColor.GREEN + "Transacción de tienda resuelta.");
+                Player online = sender.getServer().getPlayer(playerId);
+                if (online != null) {
+                    service.recover(online);
+                }
+            } else {
+                sender.sendMessage(ChatColor.RED + "Ese jugador no tiene una transacción pendiente de tienda.");
+            }
+        } catch (IllegalArgumentException invalid) {
+            sender.sendMessage(ChatColor.RED + "UUID inválido.");
+        } catch (IllegalStateException failure) {
+            sender.getServer().getLogger().log(java.util.logging.Level.SEVERE, "[Shop] Review failed", failure);
+            sender.sendMessage(ChatColor.RED + "No se pudo guardar la resolución de tienda.");
+        }
+        return true;
+    }
+
+    private List<String> shopReviewSuggestions(CommandSender sender, String[] args) {
+        if (!sender.hasPermission(SHOP_ADMIN_PERMISSION) && !sender.hasPermission(SHOP_RELOAD_PERMISSION)) {
+            return List.of();
+        }
+        if (args.length == 1) {
+            return "revisar".startsWith(args[0].toLowerCase(Locale.ROOT)) ? List.of("revisar") : List.of();
+        }
+        if (!"revisar".equalsIgnoreCase(args[0])) {
+            return List.of();
+        }
+        String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        if (args.length == 2) {
+            List<String> options = new java.util.ArrayList<>();
+            options.add("lista");
+            var module = plugin.getShopModule();
+            var service = module == null ? null : module.service();
+            if (service != null) {
+                service.pendingTransactions().forEach(tx -> options.add(tx.playerId().toString()));
+            }
+            return options.stream().filter(o -> o.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
+        }
+        if (args.length == 3 && !"lista".equalsIgnoreCase(args[1])) {
+            return List.of("confirmado", "revertir").stream().filter(o -> o.startsWith(prefix)).toList();
+        }
+        if (args.length == 4 && !"lista".equalsIgnoreCase(args[1])) {
+            return "confirmar".startsWith(prefix) ? List.of("confirmar") : List.of();
+        }
+        return List.of();
+    }
+
+    private static Boolean parseShopOutcome(String raw) {
+        return switch (raw.toLowerCase(Locale.ROOT)) {
+            case "confirmado", "aplicado", "cobrado", "acreditado", "entregado" -> Boolean.TRUE;
+            case "revertir", "no-aplicado", "no-cobrado", "no-acreditado", "no-entregado" -> Boolean.FALSE;
+            default -> null;
+        };
     }
 
     private boolean handleManualResourcePack(CommandSender sender) {

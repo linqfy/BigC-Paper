@@ -23,7 +23,7 @@ final class PremiumGateTest {
     private final Map<String, AuthAccount> accounts = new HashMap<>();
     private final AtomicLong clock = new AtomicLong(1_000_000L);
     private final PremiumGate gate = new PremiumGate(secret,
-        name -> Optional.ofNullable(accounts.get(name.toLowerCase())), clock::get, true);
+        name -> Optional.ofNullable(accounts.get(name.toLowerCase())), clock::get);
     private final UUID premiumId = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
 
     @Test
@@ -52,6 +52,25 @@ final class PremiumGateTest {
     }
 
     @Test
+    void requiresTheIssuedCookieAndRejectsOldCredentials() throws Exception {
+        AuthAccount account = new AuthAccount("Steve", 0L);
+        account.premium(true, premiumId);
+        accounts.put("steve", account);
+
+        byte[] cookie = decide("Steve", "1.2.3.4").cookie();
+        InetAddress address = InetAddress.getByName("1.2.3.4");
+        assertTrue(gate.redeem("Steve", address, null).isEmpty());
+
+        account.credentialsChanged();
+        assertTrue(gate.redeem("Steve", address, cookie).isEmpty());
+
+        byte[] nextCookie = decide("Steve", "1.2.3.4").cookie();
+        account.requireTwoFactors(true);
+        assertFalse(decide("Steve", "1.2.3.4").accepted());
+        assertTrue(gate.redeem("Steve", address, nextCookie).isEmpty());
+    }
+
+    @Test
     void expiredOrForeignCookiesAreRejected() throws Exception {
         AuthAccount account = new AuthAccount("Steve", 0L);
         account.premium(true, premiumId);
@@ -64,7 +83,7 @@ final class PremiumGateTest {
         assertTrue(gate.redeem("Steve", address, cookie).isEmpty());
         byte[] forged = decide("Steve", "1.2.3.4").cookie();
         forged[3] ^= 1;
-        assertTrue(new PremiumGate(new AuthSecret(new byte[32]), name -> Optional.empty(), clock::get, true)
+        assertTrue(new PremiumGate(new AuthSecret(new byte[32]), name -> Optional.empty(), clock::get)
             .redeem("Steve", address, forged).isEmpty());
     }
 

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.glider;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.BigCasares;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Consumable;
@@ -82,15 +83,15 @@ final class GliderGripPoseController implements AutoCloseable {
 
     private static ItemStack itemIn(Player player, EquipmentSlot hand) {
         return hand == EquipmentSlot.OFF_HAND
-            ? player.getInventory().getItemInOffHand()
-            : player.getInventory().getItemInMainHand();
+            ? InventoryCore.offHand(player)
+            : InventoryCore.mainHand(player);
     }
 
     private static void setItemIn(Player player, EquipmentSlot hand, ItemStack item) {
         if (hand == EquipmentSlot.OFF_HAND) {
-            player.getInventory().setItemInOffHand(item);
+            InventoryCore.setItemInOffHand(player, item);
         } else {
-            player.getInventory().setItemInMainHand(item);
+            InventoryCore.setItemInMainHand(player, item);
         }
     }
 

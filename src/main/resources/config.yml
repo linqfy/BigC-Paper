@@ -4,6 +4,8 @@ modules:
   custom-crossbow: true
   mission-system: true
   bounty-system: true
+  inventory-history:
+    enabled: true
   inventory-limit: true
   skill-rating-system: true
   airdrop-system: true
@@ -189,7 +191,6 @@ casino:
     max-multiplier: 3.0
     # Nombre de una cuenta de Minecraft cuya skin usa el Cobrador de la AFIP (vacío = skin por defecto).
     collector-skin: ""
-    seize-chests: true
     chest-radius: 32
     punch-surcharge: 0.05
     seizure-cooldown-seconds: 60
@@ -2547,7 +2548,7 @@ skill-rating-system:
 # El pack Java se publica por HTTP y se envía automáticamente al entrar.
 # Para un servidor remoto, reemplazá 127.0.0.1 por la IP o dominio público del servidor.
 resource-pack-system:
-    required: true
+    required: false
     resend-on-version-change: true
     prompt-message: "Este servidor utiliza modelos, música e interfaces custom."
     bettermodel-java-pack: ""
@@ -2848,7 +2849,7 @@ the-sift:
 
 # Login para servidor offline (auth-system). Sin iniciar sesión el jugador espera en un mundo vacío, con el
 # inventario guardado en data/auth/stash: no ve ítems, coordenadas, terreno ni jugadores.
-# Ingreso automático: premium (verificado con Mojang), Bedrock (Xbox vía Geyser) y sesión recordada (misma IP).
+# Ingreso automático opcional: Java premium verificado por Mojang y Bedrock verificado por Floodgate.
 # Métodos manuales: contraseña, app autenticadora (QR en un mapa), códigos de recuperación, Discord (DM con
 # botones o código), firma OpenPGP (chat o mod cliente por el canal bigcasares:auth), patrón y amigo de confianza.
 auth:
@@ -2864,10 +2865,8 @@ auth:
   password:
     min-length: 6
     pbkdf2-iterations: 210000
-  session-resume:
-    enabled: true
-    hours: 6
-  bedrock-auto-login: true
+  # Requiere Floodgate con prefijo distintivo y se omite para cuentas con dos métodos obligatorios.
+  bedrock-auto-login: false
   totp:
     issuer: BigCasares
     # Pasos de 30 s aceptados antes y después (relojes desfasados).
@@ -2898,10 +2897,8 @@ auth:
     # Adónde vuelve el jugador (vacío/0 = el host que usó y el puerto de este servidor).
     return-host: ""
     return-port: 0
-    # La cookie solo vale desde la misma IP que se verificó.
-    bind-address: true
     # Nombres nuevos que existen en Mojang se verifican solos; si falla (no premium), al reconectar entran normal.
-    auto-detect-new-players: true
+    auto-detect-new-players: false
     session-server: https://sessionserver.mojang.com
 
 # Ramas pre-netherite: un set completo de armadura de diamante con el mismo patrón de adorno (trim)

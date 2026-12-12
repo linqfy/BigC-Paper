@@ -1,5 +1,8 @@
 package dev.linqfy.bigCasares.modules.bounties;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
+import dev.linqfy.bigCasares.modules.inventorylimit.InventoryLimitModule;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -97,8 +100,15 @@ public final class BountyCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(ChatColor.YELLOW + "Uso: /withdraw <cantidad>");
             return true;
         }
-        if (player.getInventory().firstEmpty() < 0) {
+        if (!AuthReadiness.requireReady(module.plugin(), player)) {
+            return true;
+        }
+        if (InventoryCore.firstEmpty(player) < 0) {
             sender.sendMessage(ChatColor.RED + "Necesitas un espacio libre en tu inventario.");
+            return true;
+        }
+        if (!InventoryLimitModule.allowsDelivery(module.plugin(), player, new ItemStack(org.bukkit.Material.PAPER))) {
+            sender.sendMessage(ChatColor.RED + "Alcanzaste el límite de papel en tu inventario.");
             return true;
         }
         double amount;
@@ -120,7 +130,7 @@ public final class BountyCommand implements CommandExecutor, TabCompleter {
         try {
             PaymentVoucher voucher = module.withdrawToVoucher(player.getUniqueId(), amount);
             ItemStack paper = module.paymentPaper().create(voucher, module.economy().format(amount));
-            player.getInventory().addItem(paper);
+            InventoryCore.addItem(player, paper);
             sender.sendMessage(ChatColor.GREEN + "Retiraste un vale de " + module.economy().format(amount) + ". Entregáselo a quien deba cobrarlo.");
         } catch (RuntimeException ex) {
             module.plugin().getLogger().warning("No se pudo retirar un vale de pago: " + ex.getMessage());

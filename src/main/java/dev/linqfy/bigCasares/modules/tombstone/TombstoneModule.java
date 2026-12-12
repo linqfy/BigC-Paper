@@ -1,8 +1,12 @@
 package dev.linqfy.bigCasares.modules.tombstone;
 
+import dev.linqfy.bigCasares.modules.auth.AuthSensitiveItems;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 
 import java.time.Clock;
@@ -14,6 +18,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.ServicePriority;
 
 import java.util.Arrays;
 
@@ -39,12 +44,26 @@ public final class TombstoneModule implements PluginModule {
     @Override
     public void onEnable(RuntimeRegistrationScope scope) {
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        AsyncPersistence persistence = registrations.ownCloseable(
+            "tombstone-persistence",
+            new AsyncPersistence("bigcasares-tombstone-io")
+        );
         long lifetimeSeconds = Math.max(1L, plugin.getConfig().getLong("death-tombstone-system.lifetime-seconds", 900L));
         TombstoneRuntime created = new TombstoneRuntime(
             plugin,
             new YamlTombstoneStorage(plugin.getDataFolder().toPath().resolve("data/tombstones/tombstones.yml")),
-            Clock.systemUTC(), Duration.ofSeconds(lifetimeSeconds), registrations
+            Clock.systemUTC(), Duration.ofSeconds(lifetimeSeconds), registrations,
+            persistence, AsyncPersistence.mainThread(plugin, scope)
         );
+        var services = plugin.getServer().getServicesManager();
+        InventoryCustody custody = created.custodyProvider();
+        services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
+        try {
+            registrations.ownCleanup("tombstone-inventory-custody", () -> services.unregister(InventoryCustody.class, custody));
+        } catch (RuntimeException | Error failure) {
+            services.unregister(InventoryCustody.class, custody);
+            throw failure;
+        }
         registrations.registerListener("tombstone-listener",
             new TombstoneListener(created, registrations, this::shouldCaptureDeath));
         // Registered before load(): a failed load still removes whatever visuals it already spawned.
@@ -75,18 +94,19 @@ public final class TombstoneModule implements PluginModule {
      */
     public boolean bury(Player player, Location location) {
         TombstoneRuntime current = runtime;
-        if (current == null) return false;
-        ItemStack cursor = player.getItemOnCursor();
+        if (current == null || InventoryCore.ownedByOther(plugin.getServer(), player.getUniqueId(), current.custodyProvider())) {
+            return false;
+        }
+        ItemStack cursor = InventoryCore.cursor(player);
         // The native player data file does not contain the cursor stack.
         if (cursor != null && !cursor.getType().isAir()) return false;
         if (player.getOpenInventory().getTopInventory() instanceof CraftingInventory crafting
             && Arrays.stream(crafting.getMatrix()).anyMatch(item -> item != null && !item.getType().isAir())) return false;
-        List<ItemStack> items = TombstoneItemLayout.snapshot(
-            player.getInventory().getStorageContents(),
-            player.getInventory().getArmorContents(),
-            player.getInventory().getItemInOffHand(),
-            null
-        );
+        ItemStack[] contents = InventoryCore.snapshot(player);
+        if (Arrays.stream(contents).anyMatch(AuthSensitiveItems::isQrMap)) {
+            return false;
+        }
+        List<ItemStack> items = TombstoneItemLayout.snapshot(contents, null);
         return current.bury(player, location, items);
     }
 

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
@@ -31,7 +32,7 @@ final class DonPollosSecretAltar {
     /** Cuanto de esto tiene el jugador en el inventario. */
     int count(PlayerInventory inventory, DonPollosSecretOffering offering) {
         int have = 0;
-        for (ItemStack stack : inventory.getStorageContents()) {
+        for (ItemStack stack : InventoryCore.storage(inventory)) {
             if (goods.matches(offering, stack)) {
                 have += stack.getAmount();
             }
@@ -49,14 +50,14 @@ final class DonPollosSecretAltar {
         if (count(inventory, offering) < offering.amount) {
             return Result.MISSING;
         }
-        ItemStack[] contents = inventory.getStorageContents();
+        ItemStack[] contents = InventoryCore.storage(inventory);
         int missing = offering.amount;
         for (int slot = 0; slot < contents.length && missing > 0; slot++) {
             ItemStack stack = contents[slot];
             if (goods.matches(offering, stack)) {
                 int take = Math.min(missing, stack.getAmount());
                 stack.setAmount(stack.getAmount() - take);
-                inventory.setItem(slot, stack.getAmount() <= 0 ? null : stack);
+                InventoryCore.setItem(inventory, slot, stack.getAmount() <= 0 ? null : stack);
                 missing -= take;
             }
         }
@@ -73,6 +74,6 @@ final class DonPollosSecretAltar {
     }
 
     private static void give(PlayerInventory inventory, ItemStack stack, Consumer<ItemStack> overflow) {
-        inventory.addItem(stack).values().forEach(overflow);
+        InventoryCore.addItem(inventory, stack).values().forEach(overflow);
     }
 }

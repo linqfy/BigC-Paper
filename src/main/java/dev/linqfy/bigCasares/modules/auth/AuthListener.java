@@ -1,11 +1,13 @@
 package dev.linqfy.bigCasares.modules.auth;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
@@ -19,6 +21,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -70,10 +73,7 @@ final class AuthListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     void onSpawnLocation(AsyncPlayerSpawnLocationEvent event) {
-        var profile = event.getConnection().getProfile();
-        if (profile.getId() != null) {
-            event.setSpawnLocation(auth.spawnLocation(profile.getId(), event.getSpawnLocation()));
-        }
+        event.setSpawnLocation(auth.spawnLocation(event.getConnection(), event.getSpawnLocation()));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -108,11 +108,7 @@ final class AuthListener implements Listener {
             return;
         }
         String label = event.getMessage().substring(1).split(" ", 2)[0].toLowerCase(Locale.ROOT);
-        int namespace = label.indexOf(':');
-        if (namespace >= 0) {
-            label = label.substring(namespace + 1);
-        }
-        if (!PRE_LOGIN_COMMANDS.contains(label)) {
+        if (!isAuthEntryCommand(label)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(AuthModule.PREFIX + "§cPrimero iniciá sesión con §f/login§c.");
         }
@@ -121,17 +117,28 @@ final class AuthListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     void onCommandList(PlayerCommandSendEvent event) {
         if (auth.isPending(event.getPlayer())) {
-            event.getCommands().removeIf(command -> {
-                String label = command.substring(command.indexOf(':') + 1).toLowerCase(Locale.ROOT);
-                return !PRE_LOGIN_COMMANDS.contains(label);
-            });
+            event.getCommands().removeIf(command -> !isAuthEntryCommand(command.toLowerCase(Locale.ROOT)));
         }
+    }
+
+    private boolean isAuthEntryCommand(String label) {
+        String name = label.substring(label.indexOf(':') + 1);
+        if (!PRE_LOGIN_COMMANDS.contains(name)) {
+            return false;
+        }
+        var command = auth.plugin().getServer().getCommandMap().getCommand(label);
+        return command != null && (command == auth.plugin().getCommand("login")
+            || command == auth.plugin().getCommand("register"));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     void onMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
         if (!auth.isPending(player) || !event.hasChangedPosition()) {
+            return;
+        }
+        if (auth.isLimboReleased(player)) {
+            event.setCancelled(true);
             return;
         }
         Location to = event.getTo();
@@ -178,7 +185,12 @@ final class AuthListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     void onInteractEntity(PlayerInteractEntityEvent event) {
-        cancelIfPending(event.getPlayer(), event);
+        if (event.getRightClicked() instanceof ItemFrame
+            && auth.isQrMap(InventoryCore.getItem(event.getPlayer(), event.getHand()))) {
+            event.setCancelled(true);
+        } else {
+            cancelIfPending(event.getPlayer(), event);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -202,7 +214,10 @@ final class AuthListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     void onPickup(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player player) {
+        if (auth.isQrMap(event.getItem().getItemStack())) {
+            event.setCancelled(true);
+            event.getItem().remove();
+        } else if (event.getEntity() instanceof Player player) {
             cancelIfPending(player, event);
         }
     }
@@ -260,12 +275,9 @@ final class AuthListener implements Listener {
             return;
         }
         if (event.getWhoClicked() instanceof Player player) {
-            if (auth.isPending(player)) {
-                event.setCancelled(true);
-            } else if (auth.isQrMap(event.getCurrentItem())
-                && event.getView().getTopInventory() != player.getInventory()
-                && event.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) {
-                // The setup map never leaves the player's own inventory.
+            if (auth.isPending(player) || auth.isQrMap(event.getCurrentItem()) || auth.isQrMap(event.getCursor())
+                || event.getHotbarButton() >= 0 && auth.isQrMap(InventoryCore.getItem(player, event.getHotbarButton()))
+                || event.getClick() == ClickType.SWAP_OFFHAND && auth.isQrMap(InventoryCore.offHand(player))) {
                 event.setCancelled(true);
             }
         }
@@ -273,7 +285,7 @@ final class AuthListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof PatternMenu
+        if (event.getInventory().getHolder() instanceof PatternMenu || auth.isQrMap(event.getOldCursor())
             || event.getWhoClicked() instanceof Player player && auth.isPending(player)) {
             event.setCancelled(true);
         }

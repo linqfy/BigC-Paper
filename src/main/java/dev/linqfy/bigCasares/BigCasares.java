@@ -6,7 +6,9 @@ import dev.linqfy.bigCasares.content.ContentItemRegistry;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.communication.EmojiAliasService;
 import dev.linqfy.bigCasares.command.BigCasaresCommand;
+import dev.linqfy.bigCasares.command.CommandWrappers;
 import dev.linqfy.bigCasares.command.RequiredCommandBindings;
+import dev.linqfy.bigCasares.command.WrapperCommand;
 import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.ModuleLifecycleReport;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
@@ -18,6 +20,7 @@ import dev.linqfy.bigCasares.modules.bounties.BountyModule;
 import dev.linqfy.bigCasares.modules.casino.CasinoModule;
 import dev.linqfy.bigCasares.modules.copperapple.CopperAppleModule;
 import dev.linqfy.bigCasares.modules.customcrossbow.CustomCrossbowModule;
+import dev.linqfy.bigCasares.modules.inventoryhistory.InventoryHistoryModule;
 import dev.linqfy.bigCasares.modules.inventorylimit.InventoryLimitModule;
 import dev.linqfy.bigCasares.modules.items.ItemCatalogModule;
 import dev.linqfy.bigCasares.modules.geyser.BedrockShopForm;
@@ -85,9 +88,11 @@ import dev.linqfy.bigCasares.reload.ReloadOperation;
 import dev.linqfy.bigCasares.reload.ReloadResult;
 import dev.linqfy.bigCasares.reload.ReloadStatus;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,8 +100,10 @@ import java.util.UUID;
 public final class BigCasares extends JavaPlugin {
 
     private static final List<String> ROOT_COMMAND_NAMES = List.of(
-        "bigcasares", "shop", "rating", "team", "teammanage", "nexus", "boss", "tumba"
+        "bigcasares", "shop", "rating", "team", "teammanage", "nexus", "boss", "tumba", "resourcepack"
     );
+    // Wrapped roots keep working, but no longer suggest themselves: /jefes does.
+    private static final TabCompleter HIDDEN_COMPLETION = (sender, command, alias, args) -> List.of();
 
     private ModuleManager moduleManager;
     private CustomItemRegistry customItemRegistry;
@@ -537,6 +544,7 @@ public final class BigCasares extends JavaPlugin {
         this.missionModule.configureMenuTitleStyle(tideframeUiModule::style);
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 
+        moduleManager.register(new InventoryHistoryModule(this));
         moduleManager.register(resourcePackModule);
         moduleManager.register(new DupeRestoreModule(this));
         moduleManager.register(tideframeUiModule);
@@ -706,6 +714,32 @@ public final class BigCasares extends JavaPlugin {
         if (warpPluginCmd != null) {
             warpPluginCmd.setExecutor(warpCmd);
             warpPluginCmd.setTabCompleter(warpCmd);
+        }
+
+        bindCommandWrappers();
+    }
+
+    private void bindCommandWrappers() {
+        for (CommandWrappers.Wrapper wrapper : CommandWrappers.ALL) {
+            PluginCommand wrapperCommand = getCommand(wrapper.name());
+            if (wrapperCommand == null) {
+                getLogger().warning("Command wrapper is not declared in plugin.yml: " + wrapper.name());
+                continue;
+            }
+            List<WrapperCommand.Leaf> leaves = new ArrayList<>();
+            for (CommandWrappers.Entry entry : wrapper.entries()) {
+                PluginCommand root = getCommand(entry.root());
+                if (root == null) {
+                    getLogger().warning("Command wrapper /" + wrapper.name() + " references an undeclared command: /" + entry.root());
+                    continue;
+                }
+                leaves.add(new WrapperCommand.Leaf(
+                    entry.leaf(), root, root.getExecutor(), root.getTabCompleter(), root.getPermission()));
+                root.setTabCompleter(HIDDEN_COMPLETION);
+            }
+            WrapperCommand wrapperExecutor = new WrapperCommand(leaves);
+            wrapperCommand.setExecutor(wrapperExecutor);
+            wrapperCommand.setTabCompleter(wrapperExecutor);
         }
     }
 

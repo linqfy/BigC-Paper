@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.airdrop;
 
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
@@ -32,6 +33,7 @@ final class AirdropGuardEquipment {
         equipment.setLeggings(enchant(new ItemStack(loadout.leggings()), "protection", loadout.enchantmentLevel()));
         equipment.setBoots(enchant(new ItemStack(loadout.boots()), "protection", loadout.enchantmentLevel()));
         setDropChances(equipment, dropChance);
+        setArmorDropChances(equipment, loadout, dropChance);
         applyAttributes(zombie, profile, healthModifierKey, damageModifierKey);
     }
 
@@ -56,6 +58,27 @@ final class AirdropGuardEquipment {
         equipment.setChestplateDropChance(value);
         equipment.setLeggingsDropChance(value);
         equipment.setBootsDropChance(value);
+    }
+
+    /** Armor uses the configured chance except for netherite pieces, which never drop. */
+    static void setArmorDropChances(EntityEquipment equipment, AirdropGuardLoadout loadout, double chance) {
+        equipment.setHelmetDropChance((float) dropChance(loadout.helmet(), chance));
+        equipment.setChestplateDropChance((float) dropChance(loadout.chestplate(), chance));
+        equipment.setLeggingsDropChance((float) dropChance(loadout.leggings(), chance));
+        equipment.setBootsDropChance((float) dropChance(loadout.boots(), chance));
+    }
+
+    /** Netherite armor always comes from the quests, never from an airdrop guard. */
+    static double dropChance(Material material, double configured) {
+        if (isNetheriteArmor(material)) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(1.0, configured));
+    }
+
+    static boolean isNetheriteArmor(Material material) {
+        return material == Material.NETHERITE_HELMET || material == Material.NETHERITE_CHESTPLATE
+            || material == Material.NETHERITE_LEGGINGS || material == Material.NETHERITE_BOOTS;
     }
 
     private static void applyMultiplier(AttributeInstance attribute, NamespacedKey key, double multiplier) {

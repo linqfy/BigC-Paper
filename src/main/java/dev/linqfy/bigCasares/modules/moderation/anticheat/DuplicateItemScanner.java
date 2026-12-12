@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.moderation.anticheat;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 
 import org.bukkit.GameMode;
@@ -144,22 +145,23 @@ public final class DuplicateItemScanner implements Listener {
             }
             String id = idOf(item);
             if (id == null) {
+                item = item.clone();
                 id = assign(item);
-                inventory.setItem(slot, item);
+                InventoryCore.setItem(inventory, slot, item);
             }
             ledger.seen(id, item.getType().name(), holder);
         }
     }
 
     private void scanCursor(Player player) {
-        ItemStack cursor = player.getItemOnCursor();
+        ItemStack cursor = InventoryCore.cursor(player);
         if (!tracked(cursor)) {
             return;
         }
         String id = idOf(cursor);
         if (id == null) {
             id = assign(cursor);
-            player.setItemOnCursor(cursor);
+            InventoryCore.setCursor(player, cursor);
         }
         ledger.seen(id, cursor.getType().name(), holder(player, "cursor"));
     }

@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.blocks.CustomBlockRegistry;
 import dev.linqfy.bigCasares.blocks.CustomBlockService;
 import dev.linqfy.bigCasares.dimension.DimensionPlatform;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.Effect;
 import org.bukkit.GameMode;
@@ -162,7 +163,7 @@ final class SiftSoils implements Listener {
     public void onBoneMeal(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         ItemStack held = event.getItem();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || held == null
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || held == null || event.getHand() == null
             || held.getType() != Material.BONE_MEAL || event.useInteractedBlock() == Event.Result.DENY) {
             return;
         }
@@ -189,7 +190,7 @@ final class SiftSoils implements Listener {
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setUseItemInHand(Event.Result.DENY);
         if (event.getPlayer().getGameMode() != GameMode.CREATIVE) {
-            held.setAmount(held.getAmount() - 1);
+            InventoryCore.editItem(event.getPlayer(), event.getHand(), stack -> stack.subtract(1));
         }
         clicked.getWorld().playEffect(clicked.getLocation(), Effect.BONE_MEAL_USE, 0);
     }

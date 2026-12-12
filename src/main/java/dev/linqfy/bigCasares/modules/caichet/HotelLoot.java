@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
@@ -283,15 +284,15 @@ public final class HotelLoot implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
         }
-        ItemStack item = player.getInventory().getItem(hand);
+        ItemStack item = InventoryCore.getItem(player, hand);
         Integer used = item.getData(DataComponentTypes.DAMAGE);
         int now = (used == null ? 0 : used) + 1;
         if (now >= GUN_USES) {
-            player.getInventory().setItem(hand, null);
+            InventoryCore.setItem(player, hand, null);
             player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 0.8f);
         } else {
             item.setData(DataComponentTypes.DAMAGE, now);
-            player.getInventory().setItem(hand, item);
+            InventoryCore.setItem(player, hand, item);
         }
     }
 
@@ -360,7 +361,7 @@ public final class HotelLoot implements Listener {
     }
 
     private void drinkIfNotStarted(Player player, EquipmentSlot hand, String id) {
-        if (!player.isOnline() || player.isHandRaised() || !id.equals(idOf(player.getInventory().getItem(hand)))) {
+        if (!player.isOnline() || player.isHandRaised() || !id.equals(idOf(InventoryCore.getItem(player, hand)))) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -370,9 +371,9 @@ public final class HotelLoot implements Listener {
         }
         drinkingUntil.put(player.getUniqueId(), now + drinkMillis(id));
         if (player.getGameMode() != GameMode.CREATIVE) {
-            ItemStack held = player.getInventory().getItem(hand);
+            ItemStack held = InventoryCore.getItem(player, hand);
             held.setAmount(held.getAmount() - 1);
-            player.getInventory().setItem(hand, held.getAmount() > 0 ? held : null);
+            InventoryCore.setItem(player, hand, held.getAmount() > 0 ? held : null);
         }
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_DRINK, 1f, 1f);
         if ("botella".equals(id)) {
@@ -505,9 +506,9 @@ public final class HotelLoot implements Listener {
         Player player = event.getPlayer();
         if (player.getGameMode() != GameMode.CREATIVE) {
             CaiChetMissions.record(player, "puerta");
-            ItemStack inHand = player.getInventory().getItem(event.getHand());
+            ItemStack inHand = InventoryCore.getItem(player, event.getHand());
             inHand.setAmount(inHand.getAmount() - 1);
-            player.getInventory().setItem(event.getHand(), inHand.getAmount() > 0 ? inHand : null);
+            InventoryCore.setItem(player, event.getHand(), inHand.getAmount() > 0 ? inHand : null);
         }
     }
 

@@ -80,20 +80,20 @@ final class CrossbowEnchantmentData {
         }
     }
 
-    void refreshSniperLore(ItemStack item) {
+    boolean refreshSniperLore(ItemStack item) {
         if (enchantment(item) != CrossbowEnchantment.SNIPER) {
-            return;
+            return false;
         }
         ItemMeta meta = item.getItemMeta();
         List<String> lore = new ArrayList<>(meta.hasLore() ? meta.getLore() : List.of());
         if (lore.stream().noneMatch(OLD_SNIPER_LORE::contains)) {
-            return;
+            return false;
         }
         removeLore(lore);
         lore.add(CrossbowEnchantment.SNIPER.loreLine());
         lore.addAll(CrossbowEnchantment.SNIPER.description());
         meta.setLore(lore);
-        item.setItemMeta(meta);
+        return item.setItemMeta(meta);
     }
 
     UUID weaponId(ItemStack item) {

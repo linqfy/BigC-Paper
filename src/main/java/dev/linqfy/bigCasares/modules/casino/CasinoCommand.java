@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.casino;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkType;
 import dev.linqfy.bigCasares.modules.casino.decor.ManagementSign;
 import org.bukkit.Bukkit;
@@ -14,12 +15,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 final class CasinoCommand implements TabExecutor {
 
     static final String ADMIN = "bigcasares.casino.admin";
     private static final List<String> PLAYER_ACTIONS = List.of("deuda", "jackpot");
-    private static final List<String> ADMIN_ACTIONS = List.of("construir", "colocar", "quitar", "lista", "trago");
+    private static final List<String> ADMIN_ACTIONS = List.of(
+        "construir", "colocar", "quitar", "lista", "trago", "revisarprestamo", "revisarempeno"
+    );
 
     private final CasinoRuntime runtime;
 
@@ -64,6 +68,8 @@ final class CasinoCommand implements TabExecutor {
                     giveDrink(sender, label, args);
                 }
             }
+            case "revisarprestamo" -> reviewLoan(sender, label, args);
+            case "revisarempeno" -> reviewPawn(sender, label, args);
             default -> help(sender, label);
         }
         return true;
@@ -118,8 +124,92 @@ final class CasinoCommand implements TabExecutor {
             sender.sendMessage("§cTrago o jugador inválido.");
             return;
         }
-        target.getInventory().addItem(runtime.drinks().create(type.get()));
+        InventoryCore.addItem(target, runtime.drinks().create(type.get()));
         sender.sendMessage("§aLe diste " + type.get().displayName() + " §aa " + target.getName() + ".");
+    }
+
+    private void reviewLoan(CommandSender sender, String label, String[] args) {
+        if (!sender.hasPermission(ADMIN)) {
+            sender.sendMessage("§cNo tenés permiso.");
+            return;
+        }
+        if (args.length != 4 || !args[3].equalsIgnoreCase("confirmar")
+            || !args[2].equalsIgnoreCase("acreditado") && !args[2].equalsIgnoreCase("no-acreditado")) {
+            sender.sendMessage("§e/" + label + " revisarprestamo <uuid> <acreditado|no-acreditado> confirmar");
+            sender.sendMessage("§7Comprobá el estado en el proveedor de economía antes de resolver.");
+            return;
+        }
+        try {
+            UUID debtor = UUID.fromString(args[1]);
+            boolean paid = args[2].equalsIgnoreCase("acreditado");
+            if (runtime.loans().resolvePayout(debtor, paid)) {
+                sender.getServer().getLogger().info("[Casino] " + sender.getName() + " resolved loan payout for "
+                    + debtor + " as " + (paid ? "paid" : "unpaid"));
+                sender.sendMessage("§aResultado del préstamo registrado.");
+            } else {
+                sender.sendMessage("§cEse jugador no tiene un préstamo pendiente de revisión.");
+            }
+        } catch (IllegalArgumentException invalid) {
+            sender.sendMessage("§cUUID inválido.");
+        } catch (IllegalStateException failure) {
+            sender.getServer().getLogger().log(java.util.logging.Level.SEVERE, "[Casino] Loan review failed", failure);
+            sender.sendMessage("§cNo se pudo guardar la revisión del préstamo.");
+        }
+    }
+
+    private void reviewPawn(CommandSender sender, String label, String[] args) {
+        if (!sender.hasPermission(ADMIN)) {
+            sender.sendMessage("§cNo tenés permiso.");
+            return;
+        }
+        if (args.length == 1 || (args.length == 2 && args[1].equalsIgnoreCase("lista"))) {
+            var pending = runtime.pawn().pendingTransactions();
+            if (pending.isEmpty()) {
+                sender.sendMessage("§6[Casino] §fNo hay empeños pendientes de revisión.");
+                return;
+            }
+            sender.sendMessage("§6[Casino] §f" + pending.size() + " operación(es) de empeño pendiente(s):");
+            for (var tx : pending) {
+                sender.sendMessage(" §8- §f" + tx.playerId() + " §7(" + tx.kind() + "/" + tx.phase()
+                    + " · " + tx.itemName() + " · " + runtime.context().chips(tx.amount()) + ")");
+            }
+            sender.sendMessage("§7Uso: §e/" + label + " revisarempeno <uuid> <confirmado|revertir> confirmar");
+            return;
+        }
+        Boolean outcome = parsePawnOutcome(args.length > 2 ? args[2] : "");
+        if (args.length != 4 || !args[3].equalsIgnoreCase("confirmar") || outcome == null) {
+            sender.sendMessage("§e/" + label + " revisarempeno <lista>");
+            sender.sendMessage("§e/" + label + " revisarempeno <uuid> <confirmado|revertir> confirmar");
+            sender.sendMessage("§7Comprobá el inventario o proveedor de economía antes de resolver.");
+            return;
+        }
+        try {
+            UUID playerId = UUID.fromString(args[1]);
+            if (runtime.pawn().resolveTransaction(playerId, outcome)) {
+                sender.getServer().getLogger().info("[Casino] " + sender.getName() + " resolved pawn transaction for "
+                    + playerId + " as " + (outcome ? "confirmed" : "reverted"));
+                sender.sendMessage("§aOperación de empeño resuelta.");
+                Player online = Bukkit.getPlayer(playerId);
+                if (online != null) {
+                    runtime.recover(online);
+                }
+            } else {
+                sender.sendMessage("§cEse jugador no tiene una operación de empeño pendiente.");
+            }
+        } catch (IllegalArgumentException invalid) {
+            sender.sendMessage("§cUUID inválido.");
+        } catch (IllegalStateException failure) {
+            sender.getServer().getLogger().log(java.util.logging.Level.SEVERE, "[Casino] Pawn review failed", failure);
+            sender.sendMessage("§cNo se pudo guardar la resolución del empeño.");
+        }
+    }
+
+    private static Boolean parsePawnOutcome(String raw) {
+        return switch (raw.toLowerCase(Locale.ROOT)) {
+            case "confirmado", "aplicado", "acreditado", "cobrado", "entregado" -> Boolean.TRUE;
+            case "revertir", "no-aplicado", "no-acreditado", "no-cobrado", "no-entregado" -> Boolean.FALSE;
+            default -> null;
+        };
     }
 
     private void debt(CommandSender sender) {
@@ -128,6 +218,10 @@ final class CasinoCommand implements TabExecutor {
             return;
         }
         var loans = runtime.loans();
+        if (loans.payoutPending(player.getUniqueId())) {
+            player.sendMessage("§5[Don Casares] §7Tu préstamo quedó pendiente de revisión.");
+            return;
+        }
         if (loans.loan(player.getUniqueId()).isEmpty()) {
             player.sendMessage("§5[Don Casares] §7No me debés nada. Por ahora.");
             return;
@@ -146,6 +240,7 @@ final class CasinoCommand implements TabExecutor {
             sender.sendMessage("§e/" + label + " colocar <tipo> [variante] §7· pone una atracción donde estás");
             sender.sendMessage("§e/" + label + " quitar [radio] §7· saca la atracción más cercana");
             sender.sendMessage("§e/" + label + " lista §7· /" + label + " trago <tipo> [jugador]");
+            sender.sendMessage("§e/" + label + " revisarempeno [lista|<uuid> <confirmado|revertir> confirmar]");
             sender.sendMessage("§7Carteles: variante 0-" + (ManagementSign.TEXTS.size() - 1) + " o texto con & y \\n");
         }
     }
@@ -182,11 +277,26 @@ final class CasinoCommand implements TabExecutor {
                 case "colocar" -> Arrays.stream(AttractionType.values()).map(AttractionType::id).forEach(options::add);
                 case "trago" -> Arrays.stream(DrinkType.values()).map(DrinkType::id).forEach(options::add);
                 case "construir" -> options.add("confirmar");
+                case "revisarempeno" -> {
+                    options.add("lista");
+                    runtime.pawn().pendingTransactions().forEach(tx -> options.add(tx.playerId().toString()));
+                }
                 default -> {
                 }
             }
-        } else if (args.length == 3 && args[0].equalsIgnoreCase("trago") && sender.hasPermission(ADMIN)) {
-            Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+        } else if (args.length == 3 && sender.hasPermission(ADMIN)) {
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "trago" -> Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+                case "revisarempeno" -> {
+                    if (!args[1].equalsIgnoreCase("lista")) {
+                        options.addAll(List.of("confirmado", "revertir"));
+                    }
+                }
+                default -> {
+                }
+            }
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("revisarempeno") && sender.hasPermission(ADMIN)) {
+            options.add("confirmar");
         }
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
         return options.stream().filter(option -> option.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();

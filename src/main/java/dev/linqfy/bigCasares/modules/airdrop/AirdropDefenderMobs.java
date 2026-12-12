@@ -331,6 +331,7 @@ final class AirdropDefenderMobs implements Listener, AutoCloseable {
                 equipment.setHelmet(new ItemStack(loadout.helmet()));
                 equipment.setChestplate(new ItemStack(loadout.chestplate()));
                 AirdropGuardEquipment.setDropChances(equipment, profile.equipmentDropChance());
+                AirdropGuardEquipment.setArmorDropChances(equipment, loadout, profile.equipmentDropChance());
             }
             AirdropGuardEquipment.applyAttributes(
                 spawned, profile, healthModifierKey, damageModifierKey);

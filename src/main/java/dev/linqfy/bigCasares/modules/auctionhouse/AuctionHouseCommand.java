@@ -90,9 +90,9 @@ final class AuctionHouseCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§cNo tenés permiso para revisar entregas.");
             return true;
         }
-        if (args.length != 5) {
-            sender.sendMessage("§eUso: /" + label + " revisar entrega <uuid> <recibo> <entregado|no-entregado>");
-            sender.sendMessage("§e     /" + label + " revisar publicacion <id> <recibo> <depositado|no-depositado>");
+        if (args.length != 6 || !args[5].equalsIgnoreCase("confirmar")) {
+            sender.sendMessage("§eUso: /" + label + " revisar entrega <uuid> <recibo> <entregado|no-entregado> confirmar");
+            sender.sendMessage("§e     /" + label + " revisar publicacion <id> <recibo> <depositado|no-depositado> confirmar");
             sender.sendMessage("§7Revisá el recibo y los datos del jugador antes de decidir.");
             return true;
         }

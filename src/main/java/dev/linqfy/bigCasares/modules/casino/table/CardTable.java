@@ -197,6 +197,11 @@ public abstract class CardTable extends Attraction {
         }
     }
 
+    protected boolean isRidingSeat(Player player, int index) {
+        Seat seat = seats[index];
+        return seat != null && seat.stand.getPassengers().contains(player);
+    }
+
     @Override
     public boolean onDismount(Player player, Entity vehicle) {
         for (Seat seat : seats) {

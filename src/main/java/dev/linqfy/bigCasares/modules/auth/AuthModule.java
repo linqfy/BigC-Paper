@@ -1,16 +1,21 @@
 package dev.linqfy.bigCasares.modules.auth;
 
+import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
-import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
+import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.auth.premium.MojangProfiles;
 import dev.linqfy.bigCasares.modules.auth.premium.MojangSessionClient;
 import dev.linqfy.bigCasares.modules.auth.premium.PremiumTicket;
 import dev.linqfy.bigCasares.modules.auth.premium.PremiumVerifierServer;
 import dev.linqfy.bigCasares.modules.discord.DiscordGateway;
 import dev.linqfy.bigCasares.modules.discord.DiscordIntegrationModule;
+import dev.linqfy.bigCasares.modules.moderation.AuditEvent;
+import dev.linqfy.bigCasares.modules.moderation.AuditSeverity;
 import dev.linqfy.bigCasares.modules.servercontrol.VanishSessionRegistry;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
@@ -28,7 +33,6 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.map.MapView;
 import org.bukkit.persistence.PersistentDataType;
@@ -37,6 +41,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -49,7 +54,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -60,7 +69,7 @@ import java.util.logging.Level;
  * void world with their inventory stashed on disk, so they see no items, coordinates, terrain or players.
  *
  * <p>Automatic logins: premium Java accounts (verified against Mojang by the built-in verifier), Bedrock players
- * authenticated by Xbox through Geyser, and a remembered session from the same address. Manual methods: password,
+ * authenticated by Floodgate with a distinct name prefix. Manual methods: password,
  * authenticator app (QR on a map), one-time recovery codes, Discord DM approval or code, OpenPGP challenge
  * signatures (chat or a client mod over {@code bigcasares:auth}), a chest pattern lock and approval by a trusted
  * friend. Any account may require two different manual methods.
@@ -80,14 +89,15 @@ public final class AuthModule implements PluginModule {
     private final Supplier<DiscordIntegrationModule> discord;
     private final VanishSessionRegistry vanish;
     private final SecureRandom random = new SecureRandom();
+    private final Semaphore premiumIo = new Semaphore(4);
     private final Map<UUID, PlayerAuthState> states = new ConcurrentHashMap<>();
     private final InventoryCustody custody = playerId -> {
         PlayerAuthState state = states.get(playerId);
         return state != null && !state.authenticated;
     };
-    private final Map<UUID, PreAuth> preAuthorized = new ConcurrentHashMap<>();
-    private final Map<UUID, Location> originalSpawns = new ConcurrentHashMap<>();
-    private final Set<String> authenticatedNames = ConcurrentHashMap.newKeySet();
+    private final Map<ConnectionKey, PreAuth> preAuthorized = new ConcurrentHashMap<>();
+    private final Map<ConnectionKey, OriginalSpawn> originalSpawns = new ConcurrentHashMap<>();
+    private final Map<String, PlayerAuthState> connectedNames = new ConcurrentHashMap<>();
     private final Map<String, PlayerAuthState> discordRequests = new ConcurrentHashMap<>();
     private final Map<String, Long> lastDiscordPromptByName = new ConcurrentHashMap<>();
 
@@ -97,19 +107,23 @@ public final class AuthModule implements PluginModule {
     private AuthSecret secret;
     private PasswordHasher hasher;
     private AuthHashExecutor hashExecutor;
+    private AuthHashExecutor registrationExecutor;
+    private AuthHashExecutor pgpExecutor;
+    private AsyncPersistence persistence;
+    private Executor mainThread;
     private LoginAttemptLimiter limiter;
     private PremiumGate premiumGate;
     private MojangProfiles mojangProfiles;
     private PremiumVerifierServer verifier;
     private World limbo;
     private Location limboSpawn;
-    private NamespacedKey qrKey;
     private NamespacedKey restoredStashKey;
     private NamespacedKey restoreCheckpointKey;
     private NamespacedKey premiumCookieKey;
     private volatile RuntimeRegistrationScope scope;
     private RuntimeRegistrationScope compatibilityScope;
     private boolean onlineModeServer;
+    private FloodgateIdentity floodgate;
 
     public AuthModule(JavaPlugin plugin, Function<UUID, ClientPlatform> platforms,
                       Supplier<DiscordIntegrationModule> discord, VanishSessionRegistry vanish) {
@@ -143,15 +157,14 @@ public final class AuthModule implements PluginModule {
         } catch (IOException ex) {
             throw new IllegalStateException("Could not prepare data/auth/secret.key", ex);
         }
-        this.accounts = new AuthAccountStore(data.resolve("accounts"));
+        this.accounts = new AuthAccountStore(data.resolve("accounts"), secret, random);
         this.stash = new InventoryStash(data.resolve("stash"));
         this.hasher = new PasswordHasher(settings.pbkdf2Iterations(), random);
         this.limiter = new LoginAttemptLimiter(settings.lockoutFailures(), settings.lockoutWindowMillis(),
             settings.lockoutMillis());
-        this.premiumGate = new PremiumGate(secret, accounts::find, System::currentTimeMillis,
-            settings.premium().bindAddress());
+        this.premiumGate = new PremiumGate(secret, accounts::find, System::currentTimeMillis);
+        this.floodgate = FloodgateIdentity.load(plugin.getServer().getPluginManager());
         this.mojangProfiles = new MojangProfiles("https://api.mojang.com");
-        this.qrKey = new NamespacedKey(plugin, "auth_qr_map");
         this.restoredStashKey = new NamespacedKey(plugin, "auth_restored_stash");
         this.restoreCheckpointKey = new NamespacedKey(plugin, "auth_restore_checkpoint");
         this.premiumCookieKey = NamespacedKey.fromString(PremiumVerifierServer.COOKIE_KEY);
@@ -161,6 +174,10 @@ public final class AuthModule implements PluginModule {
         scope.register("auth-state", this::clearState);
 
         this.hashExecutor = registrations.ownCloseable("auth-hash-executor", new AuthHashExecutor(2, 32));
+        this.registrationExecutor = registrations.ownCloseable("auth-registration-executor", new AuthHashExecutor(1, 8));
+        this.pgpExecutor = registrations.ownCloseable("auth-pgp-executor", new AuthHashExecutor(1, 16));
+        this.persistence = registrations.ownCloseable("auth-persistence", new AsyncPersistence("bigcasares-auth-io"));
+        this.mainThread = AsyncPersistence.mainThread(plugin, scope);
         var services = plugin.getServer().getServicesManager();
         try {
             services.register(InventoryCustody.class, custody, plugin, org.bukkit.plugin.ServicePriority.Normal);
@@ -200,28 +217,41 @@ public final class AuthModule implements PluginModule {
         }
         // A reload keeps everyone who is already playing logged in; pending players were released on disable.
         for (Player online : Bukkit.getOnlinePlayers()) {
-            PlayerAuthState state = newState(online.getUniqueId(), online.getName(), addressOf(online),
-                accounts.find(online.getName()).orElse(null));
+            AuthAccount account;
+            try {
+                account = accounts.find(online.getName()).orElse(null);
+            } catch (AuthAccountStore.AccountFileException failure) {
+                accountUnavailable(online, failure);
+                continue;
+            }
+            PlayerAuthState state = newState(online.getUniqueId(), online.getName(), addressOf(online), account);
             state.authenticated = true;
+            state.onlinePlayer = online;
             states.put(online.getUniqueId(), state);
-            authenticatedNames.add(key(online.getName()));
+            connectedNames.put(key(online.getName()), state);
         }
         if (onlineModeServer) {
-            plugin.getLogger().info("auth-system: el servidor está en online-mode; todos entran automáticamente.");
+            plugin.getLogger().info("auth-system: online-mode habilitado; las cuentas con dos métodos obligatorios conservan su verificación manual.");
         }
     }
 
     @Override
     public void onDisable() {
+        if (persistence != null) {
+            persistence.drain(Duration.ofSeconds(10));
+        }
         for (PlayerAuthState state : List.copyOf(states.values())) {
             Player player = Bukkit.getPlayer(state.playerId);
-            if (player != null && !state.authenticated) {
-                try {
-                    releaseFromLimbo(player, state);
-                } catch (RuntimeException ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Could not restore " + player.getName(), ex);
+            if (player != null) {
+                removeQrMaps(player, state);
+                if (!state.authenticated) {
+                    try {
+                        releaseFromLimboSync(player, state);
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().log(Level.SEVERE, "Could not restore " + player.getName(), ex);
+                    }
+                    player.kick(Component.text("El sistema de login se reinició. Volvé a entrar.", NamedTextColor.YELLOW));
                 }
-                player.kick(Component.text("El sistema de login se reinició. Volvé a entrar.", NamedTextColor.YELLOW));
             }
         }
         // The module manager closes the scope it handed to onEnable(scope); only a self-created one is closed here.
@@ -237,17 +267,28 @@ public final class AuthModule implements PluginModule {
 
     /** Async: rejects locked addresses, name-case impostors and duplicate logins before anything loads. */
     String preLoginRejection(String name, InetAddress address) {
-        long lock = limiter.lockRemainingMillis(secret.addressKey(address), System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        String addressKey = secret.addressKey(address);
+        if (!limiter.allowConnection(addressKey, now)) {
+            return retryMessage(10_000L);
+        }
+        long lock = Math.max(limiter.lockRemainingMillis(addressKey, now),
+            limiter.accountLockRemainingMillis(key(name), now));
         if (lock > 0) {
-            return "Demasiados intentos fallidos. Esperá " + Math.max(1, TimeUnit.MILLISECONDS.toMinutes(lock) + 1)
-                + " minutos.";
+            return retryMessage(lock);
         }
-        Optional<AuthAccount> account = accounts.find(name);
+        Optional<AuthAccount> account;
+        try {
+            account = accounts.find(name);
+        } catch (AuthAccountStore.AccountFileException failure) {
+            plugin.getLogger().log(Level.WARNING, "Could not read authentication account", failure);
+            return "No se pudo cargar la cuenta. Avisá al staff.";
+        }
         if (account.isPresent() && !account.get().name().equals(name)) {
-            return "Esta cuenta está registrada como \"" + account.get().name()
-                + "\". Entrá con ese nombre exacto (mayúsculas incluidas).";
+            return "No se pudo iniciar sesión con ese nombre.";
         }
-        if (authenticatedNames.contains(key(name))) {
+        PlayerAuthState connected = connectedNames.get(key(name));
+        if (connected != null && connected.authenticated) {
             return "Esa cuenta ya está conectada.";
         }
         return null;
@@ -255,59 +296,66 @@ public final class AuthModule implements PluginModule {
 
     /** Async, during configuration: decides automatic logins and bounces premium accounts to the verifier. */
     void configure(PlayerConfigurationConnection connection) {
+        RuntimeRegistrationScope owner = scope;
         var profile = connection.getProfile();
         UUID playerId = profile.getId();
         String name = profile.getName();
-        if (playerId == null || name == null || states.containsKey(playerId)) {
+        if (playerId == null || name == null || !active(owner) || states.containsKey(playerId)) {
             return;
         }
-        InetAddress address = connection.getClientAddress().getAddress();
-        if (onlineModeServer) {
-            preAuthorize(playerId, AuthMethod.PREMIUM, null, false);
-            return;
-        }
-        if (settings.bedrockAutoLogin() && platforms.apply(playerId) == ClientPlatform.BEDROCK) {
-            preAuthorize(playerId, AuthMethod.BEDROCK, null, false);
+        ConnectionKey key = new ConnectionKey(playerId, connection.getAddress(), connection.getClientAddress().getAddress());
+        if (key.address() == null || !(key.remote() instanceof InetSocketAddress remote) || remote.getPort() <= 0) {
             return;
         }
         AuthAccount account = accounts.find(name).orElse(null);
-        if (premiumActive()) {
-            boolean newPremium = account == null && premiumGate.newPlayerPending(name);
-            if (premiumGate.wantsVerification(account) || newPremium) {
-                byte[] cookie = connection.isTransferred() ? readCookie(connection) : null;
-                Optional<PremiumTicket> ticket = premiumGate.redeem(name, address, cookie);
-                if (ticket.isPresent()) {
-                    preAuthorize(playerId, AuthMethod.PREMIUM, ticket.get().premiumId(),
-                        account == null || !account.premium());
-                    return;
-                }
-                if (premiumGate.markBounce(name) && bounce(connection)) {
-                    return;
-                }
-            } else if (account == null && settings.premium().autoDetectNewPlayers()
-                && mojangProfiles.exists(name) && premiumGate.markBounce(name)) {
-                premiumGate.markNewPlayer(name);
-                if (bounce(connection)) {
-                    return;
-                }
-            }
+        long revision = revision(account);
+        if (account != null && account.requireTwoFactors()) {
+            return;
         }
-        if (account != null && settings.sessionResume() && account.sessionResume()
-            && !account.requireTwoFactors()
-            && secret.addressKey(address).equals(account.lastAddressHash())
-            && System.currentTimeMillis() - account.lastLoginAtMillis() <= settings.sessionResumeMillis()) {
-            preAuthorize(playerId, AuthMethod.SESSION, null, false);
+        if (onlineModeServer) {
+            preAuthorize(owner, key, connection, name, account, revision, AuthMethod.PREMIUM, null);
+            return;
+        }
+        if (settings.bedrockAutoLogin() && floodgate.verifies(playerId, name)) {
+            preAuthorize(owner, key, connection, name, account, revision, AuthMethod.BEDROCK, null);
+            return;
+        }
+        if (!premiumActive() || platforms.apply(playerId) == ClientPlatform.BEDROCK) {
+            return;
+        }
+        boolean newPremium = account == null && premiumGate.newPlayerPending(name);
+        if (premiumGate.wantsVerification(account) || newPremium) {
+            byte[] cookie = connection.isTransferred() ? readCookie(connection) : null;
+            if (!active(owner)) {
+                return;
+            }
+            Optional<PremiumTicket> ticket = premiumGate.redeem(name, key.address(), cookie);
+            if (ticket.isPresent()) {
+                preAuthorize(owner, key, connection, name, account, revision, AuthMethod.PREMIUM,
+                    ticket.get().premiumId());
+                return;
+            }
+            if (premiumGate.markBounce(name)) {
+                bounce(connection);
+            }
+        } else if (account == null && settings.premium().autoDetectNewPlayers()
+            && premiumGate.markBounce(name) && profileExists(name) && active(owner)) {
+            premiumGate.markNewPlayer(name);
+            bounce(connection);
         }
     }
 
     /** Async: unauthenticated players spawn in limbo instead of their real location. */
-    Location spawnLocation(UUID playerId, Location original) {
-        PreAuth pre = preAuthorized.get(playerId);
-        if (pre != null && pre.expiresAt() >= System.currentTimeMillis()) {
+    Location spawnLocation(PlayerConfigurationConnection connection, Location original) {
+        RuntimeRegistrationScope owner = scope;
+        UUID playerId = connection.getProfile().getId();
+        String name = connection.getProfile().getName();
+        if (!active(owner) || playerId == null || name == null || states.containsKey(playerId)) {
             return original;
         }
-        if (original != null && original.getWorld() != null && !original.getWorld().equals(limbo)) {
-            originalSpawns.put(playerId, original);
+        ConnectionKey key = new ConnectionKey(playerId, connection.getAddress(), connection.getClientAddress().getAddress());
+        if (active(owner) && original != null && original.getWorld() != null && !original.getWorld().equals(limbo)) {
+            originalSpawns.put(key, new OriginalSpawn(connection, original, System.currentTimeMillis() + PREAUTH_MILLIS));
         }
         return limboSpawn.clone();
     }
@@ -315,18 +363,30 @@ public final class AuthModule implements PluginModule {
     /** Main thread, lowest priority join. */
     void join(Player player, Component joinMessage, java.util.function.Consumer<Component> setJoinMessage) {
         UUID playerId = player.getUniqueId();
-        AuthAccount account = accounts.find(player.getName()).orElse(null);
-        PlayerAuthState state = newState(playerId, player.getName(), addressOf(player), account);
-        states.put(playerId, state);
-        var playerData = player.getPersistentDataContainer();
+        AuthAccount account;
         try {
-            stash.retireRestored(playerId, playerData.get(restoredStashKey, PersistentDataType.STRING));
-            playerData.remove(restoredStashKey);
-        } catch (RuntimeException ex) {
+            account = accounts.find(player.getName()).orElse(null);
+        } catch (AuthAccountStore.AccountFileException failure) {
             setJoinMessage.accept(null);
-            handleInventoryRecoveryFailure(player, ex);
+            accountUnavailable(player, failure);
             return;
         }
+        PlayerAuthState state = newState(playerId, player.getName(), addressOf(player), account);
+        var connection = player.getConnection();
+        ConnectionKey key = new ConnectionKey(playerId, connection.getAddress(), connection.getClientAddress().getAddress());
+        state.onlinePlayer = player;
+        if (connectedNames.putIfAbsent(AuthModule.key(state.name), state) != null) {
+            setJoinMessage.accept(null);
+            player.kick(Component.text("Esa cuenta ya está conectada.", NamedTextColor.RED));
+            return;
+        }
+        if (states.putIfAbsent(playerId, state) != null) {
+            connectedNames.remove(AuthModule.key(state.name), state);
+            setJoinMessage.accept(null);
+            player.kick(Component.text("Esa cuenta ya está conectada.", NamedTextColor.RED));
+            return;
+        }
+        String acknowledgedRevision = player.getPersistentDataContainer().get(restoredStashKey, PersistentDataType.STRING);
         for (PlayerAuthState other : states.values()) {
             Player otherPlayer = Bukkit.getPlayer(other.playerId);
             if (!other.authenticated && otherPlayer != null && otherPlayer != player) {
@@ -334,59 +394,138 @@ public final class AuthModule implements PluginModule {
                 otherPlayer.unlistPlayer(player);
             }
         }
-        PreAuth pre = preAuthorized.remove(playerId);
-        Location original = originalSpawns.remove(playerId);
+        PreAuth pre = preAuthorized.remove(key);
+        OriginalSpawn spawn = originalSpawns.remove(key);
+        Location original = spawn == null || !spawn.connection().isConnected() ? null : spawn.location();
         state.returnLocation = original;
-        // A crash while waiting in limbo leaves a stash and a limbo position behind; automatic logins release it.
-        boolean leftover = stash.exists(playerId) || player.getWorld().equals(limbo);
-        if (pre != null && pre.expiresAt() >= System.currentTimeMillis()) {
-            if (pre.method() == AuthMethod.PREMIUM && !onlineModeServer) {
-                if (state.account == null) {
-                    state.account = new AuthAccount(player.getName(), System.currentTimeMillis());
-                    accounts.put(state.account);
+        boolean autoLogin = pre != null && pre.valid(player.getName(), account, System.currentTimeMillis())
+            && (pre.method() != AuthMethod.BEDROCK || floodgate.verifies(playerId, player.getName()))
+            && finishPremium(player, state, pre);
+        if (autoLogin) {
+            state.verifiedInitialIdentity = true;
+            state.busy = true;
+            boolean inLimboNow = player.getWorld().equals(limbo);
+            persistence.submit(playerId, () -> {
+                if (acknowledgedRevision != null) {
+                    stash.retireRestored(playerId, acknowledgedRevision);
                 }
-                if (pre.enablePremium() || state.account.premiumId() == null) {
-                    state.account.premium(true, pre.premiumId());
-                    premiumGate.endOptIn(player.getName());
-                    accounts.save(state.account);
+                return stash.readRaw(playerId);
+            }).whenCompleteAsync((existing, error) -> applyIfCurrent(state, states.get(playerId), player.isOnline(), current -> {
+                current.busy = false;
+                if (error != null) {
+                    handleInventoryRecoveryFailure(player, runtimeFailure(error));
+                    return;
                 }
-                if (pre.enablePremium()) {
-                    player.sendMessage(PREFIX + "§a¡Modo premium activado! §7Desde ahora entrás sin escribir nada.");
+                player.getPersistentDataContainer().remove(restoredStashKey);
+                current.cachedStash = existing.map(stash::decodeRaw).orElse(null);
+                if (existing.isPresent()) {
+                    current.limboStashed = true;
                 }
-            }
-            completeLogin(player, state, pre.method(), leftover);
-            return;
-        }
-        if (settings.bedrockAutoLogin() && platforms.apply(playerId) == ClientPlatform.BEDROCK) {
-            completeLogin(player, state, AuthMethod.BEDROCK, leftover);
+                boolean leftover = existing.isPresent() || inLimboNow || player.getWorld().equals(limbo);
+                completeLogin(player, current, pre.method(), leftover);
+            }), mainThread);
             return;
         }
         state.deferredJoinMessage = joinMessage;
         setJoinMessage.accept(null);
+        Location returnLocation = original;
+        if (returnLocation == null && !player.getWorld().equals(limbo)) {
+            returnLocation = player.getLocation();
+        }
+        InventoryStash.RawStash candidate;
         try {
-            enterLimbo(player, state, original);
+            ItemStack[] contents = InventoryCore.snapshot(player);
+            for (int slot = 0; slot < contents.length; slot++) {
+                if (contents[slot] == null) {
+                    contents[slot] = ItemStack.empty();
+                }
+            }
+            candidate = stash.encode(contents, returnLocation);
         } catch (RuntimeException ex) {
             handleInventoryRecoveryFailure(player, ex);
             return;
         }
-        greet(player, state);
+        prepareLimboShell(player, state);
+        state.busy = true;
+        persistence.submit(playerId, () -> {
+            if (acknowledgedRevision != null) {
+                stash.retireRestored(playerId, acknowledgedRevision);
+            }
+            Optional<InventoryStash.RawStash> existing = stash.readRaw(playerId);
+            if (existing.isPresent()) return existing.get();
+            stash.writeRaw(playerId, candidate);
+            return candidate;
+        }).whenCompleteAsync((prepared, error) -> {
+            PlayerAuthState actual = states.get(playerId);
+            if (error != null) {
+                if (player.isOnline() && actual == state) {
+                    state.busy = false;
+                    handleInventoryRecoveryFailure(player, runtimeFailure(error));
+                }
+                return;
+            }
+            if (!player.isOnline() || actual != state) {
+                // A reconnect may already rely on this revision. Its checkpoint owns retirement.
+                return;
+            }
+            player.getPersistentDataContainer().remove(restoredStashKey);
+            state.cachedStash = stash.decodeRaw(prepared);
+            state.limboStashed = true;
+            state.busy = false;
+            InventoryCore.clear(player);
+            player.closeInventory();
+            greet(player, state);
+        }, mainThread);
+    }
+
+    private boolean finishPremium(Player player, PlayerAuthState state, PreAuth pre) {
+        if (pre.method() != AuthMethod.PREMIUM || onlineModeServer) {
+            return true;
+        }
+        AuthAccount account = state.account;
+        if (!premiumActive() || pre.premiumId() == null) {
+            return false;
+        }
+        if (account == null) {
+            if (!premiumGate.newPlayerPending(state.name)) {
+                return false;
+            }
+            account = new AuthAccount(state.name, System.currentTimeMillis());
+            account.premium(true, pre.premiumId());
+            if (!accounts.create(account)) {
+                return false;
+            }
+            state.account = account;
+            premiumGate.invalidate(state.name);
+            return true;
+        }
+        if (!premiumGate.wantsVerification(account)
+            || account.premiumId() != null && !account.premiumId().equals(pre.premiumId())) {
+            return false;
+        }
+        if (!account.premium() || account.premiumId() == null) {
+            account.premium(true, pre.premiumId());
+            securityChanged(player, state, "premium");
+            player.sendMessage(PREFIX + "§a¡Modo premium activado!");
+        }
+        return true;
     }
 
     void quit(Player player) {
-        PlayerAuthState state = states.remove(player.getUniqueId());
-        if (state == null) {
+        PlayerAuthState state = states.get(player.getUniqueId());
+        if (state == null || state.onlinePlayer != player || !states.remove(player.getUniqueId(), state)) {
             return;
         }
-        removeQrMaps(player);
+        connectedNames.remove(key(state.name), state);
+        removeQrMaps(player, state);
         if (state.discordRequestId != null) {
             discordRequests.remove(state.discordRequestId);
         }
         if (state.authenticated) {
-            authenticatedNames.remove(key(state.name));
             return;
         }
         try {
-            releaseFromLimbo(player, state);
+            releaseFromLimboOnQuit(player, state);
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "Could not restore inventory for " + player.getName(), ex);
         }
@@ -413,23 +552,39 @@ public final class AuthModule implements PluginModule {
             player.sendMessage(PREFIX + "§c" + rejection);
             return;
         }
+        if (!limiter.allowRegistration(state.addressKey, System.currentTimeMillis())) {
+            player.sendMessage(PREFIX + "§cEsperá unos segundos antes de intentar registrarte de nuevo.");
+            return;
+        }
         state.busy = true;
-        async(player, state, () -> {
+        async(player, state, registrationExecutor, () -> {
             PasswordHasher.HashedSecret hash = hasher.hash(password);
             sync(player, state, current -> {
-                current.busy = false;
                 if (current.registered()) {
+                    current.busy = false;
                     return;
                 }
                 AuthAccount account = new AuthAccount(player.getName(), System.currentTimeMillis());
                 account.password(hash);
-                accounts.put(account);
-                current.account = account;
-                current.progress = new LoginProgress(false);
-                player.sendMessage(PREFIX + "§a¡Cuenta registrada!");
-                completeLogin(player, current, AuthMethod.PASSWORD, true);
-                player.sendMessage(Component.text("» Protegé tu cuenta con ", NamedTextColor.GRAY)
-                    .append(command("/auth", "/auth", "Ver métodos: app autenticadora, Discord, PGP, patrón...")));
+                accounts.createAsync(account, persistence).whenCompleteAsync((created, error) ->
+                    applyIfCurrent(current, states.get(player.getUniqueId()), player.isOnline(), live -> {
+                        live.busy = false;
+                        if (error != null) {
+                            accountUnavailable(player, new AuthAccountStore.AccountFileException(
+                                "Could not create auth account " + account.key(), runtimeFailure(error)));
+                            return;
+                        }
+                        if (!Boolean.TRUE.equals(created)) {
+                            player.kick(Component.text("La cuenta cambió. Volvé a entrar.", NamedTextColor.RED));
+                            return;
+                        }
+                        live.account = account;
+                        live.progress = new LoginProgress(false);
+                        player.sendMessage(PREFIX + "§a¡Cuenta registrada!");
+                        completeLogin(player, live, AuthMethod.PASSWORD, true);
+                        player.sendMessage(Component.text("» Protegé tu cuenta con ", NamedTextColor.GRAY)
+                            .append(command("/auth", "/auth", "Ver métodos: app autenticadora, Discord, PGP, patrón...")));
+                    }), mainThread);
             });
         });
     }
@@ -457,13 +612,13 @@ public final class AuthModule implements PluginModule {
                 account.totpLastStep());
             if (step.isPresent()) {
                 account.totpLastStep(step.getAsLong());
-                accounts.save(account);
+                saveAccountAsync(account);
                 succeed(player, state, AuthMethod.TOTP);
                 return;
             }
         }
         if (RecoveryCodes.looksLikeCode(input) && account.consumeRecoveryDigest(RecoveryCodes.digest(input))) {
-            accounts.save(account);
+            saveAccountAsync(account);
             player.sendMessage(PREFIX + "§eUsaste un código de recuperación. Te quedan §f"
                 + account.recoveryDigests().size() + "§e.");
             succeed(player, state, AuthMethod.RECOVERY_CODE);
@@ -490,7 +645,7 @@ public final class AuthModule implements PluginModule {
 
     void openPatternLogin(Player player) {
         PlayerAuthState state = pending(player);
-        if (state == null || !requireRegistered(player, state)) {
+        if (state == null || state.busy || !requireRegistered(player, state)) {
             return;
         }
         if (!settings.patternEnabled() || state.account.pattern() == null) {
@@ -521,7 +676,7 @@ public final class AuthModule implements PluginModule {
 
     void startDiscordLogin(Player player, boolean manual) {
         PlayerAuthState state = pending(player);
-        if (state == null || !requireRegistered(player, state)) {
+        if (state == null || state.busy || !requireRegistered(player, state)) {
             return;
         }
         Optional<Long> discordId = linkedDiscord(state);
@@ -564,7 +719,7 @@ public final class AuthModule implements PluginModule {
 
     void startPgp(Player player) {
         PlayerAuthState state = pending(player);
-        if (state == null) {
+        if (state == null || state.busy) {
             return;
         }
         if (!settings.pgpEnabled()) {
@@ -576,6 +731,10 @@ public final class AuthModule implements PluginModule {
                 + "o, ya dentro, con §f/auth pgp§c.");
             return;
         }
+        showPgpChallenge(player, state, "/login pgp ");
+    }
+
+    private void showPgpChallenge(Player player, PlayerAuthState state, String prompt) {
         String challenge = challengeFor(state);
         String command = "printf '%s' '" + challenge + "' | gpg --detach-sign | base64 -w0";
         player.sendMessage(Component.text("Firmá este desafío con tu clave PGP:", NamedTextColor.LIGHT_PURPLE));
@@ -586,8 +745,8 @@ public final class AuthModule implements PluginModule {
             .clickEvent(ClickEvent.copyToClipboard(command))
             .hoverEvent(HoverEvent.showText(Component.text(command))));
         player.sendMessage(Component.text("Después pegá la salida con ", NamedTextColor.GRAY)
-            .append(Component.text("/login pgp <firma>", NamedTextColor.WHITE)
-                .clickEvent(ClickEvent.suggestCommand("/login pgp ")))
+            .append(Component.text(prompt + "<firma>", NamedTextColor.WHITE)
+                .clickEvent(ClickEvent.suggestCommand(prompt)))
             .append(Component.text(". Si no entra en el chat, mandala en partes terminadas en ", NamedTextColor.GRAY))
             .append(Component.text("+", NamedTextColor.WHITE))
             .append(Component.text(".", NamedTextColor.GRAY)));
@@ -596,120 +755,141 @@ public final class AuthModule implements PluginModule {
     /** Chat submission of a (possibly chunked) detached signature. */
     void submitPgpChunk(Player player, String chunk) {
         PlayerAuthState state = pending(player);
-        if (state == null || state.busy) {
-            return;
-        }
-        if (chunk.endsWith("+")) {
-            if (state.pgpBuffer.length() + chunk.length() > OpenPgp.MAX_SIGNATURE_BYTES * 2) {
-                state.pgpBuffer.setLength(0);
-                player.sendMessage(PREFIX + "§cLa firma es demasiado grande.");
-                return;
-            }
-            state.pgpBuffer.append(chunk, 0, chunk.length() - 1);
-            player.sendMessage(PREFIX + "§7Parte recibida (§f" + state.pgpBuffer.length() + "§7 caracteres). "
-                + "Mandá la siguiente; la última sin §f+§7.");
-            return;
-        }
-        state.pgpBuffer.append(chunk);
-        String text = state.pgpBuffer.toString();
-        state.pgpBuffer.setLength(0);
-        try {
-            verifyPgp(player, state, OpenPgp.decodeSignature(text));
-        } catch (OpenPgp.PgpException ex) {
-            fail(player, state, ex.getMessage());
+        if (state != null && !state.busy && settings.pgpEnabled()) {
+            submitPgpChunk(player, state, chunk);
         }
     }
 
-    /** Verifies a binary signature from chat or the client-mod channel. */
+    private void submitPgpChunk(Player player, PlayerAuthState state, String chunk) {
+        String text = appendPgpChunk(player, state, state.pgpBuffer, chunk, OpenPgp.MAX_SIGNATURE_BYTES * 2);
+        if (text != null) {
+            verifyPgp(player, state, () -> OpenPgp.decodeSignature(text));
+        }
+    }
+
     void verifyPgp(Player player, PlayerAuthState state, byte[] signature) {
-        if (state.pgpChallenge == null || System.currentTimeMillis() > state.pgpChallengeExpiresAt) {
-            player.sendMessage(PREFIX + "§cEl desafío venció. Pedí uno nuevo con §f/login pgp§c.");
-            return;
-        }
-        if (state.pendingRegistrationKey == null && (!state.registered() || state.account.pgpKeyRing() == null)) {
-            player.sendMessage(PREFIX + "§cTu cuenta no tiene una clave PGP.");
-            return;
-        }
-        OpenPgp.KeyRing ring;
-        try {
-            ring = state.pendingRegistrationKey != null
-                ? state.pendingRegistrationKey
-                : OpenPgp.parseKeyRing(state.account.pgpKeyRing());
-            String challenge = state.pgpChallenge;
-            List<byte[]> candidates = List.of(
-                challenge.getBytes(StandardCharsets.UTF_8),
-                (challenge + "\n").getBytes(StandardCharsets.UTF_8),
-                (challenge + "\r\n").getBytes(StandardCharsets.UTF_8));
-            Optional<String> signer = OpenPgp.verifyDetached(ring, signature, candidates);
-            if (signer.isEmpty()) {
-                fail(player, state, "La firma no corresponde al desafío.");
-                return;
-            }
-        } catch (OpenPgp.PgpException ex) {
-            fail(player, state, ex.getMessage());
-            return;
-        }
-        state.pgpChallenge = null;
-        if (state.pendingRegistrationKey != null && !state.registered()) {
-            AuthAccount account = new AuthAccount(player.getName(), System.currentTimeMillis());
-            account.pgpKey(ring.encoded(), ring.primaryFingerprint());
-            accounts.put(account);
-            state.account = account;
-            state.progress = new LoginProgress(false);
-            state.pendingRegistrationKey = null;
-            player.sendMessage(PREFIX + "§a¡Cuenta registrada con tu clave PGP §f" + ring.shortId() + "§a!");
-        }
-        succeed(player, state, AuthMethod.PGP);
+        verifyPgp(player, state, () -> signature);
     }
 
-    /** {@code /register pgp <key chunk>[+]}: collects a public key for a new account, then asks for a signature. */
+    private void verifyPgp(Player player, PlayerAuthState state, PgpOperation<byte[]> signature) {
+        if (state.busy || !settings.pgpEnabled()) {
+            return;
+        }
+        String challenge = state.pgpChallenge;
+        if (challenge == null || System.currentTimeMillis() > state.pgpChallengeExpiresAt) {
+            fail(player, state, "Pedí un desafío PGP nuevo.");
+            return;
+        }
+        OpenPgp.KeyRing cached = state.pendingRegistrationKey != null ? state.pendingRegistrationKey : state.parsedPgpKey;
+        byte[] encoded = state.account == null ? null : state.account.pgpKeyRing();
+        if (cached == null && encoded == null) {
+            fail(player, state, "Tu cuenta no tiene una clave PGP.");
+            return;
+        }
+        pgpAsync(player, state, () -> {
+            OpenPgp.KeyRing ring = cached != null ? cached : OpenPgp.parseKeyRing(encoded);
+            List<byte[]> candidates = List.of(challenge.getBytes(StandardCharsets.UTF_8),
+                (challenge + "\n").getBytes(StandardCharsets.UTF_8), (challenge + "\r\n").getBytes(StandardCharsets.UTF_8));
+            if (OpenPgp.verifyDetached(ring, signature.run(), candidates).isEmpty()) {
+                throw new OpenPgp.PgpException("La firma no corresponde al desafío.");
+            }
+            return ring;
+        }, (current, ring) -> {
+            if (!challenge.equals(current.pgpChallenge) || System.currentTimeMillis() > current.pgpChallengeExpiresAt) {
+                return;
+            }
+            current.pgpChallenge = null;
+            current.parsedPgpKey = ring;
+            if (current.authenticated) {
+                grantSecurityProof(player, current);
+                return;
+            }
+            if (current.pendingRegistrationKey != null && !current.registered()) {
+                AuthAccount account = new AuthAccount(player.getName(), System.currentTimeMillis());
+                account.pgpKey(ring.encoded(), ring.primaryFingerprint());
+                if (!createAccount(player, account)) {
+                    return;
+                }
+                current.account = account;
+                current.progress = new LoginProgress(false);
+                current.pendingRegistrationKey = null;
+                player.sendMessage(PREFIX + "§a¡Cuenta registrada con tu clave PGP §f" + ring.shortId() + "§a!");
+            }
+            succeed(player, current, AuthMethod.PGP);
+        });
+    }
+
     void registerPgpChunk(Player player, String chunk) {
         PlayerAuthState state = pending(player);
-        if (state == null) {
+        if (state == null || state.busy || !settings.pgpEnabled()) {
             return;
         }
         if (state.registered()) {
             player.sendMessage(PREFIX + "§cYa estás registrado.");
             return;
         }
-        Optional<OpenPgp.KeyRing> ring = collectKey(player, state, chunk);
-        if (ring.isEmpty()) {
-            return;
+        String text = appendPgpChunk(player, state, state.keyBuffer, chunk, OpenPgp.MAX_KEY_RING_BYTES * 2);
+        if (text != null) {
+            registerPgpKey(player, state, () -> OpenPgp.parseKeyRing(text), () -> startPgp(player));
         }
-        state.pendingRegistrationKey = ring.get();
-        state.pgpChallenge = null;
-        player.sendMessage(PREFIX + "§aClave recibida: §f" + OpenPgp.describe(ring.get()) + "§a. Ahora probá que es "
-            + "tuya:");
-        startPgp(player);
     }
 
-    /** Shared chunked key reader for registration and {@code /auth pgp}. */
-    Optional<OpenPgp.KeyRing> collectKey(Player player, PlayerAuthState state, String chunk) {
+    void registerPgpKey(Player player, PlayerAuthState state, PgpOperation<OpenPgp.KeyRing> parser, Runnable challenge) {
+        if (!state.busy && !state.registered() && settings.pgpEnabled()
+            && limiter.allowRegistration(state.addressKey, System.currentTimeMillis())) {
+            pgpAsync(player, state, parser, (current, ring) -> {
+                current.pendingRegistrationKey = ring;
+                current.pgpChallenge = null;
+                current.pgpBuffer.setLength(0);
+                challenge.run();
+            });
+        }
+    }
+
+    String appendPgpChunk(Player player, PlayerAuthState state, StringBuilder buffer, String chunk, int limit) {
+        if (buffer.length() + chunk.length() > limit) {
+            buffer.setLength(0);
+            fail(player, state, "El mensaje PGP es demasiado grande.");
+            return null;
+        }
         if (chunk.endsWith("+")) {
-            if (state.keyBuffer.length() + chunk.length() > OpenPgp.MAX_KEY_RING_BYTES * 2) {
-                state.keyBuffer.setLength(0);
-                player.sendMessage(PREFIX + "§cLa clave es demasiado grande.");
-                return Optional.empty();
+            buffer.append(chunk, 0, chunk.length() - 1);
+            player.sendMessage(PREFIX + "§7Parte recibida. Mandá la última sin §f+§7.");
+            return null;
+        }
+        buffer.append(chunk);
+        String text = buffer.toString();
+        buffer.setLength(0);
+        return text;
+    }
+
+    <T> void pgpAsync(Player player, PlayerAuthState state, PgpOperation<T> work,
+                      java.util.function.BiConsumer<PlayerAuthState, T> complete) {
+        state.busy = true;
+        async(player, state, pgpExecutor, () -> {
+            try {
+                T result = work.run();
+                sync(player, state, current -> {
+                    current.busy = false;
+                    complete.accept(current, result);
+                });
+            } catch (OpenPgp.PgpException ex) {
+                sync(player, state, current -> {
+                    current.busy = false;
+                    fail(player, current, ex.getMessage());
+                });
             }
-            state.keyBuffer.append(chunk, 0, chunk.length() - 1);
-            player.sendMessage(PREFIX + "§7Parte de la clave recibida (§f" + state.keyBuffer.length()
-                + "§7 caracteres). Mandá la siguiente; la última sin §f+§7.");
-            return Optional.empty();
-        }
-        state.keyBuffer.append(chunk);
-        String text = state.keyBuffer.toString();
-        state.keyBuffer.setLength(0);
-        try {
-            return Optional.of(OpenPgp.parseKeyRing(text));
-        } catch (OpenPgp.PgpException ex) {
-            player.sendMessage(PREFIX + "§c" + ex.getMessage());
-            return Optional.empty();
-        }
+        });
+    }
+
+    @FunctionalInterface
+    interface PgpOperation<T> {
+        T run() throws OpenPgp.PgpException;
     }
 
     void requestFriend(Player player, String friendName) {
         PlayerAuthState state = pending(player);
-        if (state == null || !requireRegistered(player, state)) {
+        if (state == null || state.busy || !requireRegistered(player, state)) {
             return;
         }
         if (!settings.friendsEnabled()) {
@@ -738,7 +918,8 @@ public final class AuthModule implements PluginModule {
     void answerFriend(Player approver, String targetName, boolean approved) {
         Player target = Bukkit.getPlayerExact(targetName);
         PlayerAuthState state = target == null ? null : states.get(target.getUniqueId());
-        if (state == null || state.authenticated || !key(approver.getName()).equals(state.friendApprover)
+        if (state == null || state.authenticated || state.busy || !state.account.trusts(approver.getName())
+            || !key(approver.getName()).equals(state.friendApprover)
             || System.currentTimeMillis() > state.friendExpiresAt) {
             approver.sendMessage(PREFIX + "§cNo hay ningún pedido pendiente de §f" + targetName + "§c.");
             return;
@@ -754,15 +935,130 @@ public final class AuthModule implements PluginModule {
         }
     }
 
-    void adminForceLogin(Player target) {
-        PlayerAuthState state = pending(target);
-        if (state != null) {
-            succeed(target, state, AuthMethod.ADMIN);
+    boolean adminForceLogin(Player target) {
+        PlayerAuthState state = states.get(target.getUniqueId());
+        if (state == null || state.authenticated || state.busy || state.completingLogin) {
+            return false;
         }
+        succeed(target, state, AuthMethod.ADMIN);
+        return state.authenticated || state.completingLogin;
     }
 
     // ---------------------------------------------------------------------------------------------------------
     // Account settings helpers (called by AuthCommands for authenticated players)
+
+    /** Linking can enable login for legacy accounts that already allowed Discord as a factor. */
+    public boolean authorizeDiscordLink(Player player) {
+        if (!active(scope)) {
+            return true;
+        }
+        PlayerAuthState state = state(player);
+        if (state == null || !state.authenticated) {
+            player.sendMessage(PREFIX + "§cPrimero iniciá sesión.");
+            return false;
+        }
+        if (state.account == null || !state.account.discordLogin()) {
+            return true;
+        }
+        if (!requireSecurityProof(player, state)) {
+            return false;
+        }
+        securityChanged(player, state, "discord-link-request");
+        return true;
+    }
+
+    void confirmSecurity(Player player, PlayerAuthState state, String method, String input) {
+        if (state.account == null || state.busy || !allowAttempt(player, state)) {
+            return;
+        }
+        state.securityProofUntil = 0L;
+        AuthAccount account = state.account;
+        if (method.equals("password") && account.password() != null && !input.isEmpty()) {
+            verifyAsync(player, input, account.password(), (current, valid) -> {
+                if (valid) {
+                    grantSecurityProof(player, current);
+                } else {
+                    fail(player, current, "La contraseña actual no es correcta.");
+                }
+            });
+        } else if (method.equals("totp") && account.totpSecret() != null && !input.isEmpty()) {
+            var step = Totp.verify(account.totpSecret(), input, System.currentTimeMillis() / 1000L,
+                settings.totpWindow(), account.totpLastStep());
+            if (step.isPresent()) {
+                account.totpLastStep(step.getAsLong());
+                saveAccountAsync(account);
+                grantSecurityProof(player, state);
+            } else {
+                fail(player, state, "Código incorrecto o vencido.");
+            }
+        } else if (method.equals("pgp") && settings.pgpEnabled() && account.pgpKeyRing() != null) {
+            if (input.isEmpty()) {
+                state.pgpChallenge = null;
+                state.pgpBuffer.setLength(0);
+                showPgpChallenge(player, state, "/auth confirmar pgp ");
+            } else {
+                submitPgpChunk(player, state, input);
+            }
+        } else {
+            player.sendMessage(PREFIX + "§7Usá /auth confirmar password <actual>, /auth confirmar totp <código>"
+                + " o /auth confirmar pgp con un método configurado.");
+        }
+    }
+
+    private void grantSecurityProof(Player player, PlayerAuthState state) {
+        state.securityProofUntil = System.currentTimeMillis() + 120_000L;
+        player.sendMessage(PREFIX + "§aIdentidad confirmada para un cambio de seguridad durante dos minutos.");
+    }
+
+    boolean requireSecurityProof(Player player, PlayerAuthState state) {
+        if (state == null || !state.authenticated || state.busy || !allowAttempt(player, state)) {
+            return false;
+        }
+        return hasSecurityProof(player, state);
+    }
+
+    boolean hasSecurityProof(Player player, PlayerAuthState state) {
+        if (state.securityProofUntil <= System.currentTimeMillis()) {
+            player.sendMessage(PREFIX + "§7Confirmá tu identidad con §f/auth confirmar§7 antes de cambiar la seguridad.");
+            return false;
+        }
+        return true;
+    }
+
+    void securityChanged(Player player, PlayerAuthState state, String action) {
+        invalidateCredentials(state.account);
+        state.securityProofUntil = 0L;
+        state.pendingTotpSecret = null;
+        state.pendingPattern = null;
+        state.keyBuffer.setLength(0);
+        state.pgpBuffer.setLength(0);
+        state.pgpChallenge = null;
+        state.parsedPgpKey = null;
+        removeQrMaps(player);
+        saveAccountAsync(state.account);
+        audit(player.getName(), action, state.account.name());
+    }
+
+    void invalidateCredentials(AuthAccount account) {
+        account.credentialsChanged();
+        premiumGate.invalidate(account.name());
+        preAuthorized.values().removeIf(pre -> pre.account() == account);
+        for (PlayerAuthState state : states.values()) {
+            if (state.account == account) {
+                state.securityProofUntil = 0L;
+            }
+        }
+    }
+
+    void audit(String actor, String action, String target) {
+        String safeActor = actor.replaceAll("[^\\p{L}\\p{N}_.-]", "_");
+        String safeTarget = target.replaceAll("[^\\p{L}\\p{N}_.-]", "_");
+        plugin.getLogger().info(() -> "auth-security " + action + " actor=" + safeActor + " target=" + safeTarget);
+        if (plugin instanceof BigCasares bigCasares && bigCasares.getModerationModule() != null) {
+            bigCasares.getModerationModule().audit().publish(new AuditEvent(null, AuditSeverity.INFO, "auth-security",
+                action, Optional.empty(), safeActor, "", Map.of("target", safeTarget)));
+        }
+    }
 
     void hashAsync(Player player, String secretValue, java.util.function.BiConsumer<PlayerAuthState,
         PasswordHasher.HashedSecret> onHashed) {
@@ -809,7 +1105,7 @@ public final class AuthModule implements PluginModule {
         if (QrMapRenderer.scale(code) < 1) {
             return false;
         }
-        int slot = player.getInventory().firstEmpty();
+        int slot = InventoryCore.firstEmpty(player);
         if (slot < 0) {
             return false;
         }
@@ -818,29 +1114,40 @@ public final class AuthModule implements PluginModule {
         view.setTrackingPosition(false);
         view.setUnlimitedTracking(false);
         view.setLocked(true);
-        view.addRenderer(new QrMapRenderer(code));
+        view.addRenderer(new QrMapRenderer(code, player.getUniqueId()));
+        states.get(player.getUniqueId()).qrView = view;
         ItemStack map = new ItemStack(Material.FILLED_MAP);
         MapMeta meta = (MapMeta) map.getItemMeta();
         meta.setMapView(view);
         meta.displayName(Component.text("Escaneá con tu app autenticadora", NamedTextColor.LIGHT_PURPLE)
             .decoration(TextDecoration.ITALIC, false));
-        meta.getPersistentDataContainer().set(qrKey, PersistentDataType.BYTE, (byte) 1);
+        meta.getPersistentDataContainer().set(AuthSensitiveItems.QR_MAP, PersistentDataType.BYTE, (byte) 1);
         map.setItemMeta(meta);
-        player.getInventory().setItem(slot, map);
-        player.getInventory().setHeldItemSlot(slot < 9 ? slot : player.getInventory().getHeldItemSlot());
+        InventoryCore.setItem(player, slot, map);
+        InventoryCore.setHeldItemSlot(player, slot < 9 ? slot : InventoryCore.heldItemSlot(player));
         return true;
     }
 
     boolean isQrMap(ItemStack item) {
-        return item != null && item.getType() == Material.FILLED_MAP && item.hasItemMeta()
-            && item.getItemMeta().getPersistentDataContainer().has(qrKey, PersistentDataType.BYTE);
+        return AuthSensitiveItems.isQrMap(item);
     }
 
     void removeQrMaps(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getSize(); slot++) {
-            if (isQrMap(inventory.getItem(slot))) {
-                inventory.setItem(slot, null);
+        removeQrMaps(player, states.get(player.getUniqueId()));
+    }
+
+    private void removeQrMaps(Player player, PlayerAuthState state) {
+        if (state != null && state.qrView != null) {
+            MapView view = state.qrView;
+            view.getRenderers().forEach(view::removeRenderer);
+            state.qrView = null;
+        }
+        if (isQrMap(InventoryCore.cursor(player))) {
+            InventoryCore.setCursor(player, null);
+        }
+        for (int slot = 0; slot < InventoryCore.size(player); slot++) {
+            if (isQrMap(InventoryCore.getItem(player, slot))) {
+                InventoryCore.setItem(player, slot, null);
             }
         }
     }
@@ -880,6 +1187,11 @@ public final class AuthModule implements PluginModule {
         return state == null || state.authenticated || state.allowTeleport;
     }
 
+    boolean isLimboReleased(Player player) {
+        PlayerAuthState state = states.get(player.getUniqueId());
+        return state != null && !state.authenticated && state.limboReleased;
+    }
+
     AuthSettings settings() {
         return settings;
     }
@@ -912,8 +1224,12 @@ public final class AuthModule implements PluginModule {
         if (!settings.discordEnabled() || state.account == null || !state.account.discordLogin()) {
             return Optional.empty();
         }
+        return discordLink(state);
+    }
+
+    Optional<Long> discordLink(PlayerAuthState state) {
         DiscordIntegrationModule module = discord.get();
-        if (module == null || module.linkService() == null) {
+        if (!settings.discordEnabled() || module == null || module.linkService() == null) {
             return Optional.empty();
         }
         return module.linkService().getDiscordId(state.playerId);
@@ -921,14 +1237,26 @@ public final class AuthModule implements PluginModule {
 
     String challengeFor(PlayerAuthState state) {
         if (state.pgpChallenge == null || System.currentTimeMillis() > state.pgpChallengeExpiresAt) {
-            state.pgpChallenge = "bigcasares:" + state.name + ":" + HexFormat.of().formatHex(randomBytes(8));
+            state.pgpChallenge = "bigcasares:" + HexFormat.of().formatHex(randomBytes(24));
             state.pgpChallengeExpiresAt = System.currentTimeMillis() + CHALLENGE_MILLIS;
         }
         return state.pgpChallenge;
     }
 
-    void forgetAccount(String name) {
-        accounts.delete(name);
+    boolean forgetAccount(String name) {
+        if (!accounts.delete(name, persistence)) {
+            return false;
+        }
+        premiumGate.invalidate(name);
+        preAuthorized.values().removeIf(pre -> pre.name().equalsIgnoreCase(name));
+        PlayerAuthState state = connectedNames.get(key(name));
+        if (state != null) {
+            if (state.account != null) {
+                state.account.credentialsChanged();
+            }
+            state.onlinePlayer.kick(Component.text("La cuenta cambió. Volvé a entrar.", NamedTextColor.RED));
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -947,9 +1275,16 @@ public final class AuthModule implements PluginModule {
         completeLogin(player, state, method, true);
     }
 
-    private void fail(Player player, PlayerAuthState state, String reason) {
+    void fail(Player player, PlayerAuthState state, String reason) {
+        long now = System.currentTimeMillis();
+        limiter.recordAccountFailure(key(state.name), now);
+        boolean locked = limiter.recordFailure(state.addressKey, now);
+        if (state.authenticated) {
+            state.securityProofUntil = 0L;
+            player.sendMessage(PREFIX + "§c" + reason);
+            return;
+        }
         state.failures++;
-        boolean locked = limiter.recordFailure(state.addressKey, System.currentTimeMillis());
         if (locked || state.failures >= settings.maxAttemptsPerJoin()) {
             player.kick(Component.text(reason + "\nDemasiados intentos fallidos.", NamedTextColor.RED));
             return;
@@ -960,23 +1295,35 @@ public final class AuthModule implements PluginModule {
     }
 
     private void completeLogin(Player player, PlayerAuthState state, AuthMethod method, boolean fromLimbo) {
-        if (fromLimbo) {
-            try {
-                releaseFromLimbo(player, state);
-            } catch (RuntimeException ex) {
-                handleInventoryRecoveryFailure(player, ex);
-                return;
-            }
+        if (state.authenticated || state.completingLogin) {
+            return;
         }
+        state.completingLogin = true;
+        if (fromLimbo && !state.limboReleased) {
+            try {
+                releaseFromLimboAsync(player, state, () -> finishCompleteLogin(player, state, method, true));
+            } catch (RuntimeException ex) {
+                state.completingLogin = false;
+                state.busy = false;
+                handleInventoryRecoveryFailure(player, ex);
+            }
+            return;
+        }
+        finishCompleteLogin(player, state, method, fromLimbo);
+    }
+
+    private void finishCompleteLogin(Player player, PlayerAuthState state, AuthMethod method, boolean fromLimbo) {
         state.authenticated = true;
         state.busy = false;
+        state.completingLogin = false;
         state.pgpChallenge = null;
         if (state.discordRequestId != null) {
             discordRequests.remove(state.discordRequestId);
             state.clearDiscord();
         }
-        authenticatedNames.add(key(state.name));
-        limiter.recordSuccess(state.addressKey);
+        if (!method.automatic()) {
+            limiter.recordAccountSuccess(key(state.name));
+        }
         if (player.getOpenInventory().getTopInventory().getHolder() instanceof PatternMenu) {
             player.closeInventory();
         }
@@ -985,7 +1332,7 @@ public final class AuthModule implements PluginModule {
         }
         if (state.account != null) {
             state.account.recordLogin(state.addressKey, System.currentTimeMillis());
-            accounts.save(state.account);
+            saveAccountAsync(state.account);
         }
         if (fromLimbo) {
             Bukkit.getPluginManager().callEvent(new AuthReadyEvent(player));
@@ -1011,23 +1358,7 @@ public final class AuthModule implements PluginModule {
         }
     }
 
-    private void enterLimbo(Player player, PlayerAuthState state, Location original) {
-        UUID playerId = player.getUniqueId();
-        Location returnLocation = original;
-        if (returnLocation == null && !player.getWorld().equals(limbo)) {
-            returnLocation = player.getLocation();
-        }
-        if (!stash.exists(playerId)) {
-            ItemStack[] contents = player.getInventory().getContents().clone();
-            for (int slot = 0; slot < contents.length; slot++) {
-                if (contents[slot] == null) {
-                    contents[slot] = ItemStack.empty();
-                }
-            }
-            stash.write(playerId, contents, returnLocation);
-        }
-        player.getInventory().clear();
-        player.closeInventory();
+    private void prepareLimboShell(Player player, PlayerAuthState state) {
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (other != player) {
                 other.unlistPlayer(player);
@@ -1040,15 +1371,97 @@ public final class AuthModule implements PluginModule {
         player.setFallDistance(0f);
     }
 
-    /** Restores location, inventory and player-list visibility of a limbo player. */
-    private void releaseFromLimbo(Player player, PlayerAuthState state) {
-        UUID playerId = player.getUniqueId();
-        Optional<InventoryStash.Stashed> stashed = stash.read(playerId);
-        Location target = stashed.map(InventoryStash.Stashed::location).orElse(state.returnLocation);
+    private Location limboReturnLocation(InventoryStash.Stashed stashed, PlayerAuthState state) {
+        Location target = stashed != null && stashed.location() != null ? stashed.location() : state.returnLocation;
         if (target == null || target.getWorld() == null || target.getWorld().equals(limbo)) {
             World main = Bukkit.getWorlds().getFirst();
             target = main.getSpawnLocation();
         }
+        return target;
+    }
+
+    private void releaseFromLimboAsync(Player player, PlayerAuthState state, Runnable onConfirmed) {
+        if (state.limboReleased) {
+            onConfirmed.run();
+            return;
+        }
+        InventoryStash.Stashed snapshot = state.cachedStash;
+        Location target = limboReturnLocation(snapshot, state);
+        if (player.getWorld().equals(limbo) && !teleportOwned(player, state, target)) {
+            throw new IllegalStateException("Could not return player from authentication limbo");
+        }
+        if (snapshot == null) {
+            removeQrMaps(player, state);
+            state.limboReleased = true;
+            onConfirmed.run();
+            return;
+        }
+        var playerData = player.getPersistentDataContainer();
+        String restoredRevision = playerData.get(restoredStashKey, PersistentDataType.STRING);
+        boolean restoreNeeded = !snapshot.revision().equals(restoredRevision);
+        if (restoreNeeded) {
+            // A player file can still contain the original inventory after an interrupted stash.
+            InventoryCore.restore(player, snapshot.items());
+            playerData.set(restoredStashKey, PersistentDataType.STRING, snapshot.revision());
+        }
+        removeQrMaps(player, state);
+        state.limboReleased = true;
+        if (!restoreNeeded) {
+            onConfirmed.run();
+            return;
+        }
+        state.busy = true;
+        PlayerDataCheckpoint.PendingSave pending = PlayerDataCheckpoint.prepareSave(
+            player,
+            restoreCheckpointKey,
+            UUID.randomUUID().toString()
+        );
+        PlayerDataCheckpoint.confirmAsync(pending, persistence).whenCompleteAsync((ignored, error) -> {
+            PlayerAuthState actual = states.get(player.getUniqueId());
+            if (!player.isOnline() || actual != state) {
+                return;
+            }
+            if (error != null) {
+                state.completingLogin = false;
+                state.busy = false;
+                handleInventoryRecoveryFailure(player, runtimeFailure(error));
+                return;
+            }
+            onConfirmed.run();
+        }, mainThread);
+    }
+
+    /** Restores location and inventory in RAM on disconnect without blocking the server thread on disk I/O. */
+    private void releaseFromLimboOnQuit(Player player, PlayerAuthState state) {
+        if (state.limboReleased) {
+            return;
+        }
+        InventoryStash.Stashed snapshot = state.cachedStash;
+        Location target = limboReturnLocation(snapshot, state);
+        if (player.getWorld().equals(limbo) && !teleportOwned(player, state, target)) {
+            throw new IllegalStateException("Could not return player from authentication limbo");
+        }
+        if (state.limboStashed && snapshot != null) {
+            var playerData = player.getPersistentDataContainer();
+            String restoredRevision = playerData.get(restoredStashKey, PersistentDataType.STRING);
+            if (!snapshot.revision().equals(restoredRevision)) {
+                InventoryCore.restore(player, snapshot.items());
+                playerData.set(restoredStashKey, PersistentDataType.STRING, snapshot.revision());
+            }
+        }
+        removeQrMaps(player, state);
+        state.limboReleased = true;
+    }
+
+    /** Synchronous shutdown fallback used only during module disable after background persistence drains. */
+    private void releaseFromLimboSync(Player player, PlayerAuthState state) {
+        if (state.limboReleased) {
+            return;
+        }
+        Optional<InventoryStash.Stashed> stashed = state.cachedStash != null
+            ? Optional.of(state.cachedStash)
+            : stash.read(player.getUniqueId());
+        Location target = limboReturnLocation(stashed.orElse(null), state);
         if (player.getWorld().equals(limbo) && !teleportOwned(player, state, target)) {
             throw new IllegalStateException("Could not return player from authentication limbo");
         }
@@ -1057,12 +1470,32 @@ public final class AuthModule implements PluginModule {
             var playerData = player.getPersistentDataContainer();
             String restoredRevision = playerData.get(restoredStashKey, PersistentDataType.STRING);
             InventoryRestoreCheckpoint.restore(snapshot.revision().equals(restoredRevision), () -> {
-                removeQrMaps(player);
-                // A player file can still contain the original inventory after an interrupted stash.
-                player.getInventory().setContents(snapshot.items());
+                InventoryCore.restore(player, snapshot.items());
                 playerData.set(restoredStashKey, PersistentDataType.STRING, snapshot.revision());
-            }, () -> PlayerDataCheckpoint.save(player, restoreCheckpointKey, UUID.randomUUID().toString()));
+            }, () -> {
+                removeQrMaps(player, state);
+                PlayerDataCheckpoint.save(player, restoreCheckpointKey, UUID.randomUUID().toString());
+            });
+        } else {
+            removeQrMaps(player, state);
         }
+        state.limboReleased = true;
+    }
+
+    private void saveAccountAsync(AuthAccount account) {
+        if (persistence == null) {
+            accounts.save(account);
+            return;
+        }
+        accounts.saveAsync(account, persistence).exceptionally(error -> {
+            plugin.getLogger().log(Level.SEVERE, "Could not save auth account " + account.key(), runtimeFailure(error));
+            return null;
+        });
+    }
+
+    private static RuntimeException runtimeFailure(Throwable error) {
+        Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+        return cause instanceof RuntimeException runtime ? runtime : new IllegalStateException(cause);
     }
 
     private void restorePlayerList(Player player) {
@@ -1081,6 +1514,11 @@ public final class AuthModule implements PluginModule {
                 other.listPlayer(player);
             }
         }
+    }
+
+    private void accountUnavailable(Player player, AuthAccountStore.AccountFileException failure) {
+        plugin.getLogger().log(Level.WARNING, "Could not load authentication account", failure);
+        player.kick(Component.text("No se pudo cargar la cuenta. Avisá al staff.", NamedTextColor.RED));
     }
 
     private void handleInventoryRecoveryFailure(Player player, RuntimeException failure) {
@@ -1158,9 +1596,20 @@ public final class AuthModule implements PluginModule {
 
     private void tick() {
         long now = System.currentTimeMillis();
-        preAuthorized.values().removeIf(pre -> pre.expiresAt() < now);
+        preAuthorized.values().removeIf(pre -> pre.expiresAt() < now || !pre.connection().isConnected());
+        originalSpawns.values().removeIf(spawn -> spawn.expiresAt() < now || !spawn.connection().isConnected());
+        premiumGate.prune(now);
+        lastDiscordPromptByName.values().removeIf(last -> last + settings.discordPromptCooldownMillis() < now);
+        limiter.prune(now);
         for (PlayerAuthState state : List.copyOf(states.values())) {
             if (state.authenticated) {
+                if (state.pendingTotpSecret != null && state.securityProofUntil <= now) {
+                    state.pendingTotpSecret = null;
+                    Player player = Bukkit.getPlayer(state.playerId);
+                    if (player != null) {
+                        removeQrMaps(player, state);
+                    }
+                }
                 continue;
             }
             Player player = Bukkit.getPlayer(state.playerId);
@@ -1224,7 +1673,7 @@ public final class AuthModule implements PluginModule {
     static boolean validDiscordDecision(PlayerAuthState expected, PlayerAuthState current, boolean online,
                                         String requestId, long now, Optional<Long> linkedId, long discordUserId) {
         return online && expected != null && expected == current && !current.authenticated
-            && requestId != null && requestId.equals(current.discordRequestId) && now <= current.discordExpiresAt
+            && !current.busy && requestId != null && requestId.equals(current.discordRequestId) && now <= current.discordExpiresAt
             && linkedId.filter(id -> id == discordUserId).isPresent();
     }
 
@@ -1240,14 +1689,30 @@ public final class AuthModule implements PluginModule {
         return true;
     }
 
-    private byte[] readCookie(PlayerConfigurationConnection connection) {
+    private boolean profileExists(String name) {
+        if (!premiumIo.tryAcquire()) {
+            return false;
+        }
         try {
-            return connection.retrieveCookie(premiumCookieKey).get(3, TimeUnit.SECONDS);
+            return mojangProfiles.exists(name);
+        } finally {
+            premiumIo.release();
+        }
+    }
+
+    private byte[] readCookie(PlayerConfigurationConnection connection) {
+        if (!premiumIo.tryAcquire()) {
+            return null;
+        }
+        try {
+            return connection.retrieveCookie(premiumCookieKey).get(2, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return null;
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ex) {
             return null;
+        } finally {
+            premiumIo.release();
         }
     }
 
@@ -1280,9 +1745,21 @@ public final class AuthModule implements PluginModule {
             + server.localPort());
     }
 
-    private void preAuthorize(UUID playerId, AuthMethod method, UUID premiumId, boolean enablePremium) {
-        preAuthorized.put(playerId, new PreAuth(method, premiumId, enablePremium,
-            System.currentTimeMillis() + PREAUTH_MILLIS));
+    private void preAuthorize(RuntimeRegistrationScope owner, ConnectionKey key,
+                              PlayerConfigurationConnection connection, String name, AuthAccount account,
+                              long revision, AuthMethod method, UUID premiumId) {
+        if (active(owner) && connection.isConnected()) {
+            preAuthorized.put(key, new PreAuth(connection, name, account, revision, method, premiumId,
+                System.currentTimeMillis() + PREAUTH_MILLIS));
+        }
+    }
+
+    private boolean active(RuntimeRegistrationScope owner) {
+        return owner != null && scope == owner && owner.generation().isActive();
+    }
+
+    private static long revision(AuthAccount account) {
+        return account == null ? 0L : account.credentialRevision();
     }
 
     private PlayerAuthState newState(UUID playerId, String name, InetAddress address, AuthAccount account) {
@@ -1296,7 +1773,30 @@ public final class AuthModule implements PluginModule {
             player.sendMessage(PREFIX + "§7Ya iniciaste sesión.");
             return null;
         }
-        return state;
+        return allowAttempt(player, state) ? state : null;
+    }
+
+    boolean allowAttempt(Player player, PlayerAuthState state) {
+        long now = System.currentTimeMillis();
+        long lock = Math.max(limiter.lockRemainingMillis(state.addressKey, now),
+            limiter.accountLockRemainingMillis(key(state.name), now));
+        if (lock > 0) {
+            player.sendMessage(PREFIX + "§c" + retryMessage(lock));
+            return false;
+        }
+        return true;
+    }
+
+    private static String retryMessage(long millis) {
+        return "Demasiados intentos fallidos. Esperá " + (1 + (millis - 1) / 1000L) + " segundos.";
+    }
+
+    private boolean createAccount(Player player, AuthAccount account) {
+        if (accounts.create(account)) {
+            return true;
+        }
+        player.kick(Component.text("La cuenta cambió. Volvé a entrar.", NamedTextColor.RED));
+        return false;
     }
 
     private boolean requireRegistered(Player player, PlayerAuthState state) {
@@ -1313,8 +1813,11 @@ public final class AuthModule implements PluginModule {
     }
 
     private void async(Player player, PlayerAuthState expected, Runnable task) {
+        async(player, expected, hashExecutor, task);
+    }
+
+    private void async(Player player, PlayerAuthState expected, AuthHashExecutor executor, Runnable task) {
         RuntimeRegistrationScope current = scope;
-        AuthHashExecutor executor = hashExecutor;
         Runnable unavailable = () -> {
             expected.busy = false;
             player.sendMessage(PREFIX + "§cEl servicio de login está ocupado. Intentá de nuevo en unos segundos.");
@@ -1377,15 +1880,20 @@ public final class AuthModule implements PluginModule {
         states.clear();
         preAuthorized.clear();
         originalSpawns.clear();
-        authenticatedNames.clear();
+        connectedNames.clear();
         discordRequests.clear();
         verifier = null;
         hashExecutor = null;
+        registrationExecutor = null;
+        pgpExecutor = null;
+        persistence = null;
+        mainThread = null;
+        lastDiscordPromptByName.clear();
         scope = null;
     }
 
     private static InetAddress addressOf(Player player) {
-        InetSocketAddress address = player.getAddress();
+        InetSocketAddress address = player.getConnection().getClientAddress();
         if (address == null || address.getAddress() == null) {
             return InetAddress.getLoopbackAddress();
         }
@@ -1420,6 +1928,19 @@ public final class AuthModule implements PluginModule {
             .hoverEvent(HoverEvent.showText(Component.text(hover)));
     }
 
-    private record PreAuth(AuthMethod method, UUID premiumId, boolean enablePremium, long expiresAt) {
+    // Paper exposes the same raw remote socket in configuration and play, including the TCP source port.
+    private record ConnectionKey(UUID playerId, SocketAddress remote, InetAddress address) {
+    }
+
+    private record OriginalSpawn(PlayerConfigurationConnection connection, Location location, long expiresAt) {
+    }
+
+    private record PreAuth(PlayerConfigurationConnection connection, String name, AuthAccount account, long revision,
+                   AuthMethod method, UUID premiumId, long expiresAt) {
+        boolean valid(String currentName, AuthAccount currentAccount, long now) {
+            return connection.isConnected() && now <= expiresAt && name.equals(currentName)
+                && account == currentAccount && revision == AuthModule.revision(currentAccount)
+                && (currentAccount == null || !currentAccount.requireTwoFactors());
+        }
     }
 }

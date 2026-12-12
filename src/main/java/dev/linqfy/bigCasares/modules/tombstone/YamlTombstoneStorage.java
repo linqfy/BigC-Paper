@@ -90,38 +90,46 @@ public final class YamlTombstoneStorage implements TombstoneStorage {
     }
 
     private void save(Collection<TombstoneRecord> records, boolean burialOperation) {
+        writePrepared(serializeSave(records, burialOperation));
+    }
+
+    PreparedSave serializeSave(Collection<TombstoneRecord> records, boolean burialOperation) {
         boolean newBurialCustody = records.stream().anyMatch(TombstoneRecord::holdsBurialCustody);
         boolean durable = burialOperation || storedBurialCustody || newBurialCustody;
-        try {
-            Files.createDirectories(file.getParent());
-            YamlConfiguration yaml = new YamlConfiguration();
-            for (TombstoneRecord record : records) {
-                String path = "tombstones." + record.id();
-                yaml.set(path + ".owner-id", record.ownerId().toString());
-                yaml.set(path + ".owner-name", record.ownerName());
-                yaml.set(path + ".world-id", record.worldId().toString());
-                yaml.set(path + ".x", record.x());
-                yaml.set(path + ".y", record.y());
-                yaml.set(path + ".z", record.z());
-                yaml.set(path + ".yaw", record.yaw());
-                yaml.set(path + ".expires-at", record.expiresAt().toString());
-                if (record.awaitingBurial()) yaml.set(path + ".awaiting-burial", true);
-                if (record.verifiedBurial()) yaml.set(path + ".verified-burial", true);
-                for (Map.Entry<Integer, ItemStack> item : encodeItems(record.items()).entrySet()) {
-                    yaml.set(path + ".items-by-slot." + item.getKey(), item.getValue());
-                }
+        YamlConfiguration yaml = new YamlConfiguration();
+        for (TombstoneRecord record : records) {
+            String path = "tombstones." + record.id();
+            yaml.set(path + ".owner-id", record.ownerId().toString());
+            yaml.set(path + ".owner-name", record.ownerName());
+            yaml.set(path + ".world-id", record.worldId().toString());
+            yaml.set(path + ".x", record.x());
+            yaml.set(path + ".y", record.y());
+            yaml.set(path + ".z", record.z());
+            yaml.set(path + ".yaw", record.yaw());
+            yaml.set(path + ".expires-at", record.expiresAt().toString());
+            if (record.awaitingBurial()) yaml.set(path + ".awaiting-burial", true);
+            if (record.verifiedBurial()) yaml.set(path + ".verified-burial", true);
+            for (Map.Entry<Integer, ItemStack> item : encodeItems(record.items()).entrySet()) {
+                yaml.set(path + ".items-by-slot." + item.getKey(), item.getValue());
             }
+        }
+        return new PreparedSave(yaml.saveToString(), durable, newBurialCustody);
+    }
+
+    void writePrepared(PreparedSave prepared) {
+        try {
+            Path directory = file.toAbsolutePath().getParent();
+            Files.createDirectories(directory);
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-            yaml.save(temporary.toFile());
-            if (durable) PlayerDataCheckpoint.forceFile(temporary);
+            Files.writeString(temporary, prepared.content());
+            if (prepared.durable()) PlayerDataCheckpoint.forceFile(temporary);
             try {
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (IOException unsupportedAtomicMove) {
-                if (durable) throw unsupportedAtomicMove;
+                if (prepared.durable()) throw unsupportedAtomicMove;
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             }
-            if (durable) {
-                Path directory = file.toAbsolutePath().getParent();
+            if (prepared.durable()) {
                 PlayerDataCheckpoint.forceDirectory(directory);
                 if (!directoryAncestryForced) {
                     for (Path parent = directory.getParent(); parent != null; parent = parent.getParent()) {
@@ -130,10 +138,13 @@ public final class YamlTombstoneStorage implements TombstoneStorage {
                     directoryAncestryForced = true;
                 }
             }
-            storedBurialCustody = newBurialCustody;
+            storedBurialCustody = prepared.newBurialCustody();
         } catch (IOException exception) {
             throw new IllegalStateException("Could not save tombstones", exception);
         }
+    }
+
+    record PreparedSave(String content, boolean durable, boolean newBurialCustody) {
     }
 
     static Map<Integer, ItemStack> encodeItems(List<ItemStack> items) {

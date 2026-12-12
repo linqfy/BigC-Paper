@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.casino.bar;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.casino.Attraction;
 import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.Installation;
@@ -85,7 +86,7 @@ public final class CasinoBar extends Attraction {
             player.sendMessage("§6[Barman] §cSin plata no hay trago, campeón.");
             return;
         }
-        player.getInventory().addItem(drinks.create(type)).values()
+        InventoryCore.addItem(player, drinks.create(type)).values()
             .forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
         player.sendMessage("§6[Barman] §fAhí tenés tu " + type.displayName() + "§f. Salud.");
         context.sound(player.getLocation(), Sound.BLOCK_GLASS_PLACE, 0.8f, 1.4f);

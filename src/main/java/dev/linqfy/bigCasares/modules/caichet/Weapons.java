@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
@@ -20,7 +21,7 @@ final class Weapons {
     static ItemStack bestOf(Player player) {
         ItemStack best = null;
         double bestDamage = 1.0; // el puño
-        for (ItemStack item : player.getInventory().getContents()) {
+        for (ItemStack item : InventoryCore.snapshot(player)) {
             double damage = damage(item);
             if (damage > bestDamage) {
                 bestDamage = damage;

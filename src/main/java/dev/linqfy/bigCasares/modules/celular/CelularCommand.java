@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.celular;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -38,7 +39,7 @@ final class CelularCommand implements TabExecutor {
             sender.sendMessage("§cDesde la consola tenés que poner el jugador: /" + label + " give <jugador>");
             return true;
         }
-        target.getInventory().addItem(items.create())
+        InventoryCore.addItem(target, items.create())
             .values().forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
         sender.sendMessage("§aLe di un celular a " + target.getName() + ".");
         return true;

@@ -4,11 +4,24 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class RemoteCommandPolicyTest {
+
+    @Test
+    void remoteDispatchAllowsOnlyTheBuiltInDiagnosticCommands() {
+        RemoteCommandPolicy policy = new RemoteCommandPolicy(Duration.ofSeconds(30));
+        assertEquals(Optional.of("minecraft:list"), policy.allowedCommand(" /LIST "));
+        assertTrue(policy.allowedCommand("list argument").isEmpty());
+        assertTrue(policy.allowedCommand("thirdparty:list").isEmpty());
+        assertTrue(policy.allowedCommand("bigcasares:auth admin forzar Steve").isEmpty());
+        assertTrue(policy.allowedCommand("ah revisar").isEmpty());
+        assertTrue(policy.allowedCommand("invhistory").isEmpty());
+    }
 
     @Test
     void ordinaryCommandsExecuteWithoutConfirmation() {

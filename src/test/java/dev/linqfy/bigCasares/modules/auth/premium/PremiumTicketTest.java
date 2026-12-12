@@ -23,11 +23,10 @@ final class PremiumTicketTest {
 
         assertTrue(encoded.length < 5120, "fits in a cookie");
         assertEquals(Optional.of(ticket), PremiumTicket.decode(encoded, KEY));
-        assertTrue(ticket.validFor("NOTCH", ADDRESS, 30_000L, true));
-        assertFalse(ticket.validFor("Notch", ADDRESS, 61_001L, true));
-        assertFalse(ticket.validFor("Notch", new byte[16], 30_000L, true));
-        assertTrue(ticket.validFor("Notch", new byte[16], 30_000L, false));
-        assertFalse(ticket.validFor("Jeb_", ADDRESS, 30_000L, true));
+        assertTrue(ticket.validFor("NOTCH", ADDRESS, 30_000L));
+        assertFalse(ticket.validFor("Notch", ADDRESS, 61_001L));
+        assertFalse(ticket.validFor("Notch", new byte[16], 30_000L));
+        assertFalse(ticket.validFor("Jeb_", ADDRESS, 30_000L));
     }
 
     @Test

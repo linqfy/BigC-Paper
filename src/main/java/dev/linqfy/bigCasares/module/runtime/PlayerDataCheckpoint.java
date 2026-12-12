@@ -13,12 +13,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.GZIPInputStream;
 
 /** Confirms a freshly written player-data receipt even when Bukkit reports save errors only in the log. */
 public final class PlayerDataCheckpoint {
     private static final int MAX_PLAYER_DATA = 64 * 1024 * 1024;
+    private static final int RECEIPT_READ_SIZE = 8192;
+
+    public record PendingSave(Path worldFolder, UUID playerId, String key, String receipt) {
+        public PendingSave {
+            Objects.requireNonNull(worldFolder, "worldFolder");
+            Objects.requireNonNull(playerId, "playerId");
+            Objects.requireNonNull(key, "key");
+            Objects.requireNonNull(receipt, "receipt");
+        }
+    }
 
     private PlayerDataCheckpoint() {
     }
@@ -27,6 +39,48 @@ public final class PlayerDataCheckpoint {
         player.getPersistentDataContainer().set(key, PersistentDataType.STRING, receipt);
         player.saveData();
         confirm(player, key, receipt);
+    }
+
+    /** Writes the receipt into player PDC and triggers Bukkit's save without blocking on disk verification/fsync. */
+    public static PendingSave prepareSave(Player player, NamespacedKey key, String receipt) {
+        player.getPersistentDataContainer().set(key, PersistentDataType.STRING, receipt);
+        player.saveData();
+        return new PendingSave(worldFolder(player), player.getUniqueId(), key.toString(), receipt);
+    }
+
+    public static CompletableFuture<Void> saveAsync(Player player, NamespacedKey key, String receipt,
+                                                      AsyncPersistence persistence) {
+        try {
+            PendingSave pending = prepareSave(player, key, receipt);
+            return confirmAsync(pending, persistence);
+        } catch (RuntimeException failure) {
+            return CompletableFuture.failedFuture(failure);
+        }
+    }
+
+    public static CompletableFuture<Void> confirmAsync(PendingSave pending, AsyncPersistence persistence) {
+        Objects.requireNonNull(pending, "pending");
+        Objects.requireNonNull(persistence, "persistence");
+        return persistence.run(pending.playerId(), () ->
+            verifyAndForce(playerFile(pending.worldFolder(), pending.playerId()), pending.key(), pending.receipt()));
+    }
+
+    public static CompletableFuture<Void> confirmAsync(Player player, NamespacedKey key, String receipt,
+                                                         AsyncPersistence persistence) {
+        Objects.requireNonNull(persistence, "persistence");
+        Path folder = worldFolder(player);
+        UUID playerId = player.getUniqueId();
+        String keyName = key.toString();
+        return persistence.run(playerId, () -> verifyAndForce(playerFile(folder, playerId), keyName, receipt));
+    }
+
+    public static CompletableFuture<Boolean> containsAsync(Player player, NamespacedKey key, String receipt,
+                                                           AsyncPersistence persistence) {
+        Objects.requireNonNull(persistence, "persistence");
+        Path folder = worldFolder(player);
+        UUID playerId = player.getUniqueId();
+        String keyName = key.toString();
+        return persistence.submit(playerId, () -> contains(playerFile(folder, playerId), keyName, receipt));
     }
 
     public static void confirm(Player player, NamespacedKey key, String receipt) throws IOException {
@@ -60,8 +114,12 @@ public final class PlayerDataCheckpoint {
         forceDirectory(path.getParent());
     }
 
+    private static Path worldFolder(Player player) {
+        return player.getServer().getWorlds().getFirst().getWorldFolder().toPath();
+    }
+
     private static Path playerFile(Player player) throws IOException {
-        return playerFile(player.getServer().getWorlds().getFirst().getWorldFolder().toPath(), player.getUniqueId());
+        return playerFile(worldFolder(player), player.getUniqueId());
     }
 
     static Path playerFile(Path worldFolder, UUID player) throws IOException {
@@ -86,17 +144,30 @@ public final class PlayerDataCheckpoint {
         }
         byte[] pattern = encoded.toByteArray();
         try (InputStream input = new GZIPInputStream(Files.newInputStream(path))) {
-            byte[] data = input.readNBytes(MAX_PLAYER_DATA + 1);
-            if (data.length > MAX_PLAYER_DATA) {
-                throw new IOException("Player data exceeds the receipt verification limit");
+            byte[] buffer = new byte[RECEIPT_READ_SIZE + pattern.length - 1];
+            int carried = 0;
+            int total = 0;
+            boolean found = false;
+            int read;
+            while ((read = input.read(buffer, carried, RECEIPT_READ_SIZE)) != -1) {
+                total += read;
+                if (total > MAX_PLAYER_DATA) {
+                    throw new IOException("Player data exceeds the receipt verification limit");
+                }
+                int length = carried + read;
+                found = found || findSequence(buffer, length, pattern);
+                if (!found) {
+                    carried = Math.min(length, pattern.length - 1);
+                    System.arraycopy(buffer, length - carried, buffer, 0, carried);
+                }
             }
-            return findSequence(data, pattern);
+            return found;
         }
     }
 
-    private static boolean findSequence(byte[] data, byte[] pattern) {
-        for (int index = 0; index <= data.length - pattern.length; index++) {
-            if (java.util.Arrays.equals(data, index, index + pattern.length, pattern, 0, pattern.length)) {
+    private static boolean findSequence(byte[] data, int length, byte[] pattern) {
+        for (int index = 0; index <= length - pattern.length; index++) {
+            if (data[index] == pattern[0] && java.util.Arrays.equals(data, index, index + pattern.length, pattern, 0, pattern.length)) {
                 return true;
             }
         }

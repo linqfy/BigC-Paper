@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.copperapple;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.items.CustomItem;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.missions.MissionCommand;
 import dev.linqfy.bigCasares.modules.missions.MissionHudView;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
@@ -261,7 +262,7 @@ public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
 
     private void giveItem(CommandSender sender, Player target, CustomItem item, int amount) {
         ItemStack stack = item.createItemStack(amount);
-        var leftovers = target.getInventory().addItem(stack);
+        var leftovers = InventoryCore.addItem(target, stack);
 
         leftovers.values().forEach(leftover ->
             target.getWorld().dropItemNaturally(target.getLocation(), leftover)

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.specialitems;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Material;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -33,15 +34,16 @@ public final class NukeShotListener implements Listener {
             || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
             return;
         }
-        ItemStack held = event.getPlayer().getInventory().getItemInMainHand();
+        ItemStack held = InventoryCore.mainHand(event.getPlayer());
         if (!item.matches(held)) {
             return;
         }
         event.setCancelled(true);
         if (held.getAmount() <= 1) {
-            event.getPlayer().getInventory().setItemInMainHand(new ItemStack(Material.AIR));
+            InventoryCore.setItemInMainHand(event.getPlayer(), new ItemStack(Material.AIR));
         } else {
             held.setAmount(held.getAmount() - 1);
+            InventoryCore.setItemInMainHand(event.getPlayer(), held);
         }
         runtime.start(event.getPlayer());
     }

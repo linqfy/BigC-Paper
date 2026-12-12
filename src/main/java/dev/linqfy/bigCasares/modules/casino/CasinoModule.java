@@ -3,10 +3,12 @@ package dev.linqfy.bigCasares.modules.casino;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.RegisteredServiceProvider;
+import org.bukkit.plugin.ServicePriority;
 
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
@@ -60,15 +62,23 @@ public final class CasinoModule implements PluginModule {
             return;
         }
         CasinoSettings settings = CasinoSettings.load(plugin.getConfig());
-        CasinoRuntime created = new CasinoRuntime(plugin, settings, new VaultCasinoBank(plugin.getServer(), economy));
+        CasinoRuntime created = new CasinoRuntime(plugin, settings,
+            new VaultCasinoBank(plugin.getServer(), economy), scope);
         created.loans().creditRating(creditRating);
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        var services = plugin.getServer().getServicesManager();
+        java.util.Map.of("casino-pit-custody", created.inventoryCustody(), "casino-pawn-custody", created.pawn().custody())
+            .forEach((id, custody) -> {
+            registrations.ownCleanup(id, () -> services.unregister(InventoryCustody.class, custody));
+            services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
+        });
         registrations.ownCleanup("casino-runtime", created::stop);
-        registrations.registerListener("casino-listener", new CasinoListener(created));
+        registrations.registerListener("casino-listener", new CasinoListener(created, registrations));
         CasinoCommand handler = new CasinoCommand(created);
         registrations.bindCommand("casino-command", command, handler, handler);
         created.start();
         registrations.scheduleRepeating("casino-tick", created::tick, 1L, 1L);
+        registrations.scheduleRepeating("casino-payout-retry", created::retryPayouts, 100L, 100L);
         runtime = created;
     }
 

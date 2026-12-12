@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -136,7 +137,7 @@ final class CaiChetCommand implements CommandExecutor, TabCompleter {
             }
         }
         base.setAmount(amount);
-        player.getInventory().addItem(base).values()
+        InventoryCore.addItem(player, base).values()
             .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
     }
 

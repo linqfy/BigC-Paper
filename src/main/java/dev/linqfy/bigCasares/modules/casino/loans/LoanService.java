@@ -15,16 +15,18 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.ToDoubleFunction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Loans plus the chests each debtor has opened lately, which is what the collector goes after. */
+/** Loan records and payout review state. Legacy chest references are preserved on disk. */
 public final class LoanService {
 
     private static final int REMEMBERED_CHESTS = 24;
@@ -32,6 +34,7 @@ public final class LoanService {
     private final CasinoSettings.Loans settings;
     private final CasinoBank bank;
     private final LoanBook book;
+    private final Set<UUID> pendingPayouts = new LinkedHashSet<>();
     private final File file;
     private final Logger logger;
     private final LongSupplier clock;
@@ -75,30 +78,64 @@ public final class LoanService {
     }
 
     public Optional<Loan> loan(UUID player) {
-        return book.loan(player);
+        return payoutPending(player) ? Optional.empty() : book.loan(player);
     }
 
     public List<Loan> loans() {
-        return List.copyOf(book.loans());
+        return book.loans().stream().filter(loan -> !payoutPending(loan.debtor())).toList();
     }
 
     public long balance(UUID player) {
-        return book.balance(player, clock.getAsLong());
+        return payoutPending(player) ? 0L : book.balance(player, clock.getAsLong());
     }
 
     public boolean overdue(UUID player) {
-        return book.overdue(player, clock.getAsLong());
+        return !payoutPending(player) && book.overdue(player, clock.getAsLong());
     }
 
-    /** Pays out the principal. Fails when the player already owes money. */
+    /** Persists a payout intent before calling the economy provider, whose deposit has no receipt ID. */
     public Loan take(UUID player, LoanOffer offer) {
+        if (payoutPending(player)) {
+            throw new IllegalStateException("Tu préstamo quedó pendiente de revisión.");
+        }
         Loan loan = book.take(player, offer, clock.getAsLong());
-        if (!bank.deposit(player, offer.principal())) {
-            book.pay(player, Long.MAX_VALUE, clock.getAsLong());
+        pendingPayouts.add(player);
+        boolean paid;
+        try {
+            saveRequired();
+            paid = bank.deposit(player, offer.principal());
+            resolvePayout(player, paid);
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "[Casino] Loan payout needs review for " + player, failure);
+            throw new IllegalStateException("Tu préstamo quedó pendiente de revisión.", failure);
+        }
+        if (!paid) {
             throw new IllegalStateException("El banco no pudo acreditar el préstamo");
         }
-        save();
         return loan;
+    }
+
+    public boolean payoutPending(UUID player) {
+        return pendingPayouts.contains(player);
+    }
+
+    /** Records the outcome already established in the provider's records. */
+    public boolean resolvePayout(UUID player, boolean paid) {
+        if (!pendingPayouts.remove(player)) {
+            return false;
+        }
+        Loan loan = book.loan(player).orElseThrow();
+        if (!paid) {
+            book.remove(player);
+        }
+        try {
+            saveRequired();
+            return true;
+        } catch (RuntimeException failure) {
+            pendingPayouts.add(player);
+            book.restore(loan);
+            throw failure;
+        }
     }
 
     /** Takes up to {@code amount} from the player's balance. Returns what was paid. */
@@ -115,12 +152,18 @@ public final class LoanService {
 
     /** Credits value seized by the collector. */
     public long credit(UUID player, long amount) {
+        if (payoutPending(player)) {
+            return 0L;
+        }
         long used = book.pay(player, amount, clock.getAsLong());
         save();
         return used;
     }
 
     public long surcharge(UUID player) {
+        if (payoutPending(player)) {
+            return 0L;
+        }
         long amount = book.surcharge(player, settings.punchSurcharge());
         save();
         return amount;
@@ -142,6 +185,14 @@ public final class LoanService {
     }
 
     public void save() {
+        try {
+            saveRequired();
+        } catch (IllegalStateException failure) {
+            logger.log(Level.SEVERE, "[Casino] Could not save loans", failure);
+        }
+    }
+
+    private void saveRequired() {
         YamlConfiguration yaml = new YamlConfiguration();
         for (Loan loan : book.loans()) {
             String path = "loans." + loan.debtor();
@@ -151,6 +202,9 @@ public final class LoanService {
             yaml.set(path + ".surcharges", loan.surcharges());
             yaml.set(path + ".taken-at", loan.takenAtMillis());
             yaml.set(path + ".due-at", loan.dueAtMillis());
+            if (payoutPending(loan.debtor())) {
+                yaml.set(path + ".payout-pending", true);
+            }
         }
         for (Map.Entry<UUID, Deque<ChestRef>> entry : chests.entrySet()) {
             List<String> refs = new ArrayList<>();
@@ -160,9 +214,9 @@ public final class LoanService {
             yaml.set("chests." + entry.getKey(), refs);
         }
         try {
-            CasinoFiles.atomicSave(yaml, file);
+            CasinoFiles.durableSave(yaml, file);
         } catch (IOException failure) {
-            logger.log(Level.SEVERE, "[Casino] Could not save loans", failure);
+            throw new IllegalStateException("Could not save loans", failure);
         }
     }
 
@@ -176,9 +230,14 @@ public final class LoanService {
             for (String id : loans.getKeys(false)) {
                 ConfigurationSection entry = loans.getConfigurationSection(id);
                 try {
-                    book.restore(new Loan(UUID.fromString(id), entry.getLong("principal"), entry.getLong("owed"),
+                    UUID debtor = UUID.fromString(id);
+                    book.restore(new Loan(debtor, entry.getLong("principal"), entry.getLong("owed"),
                         entry.getLong("paid"), entry.getLong("surcharges"), entry.getLong("taken-at"),
                         entry.getLong("due-at")));
+                    if (entry.getBoolean("payout-pending")) {
+                        pendingPayouts.add(debtor);
+                        logger.warning("[Casino] Loan payout needs review for " + debtor);
+                    }
                 } catch (RuntimeException invalid) {
                     logger.warning("[Casino] Ignoring invalid loan " + id);
                 }

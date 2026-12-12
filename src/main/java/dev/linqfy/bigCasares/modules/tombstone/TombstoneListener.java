@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.modules.tombstone;
 
+import dev.linqfy.bigCasares.modules.auth.AuthSensitiveItems;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -14,7 +16,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 
 import java.util.HashSet;
 import java.util.List;
@@ -49,7 +50,20 @@ public final class TombstoneListener implements Listener {
         if (!deathCaptureEligibility.test(player.getUniqueId())) {
             return;
         }
-        List<ItemStack> layout = snapshot(player);
+        ItemStack[] contents = InventoryCore.snapshot(player);
+        for (int slot = 0; slot < contents.length; slot++) {
+            if (AuthSensitiveItems.isQrMap(contents[slot])) {
+                contents[slot] = null;
+                InventoryCore.setItem(player, slot, null);
+            }
+        }
+        ItemStack cursor = InventoryCore.cursor(player);
+        if (AuthSensitiveItems.isQrMap(cursor)) {
+            InventoryCore.setCursor(player, null);
+            cursor = null;
+        }
+        event.getDrops().removeIf(AuthSensitiveItems::isQrMap);
+        List<ItemStack> layout = TombstoneItemLayout.snapshot(contents, cursor);
         // The drops are what this death really loses once every other listener ran (vanishing curse, items other
         // modules keep or destroy). With keepInventory nothing drops, so the inventory minus the kept items counts.
         List<ItemStack> items = event.getKeepInventory()
@@ -71,7 +85,7 @@ public final class TombstoneListener implements Listener {
         }
         TombstoneItemLayout.finishDrops(event.getDrops(), event.getKeepInventory(), items, ItemStack::isSimilar);
         event.setKeepInventory(false);
-        takeStoredItems(player, layout, items);
+        takeStoredItems(player, contents.length, layout, items);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -95,6 +109,12 @@ public final class TombstoneListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onSelectionClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof TombstoneInventoryHolder grave) {
+            if (!(event.getWhoClicked() instanceof Player player) || !runtime.mayTake(grave.tombstoneId(), player)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
         if (!(event.getView().getTopInventory().getHolder() instanceof TombstoneSelectionHolder holder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -112,7 +132,9 @@ public final class TombstoneListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onSelectionDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof TombstoneSelectionHolder) {
+        if (event.getView().getTopInventory().getHolder() instanceof TombstoneSelectionHolder
+            || event.getView().getTopInventory().getHolder() instanceof TombstoneInventoryHolder grave
+                && (!(event.getWhoClicked() instanceof Player player) || !runtime.mayTake(grave.tombstoneId(), player))) {
             event.setCancelled(true);
         }
     }
@@ -134,27 +156,20 @@ public final class TombstoneListener implements Listener {
         }
     }
 
-    private List<ItemStack> snapshot(Player player) {
-        return TombstoneItemLayout.snapshot(
-            player.getInventory().getStorageContents(),
-            player.getInventory().getArmorContents(),
-            player.getInventory().getItemInOffHand(),
-            player.getItemOnCursor()
-        );
-    }
-
     /**
      * Takes out of the inventory exactly what went into the tombstone. Whatever is left is handled by vanilla:
      * items kept by other listeners stay, the rest is cleared because keepInventory is now off.
      */
-    private static void takeStoredItems(Player player, List<ItemStack> layout, List<ItemStack> stored) {
+    private static void takeStoredItems(Player player, int inventorySize, List<ItemStack> layout, List<ItemStack> stored) {
         List<ItemStack> remaining = TombstoneItemLayout.remainder(layout, stored);
-        PlayerInventory inventory = player.getInventory();
-        for (int slot = 0; slot < TombstoneItemLayout.CURSOR_SLOT; slot++) {
-            if (layout.get(slot) != null) inventory.setItem(slot, remaining.get(slot));
+        for (int slot = 0; slot < inventorySize; slot++) {
+            int storedSlot = TombstoneItemLayout.storedSlot(slot);
+            if (layout.get(storedSlot) != null) {
+                InventoryCore.setItem(player, slot, remaining.get(storedSlot));
+            }
         }
         if (layout.get(TombstoneItemLayout.CURSOR_SLOT) != null) {
-            player.setItemOnCursor(remaining.get(TombstoneItemLayout.CURSOR_SLOT));
+            InventoryCore.setCursor(player, remaining.get(TombstoneItemLayout.CURSOR_SLOT));
         }
     }
 }

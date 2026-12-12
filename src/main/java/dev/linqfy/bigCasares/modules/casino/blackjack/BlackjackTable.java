@@ -138,6 +138,10 @@ public final class BlackjackTable extends CardTable {
     }
 
     private void addChip(int seat, Player player, long chip) {
+        if (seatIndex(player) != seat || !isRidingSeat(player, seat)) {
+            player.closeInventory();
+            return;
+        }
         if (phase != Phase.IDLE && phase != Phase.BETTING) {
             player.sendMessage("§cLa mano ya empezó, esperá la próxima.");
             return;
@@ -160,6 +164,9 @@ public final class BlackjackTable extends CardTable {
     }
 
     private void withdraw(int seat, Player player) {
+        if (seatIndex(player) != seat || !isRidingSeat(player, seat)) {
+            return;
+        }
         if (phase != Phase.IDLE && phase != Phase.BETTING) {
             return;
         }

@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.blocks.CustomBlockService;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.sift.SculkflowerCrop.Floor;
 import dev.linqfy.bigCasares.modules.sift.SculkflowerCrop.Soil;
 import org.bukkit.Bukkit;
@@ -37,6 +38,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -260,7 +262,7 @@ final class SiftSculkflowers implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         ItemStack held = event.getItem();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || held == null) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || held == null || event.getHand() == null) {
             return;
         }
         Optional<NamespacedId> id = ContentItemFactory.idOf(held);
@@ -274,17 +276,17 @@ final class SiftSculkflowers implements Listener {
         }
         if (held.getType() == Material.BONE_MEAL && registered(clicked) && isCrop(clicked)) {
             event.setCancelled(true);
-            boneMeal(event.getPlayer(), clicked, held);
+            boneMeal(event.getPlayer(), clicked, event.getHand());
         }
     }
 
-    private void boneMeal(Player player, Block crop, ItemStack bonemeal) {
+    private void boneMeal(Player player, Block crop, EquipmentSlot hand) {
         int age = ((Ageable) crop.getBlockData()).getAge();
         if (!grow(crop, SculkflowerCrop.ageAfterBoneMeal(age))) {
             return;
         }
         if (player.getGameMode() != GameMode.CREATIVE) {
-            bonemeal.subtract(1);
+            InventoryCore.editItem(player, hand, stack -> stack.subtract(1));
         }
         crop.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, crop.getLocation().add(0.5, 0.4, 0.5), 15, 0.25, 0.2, 0.25);
     }

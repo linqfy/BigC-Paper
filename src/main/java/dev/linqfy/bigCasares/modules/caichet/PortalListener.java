@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
@@ -113,7 +114,7 @@ public final class PortalListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        if (player.isSneaking() && player.getInventory().getItemInMainHand().getType().isBlock()) {
+        if (player.isSneaking() && InventoryCore.mainHand(player).getType().isBlock()) {
             return;
         }
         event.setCancelled(true);

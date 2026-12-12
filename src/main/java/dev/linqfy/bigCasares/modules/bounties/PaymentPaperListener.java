@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.bounties;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -61,11 +62,12 @@ public final class PaymentPaperListener implements Listener {
     }
 
     private void consumeMainHandPaper(Player player, ItemStack paper) {
-        if (paper.getAmount() <= 1) {
-            player.getInventory().setItemInMainHand(null);
-        } else {
-            paper.setAmount(paper.getAmount() - 1);
+        ItemStack remaining = null;
+        if (paper.getAmount() > 1) {
+            remaining = paper.clone();
+            remaining.setAmount(paper.getAmount() - 1);
         }
+        InventoryCore.setItemInMainHand(player, remaining);
     }
 
     private boolean isRightClick(Action action) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -22,7 +23,7 @@ final class DonPollosRouletteDelivery {
             ItemStack stack = template.clone();
             stack.setAmount(Math.min(max, remaining));
             remaining -= stack.getAmount();
-            player.getInventory().addItem(stack).values()
+            InventoryCore.addItem(player, stack).values()
                 .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
         }
         inventoryLimiter.accept(player);

@@ -101,14 +101,34 @@ class RuntimeRegistrationScopeTest {
 
     @Test
     void retiresGenerationBeforeCleanupStarts() {
-        RuntimeGeneration generation = new RuntimeGeneration(7);
-        RuntimeRegistrationScope scope = new RuntimeRegistrationScope(generation, "missions");
+        RuntimeRegistrationScope scope = new RuntimeRegistrationScope();
+        RuntimeGeneration generation = scope.generation();
         List<Boolean> activeDuringCleanup = new ArrayList<>();
         scope.register("listener", () -> activeDuringCleanup.add(generation.isActive()));
 
         scope.close();
 
         assertEquals(List.of(false), activeDuringCleanup);
+    }
+
+    @Test
+    void closingOneScopeStopsItsCallbacksWithoutRetiringTheSharedGeneration() {
+        RuntimeGeneration generation = new RuntimeGeneration(7);
+        RuntimeRegistrationScope dimension = new RuntimeRegistrationScope(generation, "dimension");
+        RuntimeRegistrationScope missions = new RuntimeRegistrationScope(generation, "missions");
+        List<String> callbacks = new ArrayList<>();
+        Runnable dimensionTick = dimension.guard(() -> callbacks.add("dimension"));
+        Runnable missionTick = missions.guard(() -> callbacks.add("missions"));
+        dimension.register("cleanup", dimensionTick::run);
+
+        dimensionTick.run();
+        dimension.close();
+        dimensionTick.run();
+        missionTick.run();
+        generation.retire();
+        missionTick.run();
+
+        assertEquals(List.of("dimension", "missions"), callbacks);
     }
 
     @Test

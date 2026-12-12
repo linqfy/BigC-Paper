@@ -16,6 +16,18 @@ commands:
     description: BigCasares management command
     usage: /<command> give <item_id> [player] [amount]
     aliases: [ bc ]
+  moderacion:
+    description: Herramientas de moderacion (control, invisibilidad, inventarios y dupes de Paper)
+    usage: /<command> <control|invisible|inventarios|dupes>
+  jefes:
+    description: Spawn y administracion de jefes y criaturas
+    usage: /<command> <abismo|donpollo|mutango|caichet|jeremy|esquizo|piraña>
+  ambiente:
+    description: Eventos ambientales (airdrop, lluvia acida, luna de sangre, fin y temporizador)
+    usage: /<command> <airdrop|lluviaacida|lunadesangre|fin|temporizador>
+  contenido:
+    description: Entrega de items, modelos, resource packs y escalado de mobs
+    usage: /<command> <items|celular|planeador|pack|mobs>
   shop:
     description: Open the BigCasares shop
     usage: /<command>
@@ -29,6 +41,10 @@ commands:
   tumba:
     description: Manage your tombstone
     usage: /<command> abrir
+  invhistory:
+    description: List, preview, and restore player inventory snapshots
+    usage: /<command> <list|preview|restore> <player> [date|snapshot-id]
+    permission: bigcasares.inventoryhistory.admin
   misiones:
     description: View your missions
     usage: /<command>
@@ -228,6 +244,9 @@ commands:
     permission: bigcasares.duperestore.admin
 
 permissions:
+  bigcasares.inventoryhistory.admin:
+    description: View and restore player inventory snapshots
+    default: op
   bigcasares.mutango.admin:
     description: Manage Mutango Boss (spawn, phases, ruins, shrine and rewards)
     default: op
@@ -264,6 +283,7 @@ permissions:
       bigcasares.missions.admin: true
       bigcasares.shop.open: true
       bigcasares.shop.reload: true
+      bigcasares.shop.admin: true
       bigcasares.pack.reload: true
       bigcasares.pack.info: true
       bigcasares.pack.send: true
@@ -316,7 +336,6 @@ permissions:
       bigcasares.dimension.leave: true
       bigcasares.worldpacks.admin: true
       bigcasares.content.admin: true
-      bigcasares.auth.admin: true
       bigcasares.piranhas.admin: true
       bigcasares.brainrot67.admin: true
 
@@ -369,12 +388,20 @@ permissions:
     description: Manage player missions
     default: op
 
+  bigcasares.tombstone.admin:
+    description: Open other players' tombstones
+    default: op
+
   bigcasares.shop.open:
     description: Open the server shop
     default: true
 
   bigcasares.shop.reload:
     description: Reload BigCasares configs
+    default: op
+
+  bigcasares.shop.admin:
+    description: Review and resolve interrupted shop transactions
     default: op
 
   bigcasares.pack.reload:

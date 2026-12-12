@@ -1,13 +1,14 @@
 package dev.linqfy.bigCasares.modules.casino;
 
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
+import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkType;
+import dev.linqfy.bigCasares.modules.casino.pit.FightPit;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoMenu;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.block.Container;
-import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -20,7 +21,6 @@ import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
@@ -30,17 +30,24 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 final class CasinoListener implements Listener {
 
     private final CasinoRuntime runtime;
+    private final BukkitRuntimeRegistrations registrations;
+    private final Set<UUID> restoreAfterDeath = new HashSet<>();
 
-    CasinoListener(CasinoRuntime runtime) {
+    CasinoListener(CasinoRuntime runtime, BukkitRuntimeRegistrations registrations) {
         this.runtime = runtime;
+        this.registrations = registrations;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -128,24 +135,56 @@ final class CasinoListener implements Listener {
     @EventHandler
     void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        for (Attraction attraction : runtime.attractions()) {
-            attraction.onQuit(player);
+        try {
+            for (Attraction attraction : runtime.attractions()) {
+                attraction.onQuit(player);
+            }
+        } finally {
+            runtime.releaseInventoryCustody(player);
         }
+        restoreAfterDeath.remove(player.getUniqueId());
         runtime.drinkEffects().forget(player);
         runtime.loans().save();
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOW)
     void onJoin(PlayerJoinEvent event) {
         runtime.recover(event.getPlayer());
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onAuthReady(AuthReadyEvent event) {
+        runtime.recover(event.player());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        for (Attraction attraction : runtime.attractions()) {
+            if (attraction instanceof FightPit pit && pit.onDeath(player)) {
+                restoreAfterDeath.add(player.getUniqueId());
+                event.getDrops().clear();
+                event.getItemsToKeep().clear();
+                event.setKeepInventory(false);
+                break;
+            }
+        }
         for (ItemStack drop : event.getDrops()) {
             runtime.drinkEffects().restore(drop);
         }
         runtime.drinkEffects().forget(event.getPlayer());
+    }
+
+    @EventHandler
+    void onRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        if (restoreAfterDeath.remove(player.getUniqueId())) {
+            registrations.scheduleDelayed("casino-fight-respawn", () -> {
+                if (player.isOnline() && !player.isDead()) {
+                    runtime.recover(player);
+                }
+            }, 1L);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -196,21 +235,4 @@ final class CasinoListener implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
-    void onOpen(InventoryOpenEvent event) {
-        if (!(event.getPlayer() instanceof Player player) || runtime.loans().loan(player.getUniqueId()).isEmpty()) {
-            return;
-        }
-        var holder = event.getInventory().getHolder();
-        if (holder instanceof Container container) {
-            runtime.loans().rememberChest(player.getUniqueId(), container.getLocation());
-        } else if (holder instanceof DoubleChest chest) {
-            if (chest.getLeftSide() instanceof Container left) {
-                runtime.loans().rememberChest(player.getUniqueId(), left.getLocation());
-            }
-            if (chest.getRightSide() instanceof Container right) {
-                runtime.loans().rememberChest(player.getUniqueId(), right.getLocation());
-            }
-        }
-    }
 }

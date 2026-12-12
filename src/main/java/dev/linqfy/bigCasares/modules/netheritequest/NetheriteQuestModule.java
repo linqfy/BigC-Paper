@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.netheritequest;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
@@ -53,6 +54,10 @@ public final class NetheriteQuestModule implements PluginModule {
             return;
         }
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        AsyncPersistence persistence = registrations.ownCloseable(
+            "netherite-persistence",
+            new AsyncPersistence("bigcasares-netherite-io")
+        );
         NetheriteQuestSettings settings = NetheriteQuestSettings.load(plugin.getConfig());
         NetheriteQuestBook book = new NetheriteQuestBook(settings);
         NetheriteQuestStore store = new NetheriteQuestStore(
@@ -66,7 +71,8 @@ public final class NetheriteQuestModule implements PluginModule {
         NetheriteQuestRuntime created = new NetheriteQuestRuntime(plugin.getServer(), plugin.getLogger(), book,
             store, new BossSoulItem(new NamespacedKey(plugin, "boss_soul")), System::currentTimeMillis,
             new NamespacedKey(plugin, "netherite_armor_receipt"), new NamespacedKey(plugin, "netherite_activation_receipt"),
-            new NamespacedKey(plugin, "netherite_soul_receipt"));
+            new NamespacedKey(plugin, "netherite_soul_receipt"),
+            persistence, AsyncPersistence.mainThread(plugin, scope));
 
         var services = plugin.getServer().getServicesManager();
         InventoryCustody custody = created.custodyProvider();
@@ -79,13 +85,14 @@ public final class NetheriteQuestModule implements PluginModule {
         }
 
         registrations.ownCleanup("netherite-quests-state", () -> {
-            created.save();
+            created.shutdown();
             if (runtime == created) {
                 runtime = null;
             }
         });
         registrations.registerListener("netherite-quests-listener",
             new NetheriteQuestListener(created, settings.blockSmithingArmor(), settings.maxStepBlocks(), registrations));
+        registrations.registerListener("netherite-soulbound-listener", new SoulboundArmorListener());
         registrations.scheduleRepeating("netherite-quests-expiry", () -> {
             created.expireQuests();
             created.retryDeferred();

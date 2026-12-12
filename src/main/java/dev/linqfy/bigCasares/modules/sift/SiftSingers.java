@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import org.bukkit.Bukkit;
@@ -397,14 +398,15 @@ final class SiftSingers implements Listener {
     public void onSpawnEgg(PlayerInteractEvent event) {
         ItemStack item = event.getItem();
         Block clicked = event.getClickedBlock();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || item == null || !inSift(clicked.getWorld())
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || item == null || event.getHand() == null
+            || !inSift(clicked.getWorld())
             || ContentItemFactory.idOf(item).filter(SiftItems.SINGER_SPAWN_EGG::equals).isEmpty()) {
             return;
         }
         event.setCancelled(true);
         Block target = clicked.getRelative(event.getBlockFace());
         if (spawnPermanent(target.getLocation().add(0.5, 0.0, 0.5)) != null && event.getPlayer().getGameMode() != GameMode.CREATIVE) {
-            item.subtract(1);
+            InventoryCore.editItem(event.getPlayer(), event.getHand(), stack -> stack.subtract(1));
         }
     }
 
@@ -417,7 +419,7 @@ final class SiftSingers implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        ItemStack held = player.getInventory().getItem(event.getHand());
+        ItemStack held = InventoryCore.getItem(player, event.getHand());
         if (held.getType() == Material.NAME_TAG) {
             return;
         }
@@ -427,7 +429,7 @@ final class SiftSingers implements Listener {
             return;
         }
         if (player.getGameMode() != GameMode.CREATIVE) {
-            held.subtract(1);
+            InventoryCore.editItem(player, event.getHand(), stack -> stack.subtract(1));
         }
         Location at = player.getLocation();
         singer.event.beginBarter(player.getUniqueId(), new SiftPoint(at.getX(), at.getY(), at.getZ()), singer.env);

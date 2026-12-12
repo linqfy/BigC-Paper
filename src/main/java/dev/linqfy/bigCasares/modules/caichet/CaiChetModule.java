@@ -3,13 +3,16 @@ package dev.linqfy.bigCasares.modules.caichet;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.dimension.datapack.DatapackInstaller;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.ServicePriority;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -117,6 +120,10 @@ public final class CaiChetModule implements PluginModule {
             return;
         }
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
+        var persistence = registrations.ownCloseable(
+            "caichet-persistence",
+            new AsyncPersistence("bigcasares-caichet-io")
+        );
         registrations.ownCleanup(Resource.RUNTIME.id, this::shutdown);
         CaiChetTasks tasks = new CaiChetTasks(registrations);
         CaiChetRuntime.install(plugin, tasks);
@@ -134,7 +141,20 @@ public final class CaiChetModule implements PluginModule {
         registrations.registerListener(Resource.STANDS.id, new StandGuard());
         registrations.registerListener(Resource.NO_SPAWN.id, new NoSpawnPoints());
         registrations.registerListener(Resource.BEDS.id, new ForbiddenBeds());
-        eyePants = registrations.registerListener(Resource.EYE_PANTS.id, new EyePants());
+        eyePants = registrations.registerListener(
+            Resource.EYE_PANTS.id,
+            new EyePants(persistence, AsyncPersistence.mainThread(plugin, scope))
+        );
+        var services = plugin.getServer().getServicesManager();
+        var pantsCustody = eyePants.custodyProvider();
+        services.register(InventoryCustody.class, pantsCustody, plugin, ServicePriority.Normal);
+        try {
+            registrations.ownCleanup("caichet-eye-pants-custody",
+                () -> services.unregister(InventoryCustody.class, pantsCustody));
+        } catch (RuntimeException | Error failure) {
+            services.unregister(InventoryCustody.class, pantsCustody);
+            throw failure;
+        }
         registrations.registerListener(Resource.RECIPE_GUARD.id, new CaiChetRecipeGuard());
         tasks.repeating("eye-pants", eyePants, 20L, EyePants.PERIOD_TICKS);
         tasks.repeating("eye-pants-marks", eyePants::showMarks, 20L, EyePants.MARK_PERIOD_TICKS);
@@ -268,6 +288,9 @@ public final class CaiChetModule implements PluginModule {
         if (pits != null) {
             pits.clear();
         }
+        if (eyePants != null) {
+            eyePants.shutdown();
+        }
         LiquidRiser.reset();
         TeamLookup.clear();
         CaiChetSounds.clear();
@@ -279,6 +302,7 @@ public final class CaiChetModule implements PluginModule {
         dreamProps = null;
         dreamEntities = null;
         eyeBosses = null;
+        eyePants = null;
         hotelLoot = null;
         pits = null;
         CaiChetRuntime.clear();

@@ -25,6 +25,16 @@ public final class RemoteCommandPolicy {
         this.lifetime = lifetime;
     }
 
+    public Optional<String> allowedCommand(String command) {
+        String normalized = normalize(command).toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "list", "minecraft:list" -> Optional.of("minecraft:list");
+            case "tps", "spigot:tps" -> Optional.of("spigot:tps");
+            case "mspt", "paper:mspt" -> Optional.of("paper:mspt");
+            default -> Optional.empty();
+        };
+    }
+
     public boolean requiresConfirmation(String command) {
         String normalized = normalize(command).toLowerCase(Locale.ROOT);
         String root = normalized.split(" ", 2)[0];
