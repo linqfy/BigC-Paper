@@ -71,6 +71,8 @@ modules:
     enabled: true
   dimension-framework:
     enabled: true
+  world-packs:
+    enabled: true
   custom-content:
     enabled: true
   the-sift:
@@ -2718,9 +2720,49 @@ glider:
         power: 0.78
         cooldown: 35
 
+# Worldgen de Stardust Labs (Terralith, Structory, Structory Towers, Nullscape e Incendium).
+# El plugin no incluye los archivos: los descarga de su CDN oficial y verifica el SHA-256, porque
+# su licencia permite usarlos y modificarlos en el servidor pero prohíbe redistribuirlos.
+# Los parches de progresión se aplican solo en la copia instalada en <level>/datapacks.
+world-packs:
+  # false = el operador debe dejar los .zip oficiales en plugins/BigCasares/world-packs/cache/
+  download: true
+  # Quita netherita, elytra, manzanas doradas encantadas, artefactos de Incendium y baja
+  # el equipo de diamante de estructuras comunes a hierro.
+  loot-patch: true
+  # Baja la densidad de las torres de Structory y de las estructuras de Incendium.
+  density-patch: true
+  first-run:
+    # En una temporada nueva, copia los packs a <level>-worldpacks, cambia level-name
+    # en server.properties y reinicia una vez para generar el mundo con los packs.
+    # Solo actúa si nunca entró un jugador. El mundo vanilla original queda intacto.
+    auto-reset-world: true
+  packs:
+    terralith: true
+    structory: true
+    structory-towers: true
+    nullscape: true
+    incendium: true
+    terralith-extra-recipes: true
+    # Terratonic is extracted over Terralith; it adds Tectonic terrain shaping.
+    terratonic: true
+    # Los packs de estructuras con licencia All-Rights-Reserved se instalan sin editar;
+    # el loot guard quita netherita, elytra y manzana dorada encantada al generar cofres.
+    # CliffTree replaces the overworld generator: enabling it turns Terralith/Terratonic off.
+    # Licencia CC-BY-NC-SA: usalo solo en un servidor no comercial.
+    clifftree: false
+    dungeons-and-taverns: true
+    explorify: true
+    grand-capitals: true
+    crazy-chambers: true
+    woodland-mansions: true
+    strongholds: true
+
 # Custom dimensions (see docs/dimensions/README.md). Dimensions, dimension types
 # and biomes are read by Minecraft only at server start: after the datapack is
 # installed or changed, restart the server.
+# El worldgen usa las dimensiones vanilla. Con world-packs.first-run.auto-reset-world apagado,
+# el mundo creado antes de instalar los packs queda vanilla: borralo dejando <level>/datapacks.
 dimension-framework:
   datapack:
     # auto: write <level>/datapacks/<folder>; manual: only write

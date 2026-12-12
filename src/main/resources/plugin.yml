@@ -192,6 +192,10 @@ commands:
     description: Inspect and travel between BigCasares custom dimensions
     usage: /<command> <list|info|tp|leave|locate|phase|pack|export>
     aliases: [ dim ]
+  worldpacks:
+    description: Install, patch and inspect the BigCasares world-generation datapacks
+    usage: /<command> <status|install|list>
+    permission: bigcasares.worldpacks.admin
   netherita:
     description: Misiones de armadura de netherita (estado, activar y almas de boss)
     usage: /<command> [estado|activar <casco|peto|pantalones|botas>|alma <jugador> <boss> [cantidad]|reset <jugador>]
@@ -310,6 +314,7 @@ permissions:
       bigcasares.glider.give: true
       bigcasares.dimension.admin: true
       bigcasares.dimension.leave: true
+      bigcasares.worldpacks.admin: true
       bigcasares.content.admin: true
       bigcasares.auth.admin: true
       bigcasares.piranhas.admin: true
@@ -602,6 +607,10 @@ permissions:
 
   bigcasares.dimension.leave:
     description: Leave a custom dimension with /dimension leave
+    default: op
+
+  bigcasares.worldpacks.admin:
+    description: Install, patch and inspect the world-generation datapacks
     default: op
 
   bigcasares.content.admin:

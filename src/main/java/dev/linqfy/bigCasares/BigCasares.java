@@ -41,7 +41,7 @@ import dev.linqfy.bigCasares.modules.piranhas.PiranhasModule;
 import dev.linqfy.bigCasares.modules.brainrot67.Brainrot67Module;
 import dev.linqfy.bigCasares.modules.trimabilities.TrimAbilitiesModule;
 import dev.linqfy.bigCasares.modules.warp.WarpModule;
-
+import dev.linqfy.bigCasares.modules.worldpacks.WorldPackModule;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.airdrop.AirdropModule;
 import dev.linqfy.bigCasares.modules.auth.AuthModule;
@@ -146,6 +146,7 @@ public final class BigCasares extends JavaPlugin {
     private ContentItemFactory contentItems;
     private CustomBlockRegistry customBlocks;
     private DimensionModule dimensionModule;
+    private WorldPackModule worldPackModule;
     private CustomContentModule customContentModule;
     private SiftModule siftModule;
     private AlexsCavesModule alexsCavesModule;
@@ -519,6 +520,7 @@ public final class BigCasares extends JavaPlugin {
         this.contentItems = new ContentItemFactory(new ContentItemRegistry());
         this.customBlocks = new CustomBlockRegistry();
         this.dimensionModule = new DimensionModule(this, this::matchesItemId);
+        this.worldPackModule = new WorldPackModule(this);
         this.customContentModule = new CustomContentModule(this, customBlocks, contentItems);
         DimensionModule dimensions = dimensionModule;
         this.siftModule = new SiftModule(this, dimensions::platform, customBlocks, contentItems, javaModels,
@@ -590,6 +592,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(moderationModule);
         moduleManager.register(serverControlModule);
         moduleManager.register(endEventModule);
+        moduleManager.register(worldPackModule);
         moduleManager.register(dimensionModule);
         moduleManager.register(customContentModule);
         moduleManager.register(siftModule);
@@ -799,6 +802,7 @@ public final class BigCasares extends JavaPlugin {
         serverControlModule = null;
         endEventModule = null;
         dimensionModule = null;
+        worldPackModule = null;
         customContentModule = null;
         siftModule = null;
         contentItems = null;

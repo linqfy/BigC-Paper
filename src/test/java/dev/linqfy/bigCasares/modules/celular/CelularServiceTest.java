@@ -96,6 +96,7 @@ class CelularServiceTest {
         assertTrue(CelularService.isVillageChest("minecraft", "chests/village/village_plains_house"));
         assertTrue(CelularService.isVillageChest("minecraft", "chests/village/village_weaponsmith"));
         assertTrue(CelularService.isVillageChest("minecraft", "chests/village/village_temple"));
+        assertTrue(CelularService.isVillageChest("terralith", "village/fortified/food"));
         assertFalse(CelularService.isVillageChest("minecraft", "chests/simple_dungeon"));
         assertFalse(CelularService.isVillageChest("minecraft", "chests/pillager_outpost"));
         assertFalse(CelularService.isVillageChest("otro", "chests/village/village_plains_house"));
