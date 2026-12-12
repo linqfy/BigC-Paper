@@ -2,6 +2,8 @@ package dev.linqfy.bigCasares.module.runtime;
 
 import dev.linqfy.bigCasares.modules.auth.AuthSensitiveItems;
 import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
+import dev.linqfy.bigCasares.modules.netheritequest.SoulboundArmor;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Container;
 import org.bukkit.inventory.ItemStack;
@@ -29,11 +31,12 @@ public final class ItemTransferPolicy {
     }
 
     private static boolean canTrade(ItemStack item, int depth) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) {
             return true;
         }
         var meta = item.getItemMeta();
         if (depth >= MAX_CONTAINER_DEPTH || AuthSensitiveItems.isQrMap(item) || BossSoulItem.isSoul(item)
+            || SoulboundArmor.isSoulbound(item)
             || meta.getPersistentDataContainer().has(TEMPORARY_KIT, PersistentDataType.BYTE)) {
             return false;
         }

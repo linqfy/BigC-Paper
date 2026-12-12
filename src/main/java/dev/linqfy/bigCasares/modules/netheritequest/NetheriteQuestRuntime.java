@@ -648,7 +648,7 @@ final class NetheriteQuestRuntime {
         }
         if (!inFlight.add(id)) return;
         ArmorQuestPiece selectedPiece = pieceToDeliver;
-        ItemStack reward = armor(selectedPiece);
+        ItemStack reward = armor(selectedPiece, player.getUniqueId(), player.getName());
         NetheriteQuestBook.ArmorDelivery receipt;
         try {
             receipt = book.beginArmorDelivery(id, selectedPiece, inventorySnapshot(player)).orElseThrow();
@@ -795,7 +795,7 @@ final class NetheriteQuestRuntime {
 
     // ---------------------------------------------------------------- items
 
-    static ItemStack armor(ArmorQuestPiece piece) {
+    static ItemStack armor(ArmorQuestPiece piece, UUID owner, String ownerName) {
         Material material = switch (piece) {
             case HELMET -> Material.NETHERITE_HELMET;
             case CHESTPLATE -> Material.NETHERITE_CHESTPLATE;
@@ -811,9 +811,8 @@ final class NetheriteQuestRuntime {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         meta.addEnchant(enchantment, piece.enchantmentLevel(), true);
-        meta.setLore(List.of("§7Ganada en una misión de netherita."));
         stack.setItemMeta(meta);
-        return stack;
+        return SoulboundArmor.bind(stack, "§5" + piece.cursedName(), owner, ownerName);
     }
 
     boolean queueAdminSoul(Player player, String bossId, int amount) {

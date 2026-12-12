@@ -92,6 +92,7 @@ public final class NetheriteQuestModule implements PluginModule {
         });
         registrations.registerListener("netherite-quests-listener",
             new NetheriteQuestListener(created, settings.blockSmithingArmor(), settings.maxStepBlocks(), registrations));
+        registrations.registerListener("netherite-soulbound-listener", new SoulboundArmorListener());
         registrations.scheduleRepeating("netherite-quests-expiry", () -> {
             created.expireQuests();
             created.retryDeferred();

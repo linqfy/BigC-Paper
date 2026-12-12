@@ -9,13 +9,18 @@ import java.util.Optional;
  */
 public enum ArmorQuestPiece {
 
-    HELMET("casco", "Casco de Netherita", "elder_guardian", "Guardianes Ancianos", "respiration", 3, 3),
-    CHESTPLATE("peto", "Peto de Netherita", "creeper", "Creepers", "blast_protection", 4, 500),
-    LEGGINGS("pantalones", "Pantalones de Netherita", "warden", "Wardens", "swift_sneak", 3, 3),
-    BOOTS("botas", "Botas de Netherita", null, "bloques caminados", "unbreaking", 2, 40_000);
+    HELMET("casco", "Casco de Netherita", "Casco Maldito de Netherita",
+        "elder_guardian", "Guardianes Ancianos", "respiration", 3, 3),
+    CHESTPLATE("peto", "Peto de Netherita", "Peto Maldito de Netherita",
+        "creeper", "Creepers", "blast_protection", 4, 500),
+    LEGGINGS("pantalones", "Pantalones de Netherita", "Pantalones Malditos de Netherita",
+        "warden", "Wardens", "swift_sneak", 3, 3),
+    BOOTS("botas", "Botas de Netherita", "Botas Malditas de Netherita",
+        null, "bloques caminados", "unbreaking", 2, 40_000);
 
     private final String id;
     private final String displayName;
+    private final String cursedName;
     private final String killTarget;
     private final String objectiveName;
     private final String enchantmentKey;
@@ -25,6 +30,7 @@ public enum ArmorQuestPiece {
     ArmorQuestPiece(
         String id,
         String displayName,
+        String cursedName,
         String killTarget,
         String objectiveName,
         String enchantmentKey,
@@ -33,6 +39,7 @@ public enum ArmorQuestPiece {
     ) {
         this.id = id;
         this.displayName = displayName;
+        this.cursedName = cursedName;
         this.killTarget = killTarget;
         this.objectiveName = objectiveName;
         this.enchantmentKey = enchantmentKey;
@@ -47,6 +54,11 @@ public enum ArmorQuestPiece {
 
     public String displayName() {
         return displayName;
+    }
+
+    /** Name of the soulbound piece, for the item the quest delivers. */
+    public String cursedName() {
+        return cursedName;
     }
 
     /** Vanilla entity key (without namespace) whose kills count, or empty for the walking quest. */
