@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.donpollos;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.bossbar.BossBar;
 import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -324,7 +325,7 @@ final class DonPollosBossDefeat implements Listener {
         for (UUID viewer : boss.viewers) {
             Player player = Bukkit.getPlayer(viewer);
             if (player != null) {
-                player.showTitle(title);
+                TitleSlot.show(player, title);
                 player.sendMessage(LEGACY.deserialize("§6Don Pollo: §b§o" + phrase));
                 player.playSound(boss.ravager.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.5f, 0.5f);
             }

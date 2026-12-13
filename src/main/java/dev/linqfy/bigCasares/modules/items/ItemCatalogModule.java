@@ -74,7 +74,11 @@ public final class ItemCatalogModule implements PluginModule {
         "boss_summoner_arabian.yml",
         "hate_fragment_andean.yml",
         "boss_summoner_andean.yml",
-        "mandinga_guitar.yml"
+        "mandinga_guitar.yml",
+        "acid_umbrella.yml",
+        "gas_mask.yml",
+        "acid_suit.yml",
+        "antacid.yml"
     );
 
     private final BigCasares plugin;

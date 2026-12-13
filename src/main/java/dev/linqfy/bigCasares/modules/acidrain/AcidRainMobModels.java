@@ -15,4 +15,13 @@ final class AcidRainMobModels {
             case SPITTER -> JavaModelKeys.TOXIC_SPITTER;
         };
     }
+
+    /** Model scale against the vanilla hitbox (spider 1.4 x 0.9, husk and bogged 0.6 x 2). */
+    static float scaleFor(AcidRainMobType type) {
+        return switch (type) {
+            case CRAWLER -> 1.0f;
+            case BRUTE -> 1.0f;
+            case SPITTER -> 1.0f;
+        };
+    }
 }

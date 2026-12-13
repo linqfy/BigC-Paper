@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.text.Component;
@@ -464,7 +465,7 @@ final class HallucinationDirector {
             title.append(mask[i] ? letter.decorate(TextDecoration.OBFUSCATED) : letter);
         }
         Component subtitle = Component.text(SchizophreniaLines.pick(SchizophreniaLines.SUBTITLES, random), NamedTextColor.GRAY);
-        player.showTitle(Title.title(title.build(), subtitle,
+        TitleSlot.show(player, Title.title(title.build(), subtitle,
             Title.Times.times(Duration.ZERO, Duration.ofMillis(900 + random.nextInt(900)), Duration.ofMillis(300))));
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, SoundCategory.PLAYERS, 1f, 0.5f);
         return true;
@@ -562,11 +563,11 @@ final class HallucinationDirector {
         player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 70, 0, false, false, false));
         player.sendHurtAnimation(random.nextFloat() * 360f);
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_DEATH, SoundCategory.PLAYERS, 1f, 1f);
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("¡Has muerto!", NamedTextColor.RED),
             Component.text("Puntuación: 0", NamedTextColor.WHITE),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(200))));
-        episode.timeline().at(now + 55, () -> player.showTitle(Title.title(
+        episode.timeline().at(now + 55, () -> TitleSlot.show(player, Title.title(
             Component.empty(),
             Component.text("...todavía no", NamedTextColor.DARK_GRAY, TextDecoration.ITALIC),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(500)))));
@@ -618,7 +619,7 @@ final class HallucinationDirector {
         }
         player.stopSound(SoundCategory.MUSIC);
         player.playSound(chaser.entity().getLocation(), Sound.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 2f, 0.7f);
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("CORRÉ", NamedTextColor.DARK_RED, TextDecoration.BOLD),
             Component.text("no mires atrás", NamedTextColor.GRAY),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
@@ -829,7 +830,7 @@ final class HallucinationDirector {
         }
         if (spawned > 0) {
             player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_NEARBY_CLOSER, SoundCategory.HOSTILE, 1.2f, 0.6f);
-            player.showTitle(Title.title(Component.empty(),
+            TitleSlot.show(player, Title.title(Component.empty(),
                 Component.text("no los pierdas de vista", NamedTextColor.DARK_RED),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(500))));
         }
@@ -888,7 +889,7 @@ final class HallucinationDirector {
         episode.timeline().at(now + 40, () -> swarm(player, episode, now + 40, intensity));
         episode.timeline().at(now + 110, () -> cameraSpin(player, episode, now + 110, intensity));
         episode.timeline().at(now + 190, () -> fakeDeath(player, episode, now + 190, intensity));
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("NO", NamedTextColor.DARK_RED, TextDecoration.BOLD, TextDecoration.OBFUSCATED),
             Component.text("no no no no no no", NamedTextColor.RED),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(200))));
@@ -945,7 +946,7 @@ final class HallucinationDirector {
             long end = first + distances.length * 45L + 25;
             episode.timeline().at(end - 12, () -> {
                 player.playSound(player.getLocation(), Sound.ENTITY_GHAST_SCREAM, SoundCategory.HOSTILE, 1.5f, 0.5f);
-                player.showTitle(Title.title(
+                TitleSlot.show(player, Title.title(
                     Component.text("NO ES QUIEN DICE SER", NamedTextColor.WHITE, TextDecoration.BOLD),
                     Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(700), Duration.ZERO)));
@@ -1001,7 +1002,7 @@ final class HallucinationDirector {
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.MASTER, 0.6f, pitch);
             });
         }
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("⚠ ALERTA DE INTRUSO ⚠", NamedTextColor.RED, TextDecoration.BOLD),
             Component.text("permanezca en su hogar", NamedTextColor.WHITE),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(3500), Duration.ofMillis(500))));
@@ -1395,7 +1396,7 @@ final class HallucinationDirector {
         player.playSound(player.getLocation(), Sound.ENTITY_GHAST_SCREAM, SoundCategory.HOSTILE, 1.5f, 0.6f);
         player.sendHurtAnimation(random.nextFloat() * 360f);
         player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 80, 0, false, false, false));
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("TE ENCONTRÉ", NamedTextColor.DARK_RED, TextDecoration.BOLD),
             Component.empty(),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(700), Duration.ofMillis(200))));

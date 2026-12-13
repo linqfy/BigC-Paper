@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -170,7 +171,7 @@ final class BackroomsEntities implements Runnable, Listener {
             // Bedrock no tiene la fuente de Java: una imagen quieta de su pack, un "!" rojo abajo y oscuridad
             Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofMillis(SCARE_STAY_TICKS * 50L),
                 Duration.ofMillis(SCARE_FADE_OUT_TICKS * 50L));
-            player.showTitle(Title.title(Component.text(JumpscareFrames.bedrockGlyph(encounter.kind)),
+            TitleSlot.show(player, Title.title(Component.text(JumpscareFrames.bedrockGlyph(encounter.kind)),
                 Component.text("!", NamedTextColor.RED).decorate(TextDecoration.BOLD), times));
             player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 40, 0, false, false, false));
             player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 15, 0, false, false, false));
@@ -202,7 +203,7 @@ final class BackroomsEntities implements Runnable, Listener {
         // sin sombra: la del titulo dibujaria la imagen dos veces, corrida
         Component image = Component.text(JumpscareFrames.glyphs(JumpscareFrames.frameAt(kind, tick,
             SCARE_TICKS_PER_FRAME))).font(SCARE_FONT).shadowColor(ShadowColor.none());
-        player.showTitle(Title.title(image, Component.empty(), times));
+        TitleSlot.show(player, Title.title(image, Component.empty(), times));
     }
 
     /** @return true cuando termino el susto */

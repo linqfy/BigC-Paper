@@ -18,6 +18,7 @@ import dev.linqfy.bigCasares.modules.moderation.AuditEvent;
 import dev.linqfy.bigCasares.modules.moderation.AuditSeverity;
 import dev.linqfy.bigCasares.modules.servercontrol.VanishSessionRegistry;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -1343,7 +1344,7 @@ public final class AuthModule implements PluginModule {
         }
         player.updateCommands();
         AuthPluginChannel.sendResult(this, player, true, "ok");
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("¡Bienvenido!", NamedTextColor.GREEN),
             Component.text(method.automatic() ? "Ingreso automático: " + method.displayName()
                 : "Sesión iniciada", NamedTextColor.GRAY),
@@ -1540,7 +1541,7 @@ public final class AuthModule implements PluginModule {
     }
 
     private void greet(Player player, PlayerAuthState state) {
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text(state.registered() ? "Iniciá sesión" : "Registrate", NamedTextColor.LIGHT_PURPLE),
             Component.text("Tu inventario y tu posición están a salvo", NamedTextColor.GRAY),
             Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(500))));

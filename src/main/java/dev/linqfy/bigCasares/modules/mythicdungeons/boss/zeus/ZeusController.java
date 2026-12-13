@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.zeus;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
@@ -583,7 +584,7 @@ final class ZeusController implements BossEncounterController {
         Title title = Title.title(LEGACY.deserialize("§e⚡"), LEGACY.deserialize("§e¡La lanza se clavó! §f¡Pegale a Zeus!"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400)));
         for (Player player : players) {
-            player.showTitle(title);
+            TitleSlot.show(player, title);
             player.playSound(player.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, SoundCategory.HOSTILE, 0.8F, 1.6F);
         }
     }
@@ -627,7 +628,7 @@ final class ZeusController implements BossEncounterController {
         addFreeze(player, Attribute.MOVEMENT_SPEED, shockSpeedKey);
         addFreeze(player, Attribute.JUMP_STRENGTH, shockJumpKey);
         player.setSprinting(false);
-        player.showTitle(Title.title(Component.empty(), LEGACY.deserialize("§e⚡ §l¡ELECTROCUTADO! §e⚡"),
+        TitleSlot.show(player, Title.title(Component.empty(), LEGACY.deserialize("§e⚡ §l¡ELECTROCUTADO! §e⚡"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(600), Duration.ofMillis(300))));
         Location at = player.getLocation().add(0, 1, 0);
         player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, at, 40, 0.4, 0.8, 0.4, 0.4);

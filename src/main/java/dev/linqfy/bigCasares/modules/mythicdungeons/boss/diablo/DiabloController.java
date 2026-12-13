@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.diablo;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.BedrockStandIns;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
@@ -960,7 +961,7 @@ final class DiabloController implements BossEncounterController {
     }
 
     private static void title(Player player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
-        player.showTitle(Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle), Title.Times.times(
+        TitleSlot.show(player, Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle), Title.Times.times(
             Duration.ofMillis(fadeIn * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(fadeOut * 50L))));
     }
 }

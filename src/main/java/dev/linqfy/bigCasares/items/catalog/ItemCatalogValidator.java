@@ -57,7 +57,11 @@ public final class ItemCatalogValidator {
         Map.entry("boss_summoner_arabian", "mythic-summoner"),
         Map.entry("hate_fragment_andean", "mythic-fragment"),
         Map.entry("boss_summoner_andean", "mythic-summoner"),
-        Map.entry("mandinga_guitar", "mythic-guitar")
+        Map.entry("mandinga_guitar", "mythic-guitar"),
+        Map.entry("acid_umbrella", "acid-umbrella"),
+        Map.entry("gas_mask", "acid-gear"),
+        Map.entry("acid_suit", "acid-gear"),
+        Map.entry("antacid", "antacid")
     );
 
     private final ItemMaterialValidator materials;
@@ -113,6 +117,22 @@ public final class ItemCatalogValidator {
                 }
             });
             validateAppearance(packRoot, definition.appearance());
+            definition.equippableDefinition().ifPresent(equippable -> validateEquippable(packRoot, equippable));
+        }
+    }
+
+    private static void validateEquippable(Path packRoot, ItemEquippableDefinition equippable) {
+        Path model = validateFile(packRoot, equippable.modelFile(), ".json");
+        try {
+            new JsonSyntaxValidator().validate(Files.readString(model), equippable.modelFile());
+            if (equippable.cameraOverlayFile().isPresent()) {
+                Path overlay = validateFile(packRoot, equippable.cameraOverlayFile().get(), ".png");
+                if (ImageIO.read(new ByteArrayInputStream(Files.readAllBytes(overlay))) == null) {
+                    throw new IllegalArgumentException("unreadable camera overlay: " + equippable.cameraOverlayFile().get());
+                }
+            }
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("could not validate equippable assets", exception);
         }
     }
 

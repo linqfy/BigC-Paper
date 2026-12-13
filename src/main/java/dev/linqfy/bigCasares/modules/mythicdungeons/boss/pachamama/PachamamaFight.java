@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.pachamama;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.mythicdungeons.DungeonBounds;
 import dev.linqfy.bigCasares.modules.mythicdungeons.MandingaGuitar;
 import dev.linqfy.bigCasares.modules.mythicdungeons.MandingaGuitarPactRule;
@@ -282,7 +283,7 @@ final class PachamamaFight implements BossEncounterController {
         if (riseLeft == 0) {
             sound(Sound.ENTITY_WARDEN_EMERGE, 2.0f, 0.8f);
             for (Player player : players) {
-                player.showTitle(Title.title(LEGACY.deserialize("§2Pachamama"),
+                TitleSlot.show(player, Title.title(LEGACY.deserialize("§2Pachamama"),
                     LEGACY.deserialize("§5corrompida por Mandinga"),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(500))));
             }
@@ -708,7 +709,7 @@ final class PachamamaFight implements BossEncounterController {
         }
         switch (dealConfirm.click(player.getUniqueId(), tick)) {
             case CONFIRMED -> deal(player);
-            case ARMED -> player.showTitle(Title.title(LEGACY.deserialize(""),
+            case ARMED -> TitleSlot.show(player, Title.title(LEGACY.deserialize(""),
                 LEGACY.deserialize("§4Hacé click otra vez en 3 s para pagar un corazón"),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2600), Duration.ofMillis(300))));
             case HELD -> {
@@ -748,7 +749,7 @@ final class PachamamaFight implements BossEncounterController {
         world.playSound(at, Sound.ENTITY_WITCH_CELEBRATE, SoundCategory.HOSTILE, 1.5f, 0.6f);
         world.playSound(at, Sound.BLOCK_NOTE_BLOCK_GUITAR, SoundCategory.PLAYERS, 1.5f, 1.0f);
         mandinga.animate("offer");
-        player.showTitle(Title.title(LEGACY.deserialize("§4Trato hecho"),
+        TitleSlot.show(player, Title.title(LEGACY.deserialize("§4Trato hecho"),
             LEGACY.deserialize("§7Perdiste un corazón para siempre. §6La guitarra es tuya."),
             Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2500), Duration.ofMillis(500))));
         for (Player other : fighters()) {

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.horus;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.mythicdungeons.MythicKeys;
@@ -270,7 +271,7 @@ final class HorusFight implements BossEncounterController {
                 playOnce("rage");
                 from = position;
                 for (Player player : players) {
-                    player.showTitle(Title.title(text("§6¡Horus se enfurece!"), text("§eSus ojos cayeron..."),
+                    TitleSlot.show(player, Title.title(text("§6¡Horus se enfurece!"), text("§eSus ojos cayeron..."),
                         Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(500))));
                 }
                 sound(position, Sound.ENTITY_ENDER_DRAGON_GROWL, 2.0F, 0.8F);
@@ -588,7 +589,7 @@ final class HorusFight implements BossEncounterController {
         world.playSound(at, Sound.BLOCK_SUSPICIOUS_SAND_BREAK, SoundCategory.HOSTILE, 2.0F, 0.4F);
         world.playSound(at, Sound.ENTITY_PHANTOM_DEATH, SoundCategory.HOSTILE, 2.0F, 0.5F);
         for (Player player : players) {
-            player.showTitle(Title.title(text("§eSolo queda polvo"), text("§6Horus se desvanecio"),
+            TitleSlot.show(player, Title.title(text("§eSolo queda polvo"), text("§6Horus se desvanecio"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2500), Duration.ofMillis(800))));
         }
         context.defeat();

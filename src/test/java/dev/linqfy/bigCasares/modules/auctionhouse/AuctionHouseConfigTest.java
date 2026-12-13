@@ -71,5 +71,28 @@ class AuctionHouseConfigTest {
         assertEquals("true", plugin.getString("permissions/bigcasares.auctionhouse.use/default"));
         assertEquals("op", plugin.getString("permissions/bigcasares.auctionhouse.admin/default"));
         assertTrue(plugin.getBoolean("permissions/bigcasares.*/children/bigcasares.auctionhouse.admin"));
+        // /subastas is the live auction now, no longer an alias of the market.
+        assertTrue(plugin.contains("commands/subastas/usage"));
+        assertTrue(!plugin.getStringList("commands/ah/aliases").contains("subastas"));
+        assertTrue(plugin.getStringList("commands/ah/aliases").contains("mercado"));
+        assertEquals("true", plugin.getString("permissions/bigcasares.subastas.use/default"));
+        assertEquals("op", plugin.getString("permissions/bigcasares.subastas.admin/default"));
+        assertTrue(plugin.getBoolean("permissions/bigcasares.*/children/bigcasares.subastas.admin"));
+    }
+
+    @Test
+    void readsShippedLiveAuctionSettings() {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
+        LiveAuctionSettings settings = LiveAuctionSettings.load(config, null);
+        assertEquals(LiveAuctionSettings.defaults(), settings);
+        assertEquals(Duration.ofSeconds(60), settings.lotDuration());
+        assertEquals(Duration.ofSeconds(15), settings.extendTo());
+        assertEquals(110 - 100, settings.increment(100));
+        YamlConfiguration custom = new YamlConfiguration();
+        custom.set("live-auction.schedule", java.util.List.of("21:00", "bad", "09:30"));
+        custom.set("live-auction.extend-seconds", 600);
+        LiveAuctionSettings parsed = LiveAuctionSettings.load(custom, null);
+        assertEquals(java.util.List.of(java.time.LocalTime.of(21, 0), java.time.LocalTime.of(9, 30)), parsed.schedule());
+        assertEquals(parsed.lotDuration(), parsed.extendTo(), "the extension never exceeds the lot");
     }
 }

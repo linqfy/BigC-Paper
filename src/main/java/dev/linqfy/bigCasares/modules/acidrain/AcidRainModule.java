@@ -22,6 +22,7 @@ public final class AcidRainModule implements PluginModule {
     private final BigCasares plugin;
     private final JavaModelGateway models;
     private AcidRainRuntime runtime;
+    private dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays overlays;
     private RuntimeRegistrationScope compatibilityScope;
     private AcidRainConfigLoadResult lastConfigLoad = new AcidRainConfigLoadResult(
         AcidRainSettings.safeDefaults(), java.util.List.of(), java.util.List.of()
@@ -95,6 +96,7 @@ public final class AcidRainModule implements PluginModule {
 
         runtime = new AcidRainRuntime(plugin, lastConfigLoad.settings(), lastConfigLoad, Clock.systemUTC(), models);
         AcidRainRuntime ownedRuntime = runtime;
+        ownedRuntime.overlays(overlays);
         scope.register("acid-rain-runtime", ownedRuntime::shutdown);
 
         AcidRainCommand command = new AcidRainCommand(this);
@@ -105,6 +107,7 @@ public final class AcidRainModule implements PluginModule {
         registrations.bindCommand("acid-rain-command", pluginCommand, command, command);
         registrations.registerListener("acid-rain-exposure-listener", new AcidRainExposureListener(ownedRuntime));
         registrations.registerListener("acid-rain-mob-listener", new AcidRainMobListener(ownedRuntime));
+        registrations.registerListener("acid-rain-hazard-listener", new AcidRainHazardListener(ownedRuntime));
         registrations.scheduleRepeating("acid-rain-lifecycle", ownedRuntime::tickLifecycle, 20L, 20L);
         registrations.scheduleRepeating("acid-rain-damage", ownedRuntime::tickDamage, 20L, 20L);
         registrations.scheduleRepeating("acid-rain-feedback", ownedRuntime::tickFeedback, 10L, 10L);
@@ -116,8 +119,17 @@ public final class AcidRainModule implements PluginModule {
         // scheduler only spawns while ACTIVE, so this single task is safe to
         // keep registered for the whole module lifecycle.
         registrations.scheduleRepeating("acid-rain-mobs", ownedRuntime::tickMobs, 20L, 10L);
+        // Storm mobs saved by an earlier run (crash, kill) belong to no storm: clear the loaded ones now;
+        // the listener clears the rest as their chunks load.
+        ownedRuntime.removeOrphanMobs();
 
         plugin.getLogger().info("[AcidRain] Module enabled.");
+    }
+
+    /** The storm draws on the screen through tideframe-ui; null keeps it to text. */
+    public void configureScreenOverlays(dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays overlays) {
+        this.overlays = overlays;
+        if (runtime != null) runtime.overlays(overlays);
     }
 
     @Override

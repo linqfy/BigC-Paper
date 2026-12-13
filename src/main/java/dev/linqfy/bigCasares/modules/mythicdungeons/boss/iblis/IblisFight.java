@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.iblis;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
@@ -538,7 +539,7 @@ final class IblisFight implements BossEncounterController {
         }
         ringHolders.add(player.getUniqueId());
         ringHandouts.put(player.getUniqueId(), handed + 1);
-        player.showTitle(title);
+        TitleSlot.show(player, title);
         player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_GOLD, SoundCategory.PLAYERS, 1.0F, 1.2F);
         player.sendMessage(LEGACY.deserialize("§6✦ §fRecibiste el §6Anillo de Salomón§f. §7Tenelo en la mano y "
             + "§eagachate (Shift / botón de agacharse) §7junto a una vasija para armarla unos segundos. "
@@ -604,7 +605,7 @@ final class IblisFight implements BossEncounterController {
             LEGACY.deserialize("§fSolo herido dentro de una vasija sellada"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(2200), Duration.ofMillis(500)));
         for (Player player : players) {
-            player.showTitle(title);
+            TitleSlot.show(player, title);
         }
     }
 
@@ -740,7 +741,7 @@ final class IblisFight implements BossEncounterController {
             LEGACY.deserialize("§fIblís quedó sellado en la vasija: §e¡pegale!"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1400), Duration.ofMillis(400)));
         for (Player player : players) {
-            player.showTitle(title);
+            TitleSlot.show(player, title);
         }
     }
 

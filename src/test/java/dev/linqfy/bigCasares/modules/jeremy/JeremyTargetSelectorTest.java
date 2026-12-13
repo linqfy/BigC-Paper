@@ -63,6 +63,21 @@ class JeremyTargetSelectorTest {
         ), null).isEmpty());
     }
 
+    @Test
+    void playersInPeacefulWorldsAreNeverChosen() {
+        JeremyTargetSelector selector = new JeremyTargetSelector(settings, new Random(1));
+        UUID peaceful = UUID.randomUUID();
+        UUID normal = UUID.randomUUID();
+
+        assertTrue(selector.select(List.of(
+            new JeremyTargetCandidate(peaceful, true, false, false, true, JeremyPlayerMode.SURVIVAL, "world", false)
+        ), null).isEmpty());
+        assertEquals(normal, selector.select(List.of(
+            new JeremyTargetCandidate(peaceful, true, false, false, true, JeremyPlayerMode.SURVIVAL, "world", false),
+            new JeremyTargetCandidate(normal, true, false, false, true, JeremyPlayerMode.SURVIVAL, "world", true)
+        ), peaceful).orElseThrow());
+    }
+
     private static JeremyTargetCandidate candidate(UUID id, JeremyPlayerMode mode, String world) {
         return new JeremyTargetCandidate(id, true, false, false, true, mode, world);
     }

@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -289,7 +290,7 @@ public final class SlotMachine extends Attraction {
             + " §fen el Gran Casares."));
         double radius = context.settings().ambientRadius();
         for (Player near : context.playersNear(frame.origin(), radius)) {
-            near.showTitle(Title.title(CasinoText.legacy("§6§l7 7 7"), CasinoText.legacy("§e¡JACKPOT de " + name + "!"),
+            TitleSlot.show(near, Title.title(CasinoText.legacy("§6§l7 7 7"), CasinoText.legacy("§e¡JACKPOT de " + name + "!"),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(800))));
         }
         for (int beat = 0; beat < 16; beat++) {

@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.elytrafailure;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -167,7 +168,7 @@ final class ElytraFailureRuntime {
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 0.6f);
         player.getWorld().spawnParticle(Particle.ITEM, player.getLocation().add(0, 1, 0), 20, 0.3, 0.3, 0.3, 0.05,
             new ItemStack(Material.PHANTOM_MEMBRANE));
-        player.sendTitle(ChatColor.RED + "¡Falla mecánica!",
+        TitleSlot.send(player, ChatColor.RED + "¡Falla mecánica!",
             ChatColor.GOLD + "Se te rompió el ala " + wing.displayName(), 0, 40, 10);
         player.sendMessage(ChatColor.RED + "Tu elytra perdió el ala " + wing.displayName()
             + ". Reparala en un yunque con membrana de phantom.");

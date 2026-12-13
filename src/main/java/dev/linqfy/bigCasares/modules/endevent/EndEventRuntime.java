@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -1451,7 +1452,7 @@ public final class EndEventRuntime implements Listener {
 
     private void celebrate(Player player) {
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            viewer.sendTitle("§6¡Felicitaciones, " + player.getName() + "!", "§eÚltimo superviviente", 10, 120, 20);
+            TitleSlot.send(viewer, "§6¡Felicitaciones, " + player.getName() + "!", "§eÚltimo superviviente", 10, 120, 20);
         }
     }
 

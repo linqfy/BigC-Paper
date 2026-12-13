@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.villagermood;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Difficulty;
@@ -133,7 +134,7 @@ final class VillagerMafiaRuntime {
                 crew.remove();
                 return null;
             }
-            player.sendTitle(ChatColor.DARK_RED + "¡LA MAFIA ALDEANA!",
+            TitleSlot.send(player, ChatColor.DARK_RED + "¡LA MAFIA ALDEANA!",
                 ChatColor.GOLD + (driveBy ? "¡Se viene el drive-by!" : "Vinieron por tus aldeanos encerrados"), 5, 60, 15);
             player.sendMessage(ChatColor.DARK_RED + "[Mafia] " + ChatColor.WHITE
                 + "¡Liberá a los aldeanos o arreglamos esto a los golpes!");

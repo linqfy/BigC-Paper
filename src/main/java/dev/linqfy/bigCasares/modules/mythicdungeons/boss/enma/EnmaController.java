@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.enma;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
@@ -369,7 +370,7 @@ final class EnmaController implements BossEncounterController {
             LEGACY.deserialize("§a¡El espejo está expuesto! §fRompelo antes de que vuelva a brillar"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400)));
         for (Player player : players) {
-            player.showTitle(title);
+            TitleSlot.show(player, title);
         }
     }
 
@@ -895,7 +896,7 @@ final class EnmaController implements BossEncounterController {
     }
 
     private void title(Player player, String title, String subtitle, int stayTicks) {
-        player.showTitle(Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle),
+        TitleSlot.show(player, Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle),
             Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(stayTicks * 50L), Duration.ofMillis(500))));
     }
 

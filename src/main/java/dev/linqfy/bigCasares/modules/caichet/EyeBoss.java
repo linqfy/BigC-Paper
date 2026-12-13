@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -147,7 +148,7 @@ final class EyeBoss {
         showDifficulty();
         CaiChetSounds.play(world, start, CaiChetSounds.EYE_ROAR, SoundCategory.HOSTILE, 3f, 1f);
         world.playSound(start, Sound.ENTITY_WARDEN_EMERGE, 0.5f, 1.6f);
-        owner.showTitle(Title.title(Component.empty(), Component.text("algo te está mirando", NamedTextColor.LIGHT_PURPLE)
+        TitleSlot.show(owner, Title.title(Component.empty(), Component.text("algo te está mirando", NamedTextColor.LIGHT_PURPLE)
                 .decoration(TextDecoration.ITALIC, true), Title.Times.times(Duration.ofMillis(600),
                 Duration.ofMillis(1800), Duration.ofMillis(800))));
         place();
@@ -427,7 +428,7 @@ final class EyeBoss {
         pos.add(ThreadLocalRandom.current().nextDouble(-0.06, 0.06), 0.01, ThreadLocalRandom.current().nextDouble(-0.06, 0.06));
         int line = stateT / 60;
         if (stateT % 60 == 1 && line < FAREWELL.size()) {
-            owner.showTitle(Title.title(Component.empty(),
+            TitleSlot.show(owner, Title.title(Component.empty(),
                     Component.text(FAREWELL.get(line), NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, true),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2400), Duration.ofMillis(300))));
             owner.playSound(pos, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 0.5f + line * 0.1f);
@@ -456,7 +457,7 @@ final class EyeBoss {
             String text = WAKE.get(i);
             CaiChetRuntime.tasks().later(() -> {
                 if (player.isOnline()) {
-                    player.showTitle(Title.title(Component.text(text, NamedTextColor.WHITE), Component.empty(), fast));
+                    TitleSlot.show(player, Title.title(Component.text(text, NamedTextColor.WHITE), Component.empty(), fast));
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1.2f);
                 }
             }, 25L + i * 14L);

@@ -5,6 +5,7 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import dev.linqfy.bigCasares.modules.toffy.ToffyGearTracker;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -391,7 +392,7 @@ final class DonPollosBossManager implements Listener {
         for (UUID viewer : boss.viewers) {
             Player player = Bukkit.getPlayer(viewer);
             if (player != null) {
-                player.showTitle(title);
+                TitleSlot.show(player, title);
                 player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, hasMessage ? 0.6f : 1.4f);
             }
         }

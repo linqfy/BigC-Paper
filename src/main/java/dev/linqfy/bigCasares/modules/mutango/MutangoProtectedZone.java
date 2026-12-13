@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -104,7 +105,7 @@ final class MutangoProtectedZone {
     /** El numero grande en el medio de la pantalla y el aviso completo en la barra de abajo. */
     private void showCountdown(Player player, int seconds) {
         var legacy = LegacyComponentSerializer.legacySection();
-        player.showTitle(Title.title(legacy.deserialize("§c§l" + seconds),
+        TitleSlot.show(player, Title.title(legacy.deserialize("§c§l" + seconds),
             legacy.deserialize("§eSalí de la zona protegida"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ofMillis(100))));
         player.sendActionBar(legacy.deserialize("§cTenés §l" + seconds + "§c segundos para salir de la zona protegida"));

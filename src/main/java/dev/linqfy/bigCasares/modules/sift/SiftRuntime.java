@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.sift;
 import dev.linqfy.bigCasares.dimension.environment.EnvironmentCycle;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
 import dev.linqfy.bigCasares.dimension.runtime.DimensionExtension;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
@@ -193,7 +194,7 @@ final class SiftRuntime implements DimensionExtension, Listener {
         Title shown = Title.title(title, subtitle,
             Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofMillis(800)));
         for (Player player : active.players()) {
-            player.showTitle(shown);
+            TitleSlot.show(player, shown);
         }
     }
 

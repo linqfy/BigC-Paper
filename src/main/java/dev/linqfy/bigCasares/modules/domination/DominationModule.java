@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.domination;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -92,14 +93,14 @@ public final class DominationModule implements PluginModule {
         if (outcome.revenge()) {
             announce("§6§l¡VENGANZA! §e" + killer.getName() + " §7eliminó a su dominador §e" + victim.getName() + "§7.",
                 settings.revengeSound());
-            killer.sendTitle("§6§lVENGANZA", "§7contra §e" + victim.getName(), 5, 50, 15);
-            victim.sendTitle("§6§lVENGANZA", "§e" + killer.getName() + " §7se vengó", 5, 50, 15);
+            TitleSlot.send(killer, "§6§lVENGANZA", "§7contra §e" + victim.getName(), 5, 50, 15);
+            TitleSlot.send(victim, "§6§lVENGANZA", "§e" + killer.getName() + " §7se vengó", 5, 50, 15);
         }
         if (outcome.domination()) {
             announce("§4§l¡DOMINACIÓN! §c" + killer.getName() + " §7está dominando a §c" + victim.getName()
                 + " §8(" + outcome.streak() + " muertes seguidas)", settings.dominationSound());
-            killer.sendTitle("§4§lDOMINACIÓN", "§7sobre §c" + victim.getName(), 5, 50, 15);
-            victim.sendTitle("§4§lDOMINADO", "§c" + killer.getName() + " §7te domina", 5, 50, 15);
+            TitleSlot.send(killer, "§4§lDOMINACIÓN", "§7sobre §c" + victim.getName(), 5, 50, 15);
+            TitleSlot.send(victim, "§4§lDOMINADO", "§c" + killer.getName() + " §7te domina", 5, 50, 15);
         } else if (outcome.streak() > current.threshold()) {
             killer.sendMessage("§7Seguís dominando a §c" + victim.getName() + " §8(" + outcome.streak() + ")");
         }

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -25,7 +26,7 @@ final class DonPollosPlayerView {
 
     /** Texto abajo en la pantalla (subtitulo) y en el chat. */
     static void showLine(Player player, String subtitle, String chat) {
-        player.showTitle(Title.title(Component.empty(), LEGACY.deserialize(subtitle),
+        TitleSlot.show(player, Title.title(Component.empty(), LEGACY.deserialize(subtitle),
             Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(2500), Duration.ofMillis(500))));
         player.sendMessage(LEGACY.deserialize(chat));
     }

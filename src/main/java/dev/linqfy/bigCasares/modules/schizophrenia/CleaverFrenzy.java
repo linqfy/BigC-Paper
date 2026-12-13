@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -87,7 +88,7 @@ final class CleaverFrenzy {
         player.stopAllSounds();
         player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 1.5f, 0.5f);
         player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, SoundCategory.PLAYERS, 1f, 0.6f);
-        player.showTitle(Title.title(
+        TitleSlot.show(player, Title.title(
             Component.text("MATALOS", NamedTextColor.DARK_RED, TextDecoration.BOLD),
             Component.text("a todos", NamedTextColor.RED),
             Title.Times.times(Duration.ofMillis(500), Duration.ofMillis(3000), Duration.ofMillis(1000))));

@@ -1,0 +1,31 @@
+id: gas_mask
+mechanic: acid-gear
+material: LEATHER_HELMET
+item-model: bigcasares:gas_mask
+legacy-custom-model-data: 1026
+display:
+  translation-key: item.bigcasares.gas_mask
+  fallback-name: "Máscara Antigás"
+  lore:
+    - "§7+35% de protección contra la lluvia ácida."
+    - "§7El ácido no la corroe."
+    - "§8Con el traje antiácido: +75%."
+max-stack-size: 1
+components:
+  equippable:
+    slot: HEAD
+    model: bigcasares:acid_gear
+    camera-overlay: bigcasares:misc/gas_mask
+recipe:
+  key: gas_mask_recipe
+  result-amount: 1
+  shape: ["LLL", "GNG", "ICI"]
+  ingredients:
+    L: LEATHER
+    G: GLASS_PANE
+    N: bigcasares:nitric_acid
+    I: IRON_INGOT
+    C: COAL|CHARCOAL
+appearance:
+  java-item-definition: java/assets/bigcasares/items/gas_mask.json
+  bedrock-texture: bedrock/textures/item/gas_mask.png

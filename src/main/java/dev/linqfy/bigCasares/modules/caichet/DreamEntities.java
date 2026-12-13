@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -650,9 +651,9 @@ final class DreamEntities implements Runnable {
                 .decoration(TextDecoration.ITALIC, r.nextBoolean());
         Title.Times times = Title.Times.times(Duration.ofMillis(900), Duration.ofMillis(2200), Duration.ofMillis(1300));
         if (r.nextBoolean()) {
-            p.showTitle(Title.title(text, Component.empty(), times));
+            TitleSlot.show(p, Title.title(text, Component.empty(), times));
         } else {
-            p.showTitle(Title.title(Component.empty(), text, times));
+            TitleSlot.show(p, Title.title(Component.empty(), text, times));
         }
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 0.5f);
     }

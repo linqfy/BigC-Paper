@@ -79,31 +79,40 @@ public final class PackArtifactPublisher {
         Path source,
         Function<String, URI> urlResolver
     ) throws IOException {
+        return publishLayer(source, "bettermodel", urlResolver);
+    }
+
+    Optional<JavaPackDelivery> publishAcidWeather(Path source, Function<String, URI> urlResolver) throws IOException {
+        return publishLayer(source, "acid-weather", urlResolver);
+    }
+
+    private Optional<JavaPackDelivery> publishLayer(Path source, String owner, Function<String, URI> urlResolver)
+        throws IOException {
         Objects.requireNonNull(source, "source");
         Path normalized = source.toAbsolutePath().normalize();
         if (!Files.exists(normalized)) {
-            throw new IllegalArgumentException("BetterModel resource pack does not exist: " + normalized);
+            throw new IllegalArgumentException(owner + " resource pack does not exist: " + normalized);
         }
         Path temporary = null;
         Path archive = normalized;
         if (Files.isDirectory(normalized)) {
             Path staging = packsRoot.resolve("staging");
             Files.createDirectories(staging);
-            temporary = Files.createTempFile(staging, "bettermodel-", ".zip");
-            DeterministicZipWriter.write(normalized, temporary);
+            temporary = Files.createTempFile(staging, owner + "-", ".zip");
             archive = temporary;
         }
         try {
+            if (temporary != null) DeterministicZipWriter.write(normalized, temporary);
             String sha256 = PackFileDigests.digest(archive, "SHA-256");
             String sha1 = PackFileDigests.digest(archive, "SHA-1");
-            String fileName = "bettermodel-java-" + sha256.substring(0, 16) + ".zip";
+            String fileName = owner + "-java-" + sha256.substring(0, 16) + ".zip";
             Path artifacts = packsRoot.resolve("artifacts");
             Files.createDirectories(artifacts);
             publishImmutable(archive, artifacts.resolve(fileName), sha256);
             URI uri = urlResolver.apply(fileName);
             if (uri == null) return Optional.empty();
-            UUID id = UUID.nameUUIDFromBytes(("bettermodel:" + sha256).getBytes(StandardCharsets.UTF_8));
-            return Optional.of(new JavaPackDelivery(id, uri, HexFormat.of().parseHex(sha1), "bettermodel"));
+            UUID id = UUID.nameUUIDFromBytes((owner + ":" + sha256).getBytes(StandardCharsets.UTF_8));
+            return Optional.of(new JavaPackDelivery(id, uri, HexFormat.of().parseHex(sha1), owner));
         } finally {
             if (temporary != null) Files.deleteIfExists(temporary);
         }

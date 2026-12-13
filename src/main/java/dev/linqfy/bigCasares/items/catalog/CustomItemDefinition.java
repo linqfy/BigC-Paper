@@ -18,16 +18,17 @@ public record CustomItemDefinition(
     ItemRecipeDefinition recipe,
     ItemCombatDefinition combat,
     ItemAppearanceDefinition appearance,
-    ItemArmorDefinition armor
+    ItemArmorDefinition armor,
+    ItemEquippableDefinition equippable
 ) {
 
-    /** Items without an armor component. */
+    /** Items without armor or equippable components. */
     public CustomItemDefinition(String id, String mechanic, String material, String itemModel,
                                 OptionalInt legacyCustomModelData, ItemDisplayDefinition display, int maxStackSize,
                                 Integer maxDamage, ItemFoodDefinition food, ItemRecipeDefinition recipe,
                                 ItemCombatDefinition combat, ItemAppearanceDefinition appearance) {
         this(id, mechanic, material, itemModel, legacyCustomModelData, display, maxStackSize, maxDamage, food, recipe,
-            combat, appearance, null);
+            combat, appearance, null, null);
     }
 
     public CustomItemDefinition {
@@ -63,6 +64,10 @@ public record CustomItemDefinition(
 
     public Optional<ItemArmorDefinition> armorDefinition() {
         return Optional.ofNullable(armor);
+    }
+
+    public Optional<ItemEquippableDefinition> equippableDefinition() {
+        return Optional.ofNullable(equippable);
     }
 
     private static String normalizeId(String value) {

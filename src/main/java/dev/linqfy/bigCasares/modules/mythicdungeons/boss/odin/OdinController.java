@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.odin;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.mythicdungeons.DungeonBounds;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
@@ -645,7 +646,7 @@ final class OdinController implements BossEncounterController {
     }
 
     private static void title(Player player, String title, String subtitle, int stayTicks) {
-        player.showTitle(Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle),
+        TitleSlot.show(player, Title.title(LEGACY.deserialize(title), LEGACY.deserialize(subtitle),
             Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(stayTicks * 50L), Duration.ofMillis(500))));
     }
 }

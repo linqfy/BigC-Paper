@@ -1,0 +1,28 @@
+id: acid_suit
+mechanic: acid-gear
+material: LEATHER_CHESTPLATE
+item-model: bigcasares:acid_suit
+legacy-custom-model-data: 1027
+display:
+  translation-key: item.bigcasares.acid_suit
+  fallback-name: "Traje Antiácido"
+  lore:
+    - "§7+40% de protección contra la lluvia ácida."
+    - "§7El ácido no lo corroe."
+    - "§8Con la máscara antigás: +75%."
+max-stack-size: 1
+components:
+  equippable:
+    slot: CHEST
+    model: bigcasares:acid_gear
+recipe:
+  key: acid_suit_recipe
+  result-amount: 1
+  shape: ["LNL", "LSL", "LSL"]
+  ingredients:
+    L: LEATHER
+    N: bigcasares:nitric_acid
+    S: SLIME_BALL
+appearance:
+  java-item-definition: java/assets/bigcasares/items/acid_suit.json
+  bedrock-texture: bedrock/textures/item/acid_suit.png

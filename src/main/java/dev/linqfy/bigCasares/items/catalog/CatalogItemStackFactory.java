@@ -68,6 +68,7 @@ public final class CatalogItemStackFactory {
         definition.foodDefinition().ifPresent(food -> applyFood(meta, food));
         definition.combatDefinition().ifPresent(combat -> applyCombat(meta, definition.id(), combat));
         definition.armorDefinition().ifPresent(armor -> applyArmor(meta, definition.id(), armor));
+        definition.equippableDefinition().ifPresent(equippable -> applyEquippable(meta, equippable));
         if (definition.maxDamage() != null) {
             if (!(meta instanceof Damageable damageable)) {
                 throw new IllegalArgumentException(
@@ -147,6 +148,15 @@ public final class CatalogItemStackFactory {
         food.setSaturation(definition.saturation());
         food.setCanAlwaysEat(definition.canAlwaysEat());
         meta.setFood(food);
+    }
+
+    /** Worn with its own model (and its own view over the screen, if it has one) instead of the base material's. */
+    private static void applyEquippable(ItemMeta meta, ItemEquippableDefinition definition) {
+        EquippableComponent worn = meta.getEquippable();
+        worn.setSlot(EquipmentSlot.valueOf(definition.slot()));
+        worn.setModel(NamespacedKey.fromString(definition.model()));
+        worn.setCameraOverlay(definition.cameraOverlayKey().map(NamespacedKey::fromString).orElse(null));
+        meta.setEquippable(worn);
     }
 
     static void applyCombat(ItemMeta meta, String itemId, ItemCombatDefinition combat) {

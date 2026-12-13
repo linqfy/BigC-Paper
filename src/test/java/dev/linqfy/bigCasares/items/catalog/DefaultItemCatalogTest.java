@@ -62,7 +62,11 @@ class DefaultItemCatalogTest {
             "boss_summoner_arabian.yml",
             "hate_fragment_andean.yml",
             "boss_summoner_andean.yml",
-            "mandinga_guitar.yml"
+            "mandinga_guitar.yml",
+            "acid_umbrella.yml",
+            "gas_mask.yml",
+            "acid_suit.yml",
+            "antacid.yml"
         );
         ItemCatalogSeeder seeder = new ItemCatalogSeeder(names);
         seeder.seed(name -> resource("content/items/" + name), tempDir.resolve("items"));
@@ -70,7 +74,7 @@ class DefaultItemCatalogTest {
         CustomItemCatalog catalog = new ItemCatalogLoader().load(tempDir.resolve("items"));
         new ItemCatalogValidator().validate(catalog, Path.of("resourcepack"));
 
-        assertEquals(43, catalog.size());
+        assertEquals(47, catalog.size());
         assertTrue(catalog.find("copper_apple").isPresent());
         assertTrue(catalog.find("smoke_bomb").isPresent());
         assertTrue(catalog.find("prismarine_arrow").isPresent());

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -217,7 +218,7 @@ final class DonPollosCubeBattles {
             for (UUID viewer : boss.viewers) {
                 Player p = Bukkit.getPlayer(viewer);
                 if (p != null) {
-                    p.showTitle(net.kyori.adventure.title.Title.title(
+                    TitleSlot.show(p, net.kyori.adventure.title.Title.title(
                         LEGACY.deserialize("§a§l¡Ganaste las Batallas del Cubo!"), LEGACY.deserialize("§7Volves a la superficie"),
                         net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300),
                             java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(700))));
@@ -272,7 +273,7 @@ final class DonPollosCubeBattles {
             DonPollosBossPit pit = terrain.digPit(boss, player, settings.phase3().pitDepth());
             if (pit != null) {
                 boss.pits.add(pit);
-                player.showTitle(net.kyori.adventure.title.Title.title(
+                TitleSlot.show(player, net.kyori.adventure.title.Title.title(
                     LEGACY.deserialize("§6§lBatallas del Cubo"), LEGACY.deserialize("§eNo hay escape..."),
                     net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200),
                         java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(500))));
@@ -291,7 +292,7 @@ final class DonPollosCubeBattles {
         for (UUID viewer : boss.viewers) {
             Player p = Bukkit.getPlayer(viewer);
             if (p != null) {
-                p.showTitle(net.kyori.adventure.title.Title.title(
+                TitleSlot.show(p, net.kyori.adventure.title.Title.title(
                     LEGACY.deserialize("§6§lRonda " + round), LEGACY.deserialize("§eBatallas del Cubo"),
                     net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200),
                         java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(500))));

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mythicdungeons.boss.enlil;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
@@ -374,7 +375,7 @@ final class EnlilFight implements BossEncounterController {
                 EnlilTornadoes.hitThenPush(player, EnlilTuning.LANDING_DAMAGE, boss,
                     new Vector(push.x() * 0.55, 0.35, push.z() * 0.55));
             }
-            player.showTitle(Title.title(LEGACY.deserialize(""),
+            TitleSlot.show(player, Title.title(LEGACY.deserialize(""),
                 LEGACY.deserialize("§e¡Enlil tocó tierra! §f¡Pegale de cerca!"),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
         }
@@ -407,7 +408,7 @@ final class EnlilFight implements BossEncounterController {
                 context.animate("fall");
                 sound(Sound.ENTITY_BREEZE_DEATH, 3.0f, 0.5f);
                 for (Player player : players) {
-                    player.showTitle(Title.title(LEGACY.deserialize("§6¡Las tablillas se rompieron!"),
+                    TitleSlot.show(player, Title.title(LEGACY.deserialize("§6¡Las tablillas se rompieron!"),
                         LEGACY.deserialize("§e¡Enlil cae al agua! §fAtacalo ahora."),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2000), Duration.ofMillis(400))));
                 }

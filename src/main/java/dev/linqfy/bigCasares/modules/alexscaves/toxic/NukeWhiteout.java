@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.alexscaves.toxic;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.alexscaves.core.block.remap.BedrockPlayers;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -65,7 +66,7 @@ final class NukeWhiteout {
     };
 
     /** Java: the white glyph as a title, which the client fades in and out by itself. */
-    static final Screen TITLE = (player, in, hold, out) -> player.showTitle(Title.title(
+    static final Screen TITLE = (player, in, hold, out) -> TitleSlot.show(player, Title.title(
         Component.text(GLYPH).font(Key.key(FONT)).color(NamedTextColor.WHITE), Component.empty(),
         Title.Times.times(seconds(in), seconds(hold), seconds(out))));
 

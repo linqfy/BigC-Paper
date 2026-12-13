@@ -2,10 +2,14 @@ package dev.linqfy.bigCasares.modules.acidrain;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
-import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.model.JavaModelKeys;
 import dev.linqfy.bigCasares.modules.environment.EnvironmentalVisualService;
+import dev.linqfy.bigCasares.modules.resourcepack.BukkitResourcePackGateway;
+import dev.linqfy.bigCasares.modules.resourcepack.JavaPackDelivery;
+import dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -13,13 +17,9 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -44,12 +44,18 @@ final class AcidRainRuntime {
     private final Clock clock;
     private final Random random = new Random();
     private final AcidRainExposureCache exposureCache = new AcidRainExposureCache();
-    private final Map<UUID, BossBar> bossBars = new LinkedHashMap<>();
     private final Map<String, WeatherSnapshot> weatherSnapshots = new LinkedHashMap<>();
-    private final Map<UUID, AcidRainMobType> spawnedMobs = new LinkedHashMap<>();
-    private final Map<UUID, JavaModelHandle> mobModels = new LinkedHashMap<>();
-    private final Map<UUID, AcidRainMobAnimation> mobAnimations = new LinkedHashMap<>();
-    private final Map<UUID, Long> mobAnimationLocksUntil = new LinkedHashMap<>();
+    private final AcidRainWeather weather;
+    private final AcidRainMobController mobs;
+    private final AcidRainHazards hazards;
+    /** The storm on the screen and in the action bar (no boss bar, no chat spam). */
+    private final AcidRainHud hud = new AcidRainHud();
+    /** The catalog's umbrella, gas mask, acid suit and antacid. */
+    private final AcidRainGear gear;
+    /** Players the umbrella keeps dry right now, and the tick it last lost durability. */
+    private final Set<UUID> underUmbrella = new java.util.HashSet<>();
+    private final Map<UUID, Long> umbrellaWornAt = new java.util.HashMap<>();
+    private AcidRainLevel lastLevel;
     private AcidRainSettings settings;
     private AcidRainConfigLoadResult configLoad;
     private AcidRainStormService stormService;
@@ -58,12 +64,9 @@ final class AcidRainRuntime {
     private AcidRainProtectionService protectionService;
     private AcidRainMobSpawnService mobSpawnService;
     private final EnvironmentalVisualService environmentalVisuals;
-    private final JavaModelGateway models;
     private AcidRainState lastState = AcidRainState.INACTIVE;
     private long tickCounter;
     private long environmentTicks;
-    private long mobParticleTicks;
-    private long mobAnimationTicks;
     private long lastWarningMessageEpochSecond = Long.MIN_VALUE;
     private boolean manuallyStoppedPresentation;
 
@@ -75,22 +78,51 @@ final class AcidRainRuntime {
         JavaModelGateway models
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.weather = new AcidRainWeather(new BukkitResourcePackGateway(plugin.getServer()),
+            clock::millis);
         this.settings = Objects.requireNonNull(settings, "settings");
         this.configLoad = Objects.requireNonNull(configLoad, "configLoad");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.models = Objects.requireNonNull(models, "models");
+        this.mobs = new AcidRainMobController(plugin, Objects.requireNonNull(models, "models"),
+            () -> this.settings.mobs(), AcidRainRuntime::resolveSound);
         this.stormService = new AcidRainStormService(settings, clock);
         this.damageService = new AcidRainDamageService(settings);
         this.environmentService = new AcidRainEnvironmentService(settings.environment());
         this.protectionService = new AcidRainProtectionService(settings.protection());
+        this.gear = new AcidRainGear(stack -> plugin.getCustomItemRegistry().resolveItemId(stack));
+        this.protectionService.gear(gear);
         this.mobSpawnService = new AcidRainMobSpawnService(settings.mobs());
         this.environmentalVisuals = new EnvironmentalVisualService(settings.feedback().visuals());
+        this.hazards = new AcidRainHazards(plugin, () -> this.settings, this::exposureSnapshot,
+            AcidRainRuntime::resolveSound, playerId -> {
+                this.stormService.decontaminate(playerId.toString());
+                hud.washed(playerId);
+            });
+        this.mobs.onMelted(hazards::onMobMelted);
+        this.mobs.onPuddle(hazards::puddleAt);
+        this.hazards.acidProof(gear::acidProof);
+        this.hazards.openSky(player -> exposureCache.isExposed(player, tickCounter, this.settings));
+        this.hud.umbrella(underUmbrella::contains);
+        stormService.deferAutomaticStart(clock.instant());
+    }
+
+    /** Lets the storm draw on the screens of Java players with the pack (tideframe-ui); null keeps it text only. */
+    void overlays(ScreenOverlays overlays) {
+        hud.overlays(overlays);
+    }
+
+    /** Water, milk or an antacid washed the player clean. */
+    void washed(Player player) {
+        stormService.decontaminate(player.getUniqueId().toString());
+        hud.washed(player.getUniqueId());
     }
 
     AcidRainStartResult start(AcidRainLevel level) {
-        manuallyStoppedPresentation = false;
         AcidRainStartResult result = stormService.startNow(level == null ? settings.defaultLevel() : level, clock.instant());
         if (result.started()) {
+            // Only a storm that really starts lifts a manual stop: a refused start (while the last one is still
+            // passing) must not bring the weather layer or the overlays back.
+            manuallyStoppedPresentation = false;
             onStateChanged(AcidRainState.INACTIVE, AcidRainState.ACTIVE, stormService.snapshot());
         }
         return result;
@@ -100,11 +132,14 @@ final class AcidRainRuntime {
         AcidRainTransitionResult result = stormService.stop(clock.instant(), reason);
         mobSpawnService.stop();
         if (result.transitioned()) {
+            tell("Un admin cortó la lluvia ácida.", NamedTextColor.GRAY);
+            hud.clearAll(plugin.getServer().getOnlinePlayers());
+            // Stopped by hand: the pack dissolves within two seconds.
+            mobs.meltAll(40L);
             manuallyStoppedPresentation = true;
             damageService.clear();
             environmentService.resetEvent();
             exposureCache.clear();
-            clearBossBars();
             stormService.clearTemporaryState();
             restoreWeather();
         }
@@ -125,9 +160,15 @@ final class AcidRainRuntime {
         if (before != snapshot.state()) {
             onStateChanged(before, snapshot.state(), snapshot);
         }
-        if (snapshot.state() == AcidRainState.WARNING) {
-            maybeSendWarning(snapshot, now);
+        if (snapshot.state() == AcidRainState.ACTIVE && before == AcidRainState.ACTIVE && lastLevel != null
+            && snapshot.level() != lastLevel) {
+            // Escalation: say it, and darken the sky from toxic up.
+            tell("La lluvia se volvió " + levelName(snapshot.level()).toUpperCase(java.util.Locale.ROOT)
+                + ": quema más rápido.", NamedTextColor.RED);
+            playSound(affectedPlayers(), settings.feedback().startSound());
+            applyWeather(snapshot);
         }
+        lastLevel = snapshot.state() == AcidRainState.INACTIVE ? null : snapshot.level();
         lastState = snapshot.state();
     }
 
@@ -142,7 +183,10 @@ final class AcidRainRuntime {
             if (!decision.applies()) {
                 continue;
             }
-            player.damage(decision.damage());
+            // A player soaked in acid (full meter) takes half again as much.
+            double damage = decision.damage() * hud.meter().damageMultiplier(player.getUniqueId().toString());
+            player.damage(damage);
+            hud.burned(player, damage, storm, settings, exposure);
             applyLevelEffects(player, storm.level());
             stormService.contaminate(new AcidRainContamination(
                 player.getUniqueId().toString(),
@@ -156,13 +200,17 @@ final class AcidRainRuntime {
         tickCounter += 10L;
         AcidRainSnapshot storm = stormService.snapshot();
         if (storm.state() == AcidRainState.INACTIVE || manuallyStoppedPresentation) {
-            clearBossBars();
+            weather.stormOver();
+            // The weather layer comes off here, a tick at a time, so it waits out the gap between reloads.
+            if (weather.anyRequested()) {
+                for (Player player : plugin.getServer().getOnlinePlayers()) updateWeather(player, storm);
+            }
             return;
         }
-        updateBossBars(storm);
-        if (settings.feedback().actionBar().enabled()
-            && tickCounter % settings.feedback().actionBar().intervalTicks() == 0L) {
-            updateActionBars(storm);
+        for (Player player : plugin.getServer().getOnlinePlayers()) updateWeather(player, storm);
+        if (settings.feedback().actionBar().enabled()) {
+            hud.tick(plugin.getServer().getOnlinePlayers(), storm, settings, this::exposureSnapshot,
+                player -> storm.worlds().isAffected(player.getWorld().getName()));
         }
         if ((storm.state() == AcidRainState.WARNING || storm.state() == AcidRainState.ACTIVE)
             && settings.feedback().particles().enabled()
@@ -189,70 +237,36 @@ final class AcidRainRuntime {
     }
 
     void tickMobs() {
-        mobAnimationTicks += 10L;
         AcidRainSnapshot storm = stormService.snapshot();
         syncMobScheduler(storm);
-        AcidRainMobCycleDecision decision = mobSpawnService.cycleDecision(storm, activeMobCount(), 10L);
-        if (decision.spawnAllowed() && decision.attempts() > 0) {
-            spawnMobs(storm, decision.attempts());
-        }
-        tickMobAnimations();
-        tickMobAmbientParticles(storm);
+        AcidRainMobCycleDecision decision = mobSpawnService.cycleDecision(storm, mobs.activeCount(), 10L);
+        mobs.tick(10L, storm, decision.spawnAllowed() ? decision.attempts() : 0, mobSpawnService::pickType);
+        hazards.tick(10L, storm);
     }
 
-    private void tickMobAnimations() {
-        for (UUID entityId : new ArrayList<>(spawnedMobs.keySet())) {
-            Entity entity = Bukkit.getEntity(entityId);
-            if (!(entity instanceof LivingEntity living) || living.isDead() || !living.isValid()) {
-                continue;
-            }
-            long lockedUntil = mobAnimationLocksUntil.getOrDefault(entityId, 0L);
-            if (mobAnimationTicks < lockedUntil) {
-                continue;
-            }
-            var velocity = living.getVelocity();
-            double horizontalSpeedSquared = velocity.getX() * velocity.getX() + velocity.getZ() * velocity.getZ();
-            setMobLoop(living, AcidRainMobAnimation.loopFor(horizontalSpeedSquared));
-        }
+    void onMilk(Player player) {
+        hazards.onMilk(player);
     }
 
-    private void tickMobAmbientParticles(AcidRainSnapshot storm) {
-        AcidRainMobAmbientSettings ambient = settings.mobs().ambient();
-        if (!settings.mobs().enabled() || !ambient.enabled()
-            || storm == null || storm.state() != AcidRainState.ACTIVE) {
-            mobParticleTicks = 0;
-            return;
-        }
-        mobParticleTicks += 10L;
-        if (mobParticleTicks % ambient.intervalTicks() != 0L) {
-            return;
-        }
-        int count = Math.max(0, ambient.count());
-        if (count == 0) {
-            return;
-        }
-        Particle particle;
-        try {
-            particle = Particle.valueOf(ambient.particle().toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException failure) {
-            particle = Particle.SPORE_BLOSSOM_AIR;
-        }
-        activeMobCount();
-        for (Map.Entry<UUID, AcidRainMobType> entry : spawnedMobs.entrySet()) {
-            Entity entity = Bukkit.getEntity(entry.getKey());
-            if (entity == null || entity.isDead() || !entity.isValid()) {
-                continue;
-            }
-            entity.getWorld().spawnParticle(
-                particle,
-                entity.getLocation().add(0.0, 1.0, 0.0),
-                count,
-                0.3,
-                0.4,
-                0.3,
-                0.0
-            );
-        }
+    boolean tryFillFlask(Player player, ItemStack held, org.bukkit.inventory.EquipmentSlot hand) {
+        // A catalog item that happens to be a glass bottle (the nitric acid) is not an empty bottle.
+        if (gear.id(held) != null) return false;
+        return hazards.tryFill(player, held, stormService.snapshot(), hand);
+    }
+
+    /** Something was eaten or drunk: the antacid washes the acid off and heals a little. */
+    void onConsume(Player player, ItemStack item) {
+        if (!gear.is(item, AcidRainGear.ANTACID)) return;
+        hazards.antacid(player);
+        var maxHealth = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        double max = maxHealth == null ? 20.0 : maxHealth.getValue();
+        player.setHealth(Math.min(max, player.getHealth() + AcidRainGear.ANTACID_HEAL));
+        player.sendActionBar(Component.text("El antiácido te sacó el ácido de encima (+2❤)", NamedTextColor.AQUA));
+    }
+
+    boolean onFlaskSplash(org.bukkit.entity.ThrownPotion potion, java.util.Collection<LivingEntity> affected,
+                          java.util.function.BiConsumer<LivingEntity, Double> setIntensity) {
+        return hazards.onFlaskSplash(potion, affected, setIntensity);
     }
 
     private void syncMobScheduler(AcidRainSnapshot storm) {
@@ -266,277 +280,97 @@ final class AcidRainRuntime {
         }
     }
 
-    private int activeMobCount() {
-        spawnedMobs.keySet().removeIf(uuid -> {
-            Entity entity = Bukkit.getEntity(uuid);
-            return entity == null || entity.isDead() || !entity.isValid();
-        });
-        pruneMobModels();
-        return spawnedMobs.size();
-    }
-
     /**
-     * Releases model trackers whose entities are gone. Mobs that survive past
-     * the TOXIC phase keep their models (they stay visible vanilla-less mobs),
-     * so this map is intentionally NOT cleared on storm end - only here, on
-     * death and on module shutdown.
-     */
-    private void pruneMobModels() {
-        mobModels.keySet().removeIf(uuid -> {
-            Entity entity = Bukkit.getEntity(uuid);
-            if (entity == null || entity.isDead() || !entity.isValid()) {
-                JavaModelHandle handle = mobModels.get(uuid);
-                if (handle != null) {
-                    try {
-                        models.close(handle);
-                    } catch (RuntimeException ignored) {
-                        // Tracker may already be gone with its entity; nothing to do.
-                    }
-                }
-                mobAnimations.remove(uuid);
-                mobAnimationLocksUntil.remove(uuid);
-                return true;
-            }
-            return false;
-        });
-    }
-
-    private void spawnMobs(AcidRainSnapshot storm, int attempts) {
-        List<Player> candidates = new ArrayList<>();
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            if (storm.worlds().isAffected(player.getWorld().getName())) {
-                candidates.add(player);
-            }
-        }
-        if (candidates.isEmpty()) {
-            return;
-        }
-        for (int index = 0; index < attempts; index++) {
-            AcidRainMobType type = mobSpawnService.pickType();
-            if (type == null) {
-                continue;
-            }
-            Player target = candidates.get(random.nextInt(candidates.size()));
-            spawnMobAt(target, type);
-        }
-    }
-
-    private void spawnMobAt(Player target, AcidRainMobType type) {
-        World world = target.getWorld();
-        int radius = Math.max(1, settings.mobs().radius());
-        Location spawn = findMobSpawnLocation(world, target.getLocation(), radius);
-        if (spawn == null) {
-            return;
-        }
-        try {
-            LivingEntity entity = (LivingEntity) world.spawnEntity(
-                spawn,
-                BukkitAcidRainMobFactory.entityTypeFor(type)
-            );
-            BukkitAcidRainMobFactory.configure(entity, type);
-            AcidRainMobIdentity.tag(new BukkitAcidRainMobTagStore(entity.getPersistentDataContainer()), type);
-            spawnedMobs.put(entity.getUniqueId(), type);
-            attachMobModel(entity, type);
-            playMobSpawnEffect(entity.getLocation());
-        } catch (RuntimeException failure) {
-            plugin.getLogger().warning("[AcidRain] Failed to spawn " + type + ": " + failure.getMessage());
-        }
-    }
-
-    private Location findMobSpawnLocation(World world, Location center, int radius) {
-        for (int attempt = 0; attempt < 8; attempt++) {
-            int x = center.getBlockX() + random.nextInt(radius * 2 + 1) - radius;
-            int z = center.getBlockZ() + random.nextInt(radius * 2 + 1) - radius;
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
-                continue;
-            }
-            int y = Math.max(world.getMinHeight() + 1,
-                Math.min(world.getMaxHeight() - 2, world.getHighestBlockYAt(x, z) + 1));
-            if (hasMobClearance(world, x, y, z)) {
-                return new Location(world, x + 0.5, y, z + 0.5);
-            }
-        }
-        return null;
-    }
-
-    private static boolean hasMobClearance(World world, int x, int y, int z) {
-        if (world.getBlockAt(x, y - 1, z).isPassable()) {
-            return false;
-        }
-        for (int offsetX = -1; offsetX <= 1; offsetX++) {
-            for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
-                if (!world.getBlockAt(x + offsetX, y, z + offsetZ).isPassable()
-                    || !world.getBlockAt(x + offsetX, y + 1, z + offsetZ).isPassable()) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Attaches the model dedicated to this mob family and hides the vanilla
-     * base entity, so the custom mutant is the mob's only visual. The vanilla hitbox
-     * and AI remain untouched (invisible entities stay fully targetable). A
-     * failed attach only logs a warning and leaves the vanilla mob visible.
-     */
-    private void attachMobModel(LivingEntity entity, AcidRainMobType type) {
-        try {
-            JavaModelHandle handle = models.attach(entity, AcidRainMobModels.modelKeyFor(type));
-            models.scale(handle, scaleFor(type));
-            mobModels.put(entity.getUniqueId(), handle);
-            setMobLoop(entity, AcidRainMobAnimation.IDLE);
-        } catch (RuntimeException failure) {
-            plugin.getLogger().warning(
-                "[AcidRain] Could not attach model to Toxic " + type.label() + ": " + failure.getMessage());
-        }
-    }
-
-    /**
-     * Per-model sizing against the three vanilla hitboxes.
-     */
-    private static float scaleFor(AcidRainMobType type) {
-        return switch (type) {
-            case CRAWLER -> 0.95f;
-            case BRUTE -> 1.0f;
-            case SPITTER -> 0.95f;
-        };
-    }
-
-    /**
-     * Called when a tagged Acid Rain mob dies: releases its model tracker and
-     * adds the catalog {@code nitric_acid} drop (no crafting recipe) to the
-     * vanilla drop list according to {@code mobs.drops}.
+     * A tagged Acid Rain mob died: release its model, replace the vanilla
+     * loot with the family's {@code nitric_acid} drop.
      */
     void onMobDeath(LivingEntity entity, AcidRainMobTagStore store, List<ItemStack> drops) {
-        spawnedMobs.remove(entity.getUniqueId());
-        releaseMobModel(entity.getUniqueId());
-        int amount = AcidRainMobDrops.rollAmount(settings.mobs().drops(), random);
-        if (amount <= 0) {
-            return;
-        }
-        try {
-            drops.add(plugin.getCustomItemRegistry().createItemStack("nitric_acid", amount));
-        } catch (RuntimeException failure) {
-            plugin.getLogger().warning(
-                "[AcidRain] Could not create nitric acid drop: " + failure.getMessage());
-        }
+        AcidRainMobType type = AcidRainMobIdentity.typeOf(store).orElse(AcidRainMobType.CRAWLER);
+        mobs.onDeath(entity, type, drops, amount -> {
+            try {
+                return plugin.getCustomItemRegistry().createItemStack("nitric_acid", amount);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().warning("[AcidRain] Could not create nitric acid drop: " + failure.getMessage());
+                return null;
+            }
+        });
     }
 
-    void onMobAttack(LivingEntity entity) {
-        playMobOneShot(entity, AcidRainMobAnimation.ATTACK);
+    void onMobAttack(LivingEntity entity, Entity victim) {
+        mobs.onAttack(entity);
+        if (victim instanceof Player player && mobs.typeOf(entity) == AcidRainMobType.BRUTE
+            && player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR) {
+            hazards.corrodeByHit(player);
+        }
     }
 
     void onMobHurt(LivingEntity entity) {
-        playMobOneShot(entity, AcidRainMobAnimation.HURT);
+        mobs.onHurt(entity);
     }
 
-    private void playMobOneShot(LivingEntity entity, AcidRainMobAnimation animation) {
-        UUID entityId = entity.getUniqueId();
-        JavaModelHandle handle = mobModels.get(entityId);
-        if (handle == null || !animation.oneShot()) {
-            return;
-        }
-        mobAnimationLocksUntil.put(entityId, mobAnimationTicks + animation.lockTicks());
-        mobAnimations.put(entityId, animation);
-        boolean started;
-        try {
-            started = models.animateOnce(handle, animation.key(), () -> {
-                mobAnimationLocksUntil.remove(entityId);
-                mobAnimations.remove(entityId);
-            });
-        } catch (RuntimeException failure) {
-            started = false;
-        }
-        if (!started) {
-            mobAnimationLocksUntil.remove(entityId);
-            mobAnimations.remove(entityId);
-        }
+    void onEntitiesLoaded(java.util.Collection<? extends Entity> entities) {
+        mobs.onEntitiesLoaded(entities);
     }
 
-    private void setMobLoop(LivingEntity entity, AcidRainMobAnimation animation) {
-        UUID entityId = entity.getUniqueId();
-        if (mobAnimations.get(entityId) == animation) {
-            return;
-        }
-        JavaModelHandle handle = mobModels.get(entityId);
-        if (handle == null) {
-            return;
-        }
-        try {
-            if (models.animate(handle, animation.key())) {
-                mobAnimations.put(entityId, animation);
-            }
-        } catch (RuntimeException ignored) {
-            mobAnimations.remove(entityId);
-        }
+    void removeOrphanMobs() {
+        mobs.removeOrphans();
     }
 
-    private void releaseMobModel(UUID entityId) {
-        mobAnimations.remove(entityId);
-        mobAnimationLocksUntil.remove(entityId);
-        JavaModelHandle handle = mobModels.remove(entityId);
-        if (handle != null) {
-            try {
-                models.close(handle);
-            } catch (RuntimeException ignored) {
-                // Tracker may already be gone with its entity; nothing to do.
-            }
-        }
+    boolean replaceSpitterShot(LivingEntity shooter, org.bukkit.util.Vector arrowVelocity) {
+        return mobs.replaceShot(shooter, arrowVelocity);
     }
 
-    private void releaseAllMobModels() {
-        for (JavaModelHandle handle : new ArrayList<>(mobModels.values())) {
-            try {
-                models.close(handle);
-            } catch (RuntimeException ignored) {
-                // Tracker may already be gone with its entity; nothing to do.
-            }
-        }
-        mobModels.clear();
-        mobAnimations.clear();
-        mobAnimationLocksUntil.clear();
+    boolean onAcidSpitHit(org.bukkit.entity.Projectile projectile, Entity hit) {
+        return mobs.onProjectileHit(projectile, hit);
     }
 
-    private void playMobSpawnEffect(Location location) {
-        if (!settings.mobs().enabled()) {
-            return;
-        }
-        AcidRainMobSpawnEffectSettings effect = settings.mobs().spawnEffect();
-        if (!effect.enabled()) {
-            return;
-        }
-        int particles = Math.max(0, effect.particles());
-        if (particles > 0) {
-            location.getWorld().spawnParticle(
-                Particle.SMOKE,
-                location.clone().add(0.0, 0.5, 0.0),
-                particles,
-                0.4,
-                0.4,
-                0.4,
-                0.02
-            );
-        }
-        AcidRainSoundSettings sound = effect.sound();
-        if (sound.enabled()) {
-            Sound resolved = resolveSound(sound.sound());
-            if (resolved != null) {
-                location.getWorld().playSound(location, resolved, sound.volume(), sound.pitch());
-            }
-        }
+    /** Ticks the storm mobs get to dissolve during the recovery phase. */
+    private long meltWindowTicks() {
+        long ending = Math.max(0, settings.duration().endingSeconds()) * 20L;
+        long margin = settings.mobs().tuning().meltTicks() + 20L;
+        return Math.max(20L, ending - margin);
     }
 
     void invalidateExposure(UUID playerId) {
         exposureCache.invalidate(playerId);
     }
 
+    void worldChanged(Player player) {
+        invalidateExposure(player.getUniqueId());
+        updateWeather(player, stormService.snapshot());
+    }
+
+    private void updateWeather(Player player, AcidRainSnapshot storm) {
+        var packs = plugin.getResourcePackModule();
+        // The layer goes in when the warning starts (the client reloads its resources for a moment, while the player
+        // can still reach a roof) and stays until the storm is over, so the reload never lands in the rain.
+        boolean active = storm.state() != AcidRainState.INACTIVE && !manuallyStoppedPresentation
+            && storm.worlds().isAffected(player.getWorld().getName());
+        var layer = active && packs != null ? packs.acidWeatherFor(player) : java.util.Optional.<JavaPackDelivery>empty();
+        // The main pack sent again (a pack reload, a retry) is not "loaded" for a moment: a layer the player already
+        // has stays, instead of coming off and going back on, two reloads for nothing.
+        if (active && layer.isEmpty() && weather.holds(player.getUniqueId())) return;
+        weather.update(player.getUniqueId(), layer);
+    }
+
+    /** The client answered about a resource pack: the weather layer retries a failed download, never a refusal. */
+    void packAnswered(UUID playerId, UUID packId, String status) {
+        AcidRainWeather.Answer answer = switch (status) {
+            case "SUCCESSFULLY_LOADED" -> AcidRainWeather.Answer.LOADED;
+            case "FAILED_DOWNLOAD", "INVALID_URL", "FAILED_RELOAD" -> AcidRainWeather.Answer.FAILED;
+            case "DECLINED" -> AcidRainWeather.Answer.DECLINED;
+            default -> AcidRainWeather.Answer.OTHER;
+        };
+        weather.answered(playerId, packId, answer);
+    }
+
     void removePlayer(UUID playerId) {
+        weather.forget(playerId);
         exposureCache.invalidate(playerId);
-        BossBar bossBar = bossBars.remove(playerId);
-        if (bossBar != null) {
-            bossBar.removeAll();
-        }
+        underUmbrella.remove(playerId);
+        umbrellaWornAt.remove(playerId);
+        hazards.forget(playerId);
+        hud.forget(playerId);
     }
 
     void updateSettings(AcidRainSettings settings, AcidRainConfigLoadResult load) {
@@ -549,9 +383,6 @@ final class AcidRainRuntime {
         mobSpawnService.updateSettings(settings.mobs());
         environmentalVisuals.updateSettings(settings.feedback().visuals());
         exposureCache.clear();
-        for (BossBar bossBar : bossBars.values()) {
-            bossBar.setStyle(parseStyle(settings.feedback().bossBar().style()));
-        }
     }
 
     void markConfigLoad(AcidRainConfigLoadResult load) {
@@ -565,30 +396,31 @@ final class AcidRainRuntime {
     List<String> infoLines(AcidRainConfigLoadResult load) {
         AcidRainSnapshot snapshot = stormService.snapshot();
         List<String> lines = new ArrayList<>();
-        lines.add(ChatColor.GREEN + "Acid Rain");
-        lines.add(ChatColor.GRAY + "State: " + ChatColor.YELLOW + snapshot.state());
-        lines.add(ChatColor.GRAY + "Level: " + ChatColor.YELLOW + snapshot.level());
-        lines.add(ChatColor.GRAY + "Remaining: " + ChatColor.YELLOW + formatTime(snapshot.remainingSeconds()));
-        lines.add(ChatColor.GRAY + "Affected worlds: " + ChatColor.YELLOW + String.join(", ", settings.worlds().enabled()));
+        lines.add(ChatColor.GREEN + "Lluvia ácida");
+        lines.add(ChatColor.GRAY + "Estado: " + ChatColor.YELLOW + stateName(snapshot.state()));
+        lines.add(ChatColor.GRAY + "Nivel: " + ChatColor.YELLOW + levelName(snapshot.level()));
+        lines.add(ChatColor.GRAY + "Falta: " + ChatColor.YELLOW + formatTime(snapshot.remainingSeconds()));
+        lines.add(ChatColor.GRAY + "Mundos: " + ChatColor.YELLOW + String.join(", ", settings.worlds().enabled()));
         lines.add(ChatColor.GRAY + "Mobs: " + (settings.mobs().enabled()
-            ? ChatColor.GREEN + "enabled (all active levels)"
-            : ChatColor.RED + "disabled"));
-        lines.add(ChatColor.GRAY + "Config: " + (load.valid() ? ChatColor.GREEN + "valid" : ChatColor.RED + "invalid"));
+            ? ChatColor.GREEN + "activados (en todos los niveles)"
+            : ChatColor.RED + "desactivados"));
+        lines.add(ChatColor.GRAY + "Config: " + (load.valid() ? ChatColor.GREEN + "válida" : ChatColor.RED + "inválida"));
         if (!load.valid()) {
-            lines.add(ChatColor.RED + "Errors: " + load.errors().size());
+            lines.add(ChatColor.RED + "Errores: " + load.errors().size());
         }
         return lines;
     }
 
     void shutdown() {
+        hud.clearAll(plugin.getServer().getOnlinePlayers());
         stormService.shutdown();
         mobSpawnService.stop();
-        spawnedMobs.clear();
-        releaseAllMobModels();
+        mobs.shutdown();
+        hazards.shutdown();
         damageService.clear();
         environmentService.resetEvent();
         exposureCache.clear();
-        clearBossBars();
+        weather.clear();
         restoreWeather();
     }
 
@@ -597,6 +429,11 @@ final class AcidRainRuntime {
             || player.getGameMode() == GameMode.CREATIVE
             || player.getGameMode() == GameMode.SPECTATOR;
         boolean exposed = exposureCache.isExposed(player, tickCounter, settings);
+        if (exposed && !bypass && underUmbrella(player)) {
+            exposed = false;
+        } else if (!exposed) {
+            underUmbrella.remove(player.getUniqueId());
+        }
         double protection = protectionService.protectionFor(player);
         return new AcidRainExposureSnapshot(
             player.getUniqueId().toString(),
@@ -608,11 +445,37 @@ final class AcidRainRuntime {
         );
     }
 
+    /**
+     * Whether an umbrella in either hand keeps the player out of the rain. While it does in an active storm it loses
+     * one point of durability every {@link AcidRainGear#UMBRELLA_WEAR_TICKS} ticks (it breaks like a tool).
+     */
+    private boolean underUmbrella(Player player) {
+        UUID id = player.getUniqueId();
+        org.bukkit.inventory.EquipmentSlot hand = gear.umbrellaHand(player);
+        if (hand == null) {
+            underUmbrella.remove(id);
+            return false;
+        }
+        underUmbrella.add(id);
+        AcidRainSnapshot storm = stormService.snapshot();
+        if (storm.state() == AcidRainState.ACTIVE && storm.worlds().isAffected(player.getWorld().getName())) {
+            long last = umbrellaWornAt.getOrDefault(id, Long.MIN_VALUE / 2);
+            if (tickCounter - last >= AcidRainGear.UMBRELLA_WEAR_TICKS) {
+                umbrellaWornAt.put(id, tickCounter);
+                player.damageItemStack(hand, 1);
+            }
+        }
+        return true;
+    }
+
     private void onStateChanged(AcidRainState before, AcidRainState after, AcidRainSnapshot snapshot) {
         if (after == AcidRainState.WARNING) {
             environmentService.resetEvent();
-            broadcastMessages(settings.warning().messages());
-            playSound(plugin.getServer().getOnlinePlayers(), settings.warning().sound());
+            // Only where it will rain: the countdown itself is on the screen (and in the action bar).
+            for (Player player : affectedPlayers()) {
+                for (String line : settings.warning().messages()) player.sendMessage(color(line));
+            }
+            playSound(affectedPlayers(), settings.warning().sound());
             lastWarningMessageEpochSecond = clock.instant().getEpochSecond();
             return;
         }
@@ -621,107 +484,60 @@ final class AcidRainRuntime {
             environmentService.resetEvent();
             environmentTicks = 0;
             applyWeather(snapshot);
-            plugin.getServer().broadcastMessage(ChatColor.DARK_GREEN + "[Acid Rain] "
-                + ChatColor.GREEN + "La lluvia acida comenzo. Intensidad: " + snapshot.level());
+            tell("Empezó la lluvia " + levelName(snapshot.level()) + ". Quema a quien esté a cielo abierto.",
+                NamedTextColor.GREEN);
             playSound(affectedPlayers(), settings.feedback().startSound());
             return;
         }
         if (after == AcidRainState.ENDING) {
+            // The weather layer stays until the storm is over (restoreWeather): taking it off here and putting it
+            // back on the next tick would reload the client's resources twice in a row.
             mobSpawnService.stop();
+            mobs.meltAll(meltWindowTicks());
             damageService.clear();
             environmentService.resetEvent();
             stormService.clearTemporaryState();
-            plugin.getServer().broadcastMessage(ChatColor.YELLOW + "[Acid Rain] La tormenta entra en recuperacion.");
+            tell("La lluvia ácida está pasando.", NamedTextColor.YELLOW);
             playSound(affectedPlayers(), settings.feedback().stopSound());
             return;
         }
         if (after == AcidRainState.INACTIVE) {
             mobSpawnService.stop();
-            spawnedMobs.clear();
+            // Covers storms that skip recovery (ending-seconds 0): nothing outlives the storm.
+            mobs.meltAll(20L);
             damageService.clear();
             environmentService.resetEvent();
             stormService.clearTemporaryState();
-            clearBossBars();
             restoreWeather();
+            if (before == AcidRainState.ENDING) tell("Pasó la lluvia ácida.", NamedTextColor.GREEN);
+            hud.clearAll(plugin.getServer().getOnlinePlayers());
+            hud.meter().clearAll();
             manuallyStoppedPresentation = false;
         }
     }
 
-    private void maybeSendWarning(AcidRainSnapshot snapshot, Instant now) {
-        int interval = Math.max(1, settings.warning().messageIntervalSeconds());
-        long epoch = now.getEpochSecond();
-        if (epoch - lastWarningMessageEpochSecond >= interval) {
-            broadcastMessages(settings.warning().messages());
-            playSound(affectedPlayers(), settings.warning().sound());
-            lastWarningMessageEpochSecond = epoch;
-        }
+    /** A short line to the players of the worlds the storm covers, never to the whole server. */
+    private void tell(String text, NamedTextColor colour) {
+        Component line = Component.text("[Lluvia ácida] ", NamedTextColor.DARK_GREEN, TextDecoration.BOLD)
+            .append(Component.text(text, colour).decoration(TextDecoration.BOLD, false));
+        for (Player player : affectedPlayers()) player.sendMessage(line);
     }
 
-    private void broadcastMessages(List<String> messages) {
-        for (String message : messages) {
-            plugin.getServer().broadcastMessage(color(message));
-        }
+    static String levelName(AcidRainLevel level) {
+        return switch (level == null ? AcidRainLevel.ACID : level) {
+            case ACID -> "ácida";
+            case TOXIC -> "tóxica";
+            case CHEMICAL -> "química";
+        };
     }
 
-    private void updateBossBars(AcidRainSnapshot storm) {
-        if (!settings.feedback().bossBar().enabled()) {
-            clearBossBars();
-            return;
-        }
-        List<UUID> active = new ArrayList<>();
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            if (!settings.worlds().isAffected(player.getWorld().getName())) {
-                continue;
-            }
-            active.add(player.getUniqueId());
-            AcidRainState state = storm.state();
-            BossBar bossBar = bossBars.computeIfAbsent(player.getUniqueId(), ignored -> {
-                BossBar created = Bukkit.createBossBar(
-                    "Acid Rain",
-                    parseColor(settings.feedback().bossBar().colorFor(state)),
-                    parseStyle(settings.feedback().bossBar().style())
-                );
-                created.addPlayer(player);
-                return created;
-            });
-            if (!bossBar.getPlayers().contains(player)) {
-                bossBar.addPlayer(player);
-            }
-            bossBar.setColor(parseColor(settings.feedback().bossBar().colorFor(state)));
-            AcidRainExposureSnapshot exposure = exposureSnapshot(player);
-            bossBar.setTitle(bossBarTitle(storm, exposure));
-            bossBar.setProgress(progress(storm));
-            bossBar.setVisible(true);
-        }
-        bossBars.keySet().removeIf(playerId -> {
-            if (active.contains(playerId)) {
-                return false;
-            }
-            BossBar bar = bossBars.get(playerId);
-            if (bar != null) {
-                bar.removeAll();
-            }
-            return true;
-        });
-    }
-
-    private void updateActionBars(AcidRainSnapshot storm) {
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            if (!settings.worlds().isAffected(player.getWorld().getName())) {
-                continue;
-            }
-            AcidRainExposureSnapshot exposure = exposureSnapshot(player);
-            String status = exposure.exposed() && !exposure.bypass()
-                ? ChatColor.RED + "Expuesto"
-                : ChatColor.GREEN + "Refugio seguro";
-            if (exposure.bypass()) {
-                status = ChatColor.AQUA + "Bypass";
-            }
-            player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(
-                status + ChatColor.GRAY + " | Proteccion: "
-                    + Math.round(Math.max(0, Math.min(100, exposure.protectionPercent()))) + "%"
-            ));
-        }
+    private static String stateName(AcidRainState state) {
+        return switch (state) {
+            case INACTIVE -> "sin tormenta";
+            case WARNING -> "aviso";
+            case ACTIVE -> "lloviendo";
+            case ENDING -> "pasando";
+        };
     }
 
     private void spawnParticles(AcidRainSnapshot storm) {
@@ -738,27 +554,6 @@ final class AcidRainRuntime {
             }
             environmentalVisuals.show(player, profile);
         }
-    }
-
-    private String bossBarTitle(AcidRainSnapshot storm, AcidRainExposureSnapshot exposure) {
-        String stateLabel = switch (storm.state()) {
-            case WARNING -> "ALERTA AMBIENTAL";
-            case ACTIVE -> "LLUVIA ACIDA";
-            case ENDING -> "RECUPERACION";
-            case INACTIVE -> "NORMAL";
-        };
-        return ChatColor.GREEN + stateLabel
-            + ChatColor.GRAY + " | Intensidad: " + ChatColor.YELLOW + storm.level()
-            + ChatColor.GRAY + " | Tiempo: " + ChatColor.WHITE + formatTime(storm.remainingSeconds())
-            + ChatColor.GRAY + " | Proteccion: " + ChatColor.AQUA
-            + Math.round(Math.max(0, Math.min(100, exposure.protectionPercent()))) + "%";
-    }
-
-    private double progress(AcidRainSnapshot storm) {
-        if (storm.totalSeconds() <= 0) {
-            return 1.0;
-        }
-        return Math.max(0.0, Math.min(1.0, (double) storm.remainingSeconds() / storm.totalSeconds()));
     }
 
     private void harvestEnvironmentalCandidates(AcidRainSnapshot storm, int levelCandidates) {
@@ -909,7 +704,8 @@ final class AcidRainRuntime {
             ));
             world.setStorm(true);
             world.setWeatherDuration(Math.max(20, snapshot.remainingSeconds() * 20));
-            if (snapshot.level() == AcidRainLevel.CHEMICAL) {
+            // From toxic up the sky goes dark with thunder clouds.
+            if (snapshot.level() != AcidRainLevel.ACID) {
                 world.setThundering(true);
                 world.setThunderDuration(Math.max(20, snapshot.remainingSeconds() * 20));
             }
@@ -931,13 +727,6 @@ final class AcidRainRuntime {
         weatherSnapshots.clear();
     }
 
-    private void clearBossBars() {
-        for (BossBar bossBar : bossBars.values()) {
-            bossBar.removeAll();
-        }
-        bossBars.clear();
-    }
-
     private static String color(String raw) {
         return ChatColor.translateAlternateColorCodes('&', raw == null ? "" : raw);
     }
@@ -945,22 +734,6 @@ final class AcidRainRuntime {
     private static String formatTime(int seconds) {
         int safe = Math.max(0, seconds);
         return "%02d:%02d".formatted(safe / 60, safe % 60);
-    }
-
-    private static BarColor parseColor(String raw) {
-        try {
-            return BarColor.valueOf(raw == null ? "GREEN" : raw.toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException failure) {
-            return BarColor.GREEN;
-        }
-    }
-
-    private static BarStyle parseStyle(String raw) {
-        try {
-            return BarStyle.valueOf(raw == null ? "SEGMENTED_10" : raw.toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException failure) {
-            return BarStyle.SEGMENTED_10;
-        }
     }
 
     private record WeatherSnapshot(boolean storm, boolean thundering, int weatherDuration, int thunderDuration) {
