@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.module.runtime.ItemTransferPolicy;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.inventorylimit.InventoryLimitModule;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -15,6 +16,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -28,6 +30,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class ShopService {
+
+    // Material.isAir() needs the server registry; these are the only air materials.
+    private static final Set<Material> AIR = EnumSet.of(Material.AIR, Material.CAVE_AIR, Material.VOID_AIR);
 
     private static final String OPEN_PERMISSION = "bigcasares.shop.open";
     private static final NamespacedKey TAKE_RECEIPT = new NamespacedKey("bigcasares", "shop_take_receipt");
@@ -124,7 +129,19 @@ public final class ShopService {
 
     // --- Legacy synchronous methods preserved for direct unit callers ------------------------
 
+    /** Positive, finite prices only: a negative price would turn a withdrawal into a deposit. */
+    static boolean tradable(double price) {
+        return Double.isFinite(price) && price > 0;
+    }
+
+    static boolean valid(ShopEntry entry, boolean sell) {
+        return entry != null && entry.amount() > 0 && tradable(sell ? entry.sellPrice() : entry.buyPrice());
+    }
+
     public ShopTransactionResult buy(ShopEntry entry) {
+        if (!valid(entry, false)) {
+            return ShopTransactionResult.failure("Esta operación no está disponible.");
+        }
         if (!economy.has(entry.buyPrice())) {
             return ShopTransactionResult.failure("Saldo insuficiente.");
         }
@@ -135,6 +152,9 @@ public final class ShopService {
     }
 
     public ShopTransactionResult sell(List<ItemStack> contents, ShopEntry entry) {
+        if (!valid(entry, true)) {
+            return ShopTransactionResult.failure("Esta operación no está disponible.");
+        }
         int total = contents.stream()
             .filter(stack -> resolver.matches(stack, entry))
             .mapToInt(ItemStack::getAmount)
@@ -149,10 +169,17 @@ public final class ShopService {
         return ShopTransactionResult.success("Venta realizada.", null);
     }
 
+    /** Synchronous entry point: one trade for the offer the server re-read from the catalog. */
+    ShopTransactionResult trade(Player player, ShopEntry entry, boolean sell) {
+        if (player == null) {
+            return ShopTransactionResult.failure("Esta operación no está disponible.");
+        }
+        return sell ? sell(player, entry) : buy(player, entry);
+    }
+
     public ShopTransactionResult buy(Player player, ShopEntry entry) {
         if (player == null) {
-            return ShopTransactionResult.success("Compra realizada.", resolver.createStack(entry),
-                postGrantEnforcer.applyAsInt(null));
+            return ShopTransactionResult.success("Compra realizada.", resolver.createStack(entry), postGrantEnforcer.applyAsInt(null));
         }
         if (storageFaulted()) {
             return ShopTransactionResult.failure("La tienda no puede guardar operaciones ahora.");
@@ -164,26 +191,84 @@ public final class ShopService {
         if (denied != null) {
             return denied;
         }
+        if (!valid(entry, false)) {
+            return ShopTransactionResult.failure("Esta operación no está disponible.");
+        }
+        ItemStack purchased;
+        try {
+            purchased = resolver.createStack(entry);
+        } catch (RuntimeException unavailable) {
+            return ShopTransactionResult.failure("El producto no está disponible.");
+        }
+        if (purchased == null || AIR.contains(purchased.getType()) || purchased.getAmount() != entry.amount()) {
+            return ShopTransactionResult.failure("El producto no está disponible.");
+        }
         if (!economy.has(player, entry.buyPrice())) {
             return ShopTransactionResult.failure("Saldo insuficiente.");
         }
-        ItemStack purchased = resolver.createStack(entry);
-        if (!InventoryLimitModule.allowsDelivery(plugin, player, purchased)
-            || !InventoryCore.canFit(player, purchased)) {
+        if (plugin != null && (!InventoryLimitModule.allowsDelivery(plugin, player, purchased)
+            || !InventoryCore.canFit(player, purchased))) {
             return ShopTransactionResult.failure("Liberá espacio en tu inventario antes de comprar.");
         }
-        if (!economy.withdraw(player, entry.buyPrice())) {
+        boolean charged;
+        try {
+            charged = economy.withdraw(player, entry.buyPrice());
+        } catch (RuntimeException failure) {
+            // The provider may or may not have applied it; nothing is delivered and nothing is retried.
+            logger.log(Level.WARNING, "Shop withdrawal for " + player.getUniqueId() + " failed with an error; "
+                + "the provider did not confirm whether " + entry.buyPrice() + " was charged.", failure);
+            return ShopTransactionResult.failure("No se pudo cobrar la compra.");
+        }
+        if (!charged) {
             return ShopTransactionResult.failure("No se pudo cobrar la compra.");
         }
 
-        var leftovers = InventoryCore.addItem(player, purchased);
-        leftovers.values().forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+        // A refund is only safe while nothing of the purchase stays with the player: the inventory is put back
+        // exactly as it was, and once any stack reached the world the sale stands (it cannot be taken back).
+        ItemStack[] before = InventoryCore.storage(player);
+        int dropped = 0;
+        try {
+            // A full inventory follows the existing policy: what does not fit drops at the player's feet.
+            var leftovers = InventoryCore.addItem(player, purchased);
+            for (ItemStack leftover : leftovers.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                dropped++;
+            }
+        } catch (RuntimeException deliveryFailed) {
+            if (dropped > 0) {
+                logger.log(Level.SEVERE, "Shop delivery for " + player.getUniqueId() + " failed after part of " + entry.id()
+                    + " was dropped; the purchase stands without refund.", deliveryFailed);
+                return ShopTransactionResult.failure("La compra se entregó en parte; avisale a un administrador.");
+            }
+            try {
+                InventoryCore.setStorage(player, before);
+            } catch (RuntimeException restoreFailed) {
+                logger.log(Level.SEVERE, "Shop delivery for " + player.getUniqueId() + " failed and the inventory could not"
+                    + " be restored; " + entry.id() + " is not refunded.", restoreFailed);
+                return ShopTransactionResult.failure("No se pudo entregar la compra; avisale a un administrador.");
+            }
+            if (refund(player, entry)) {
+                return ShopTransactionResult.failure("No se pudo entregar la compra; se devolvió el dinero.");
+            }
+            return ShopTransactionResult.failure("No se pudo entregar la compra ni devolver el dinero; avisale a un administrador.");
+        }
         int overflowRemoved = postGrantEnforcer.applyAsInt(player);
-        return ShopTransactionResult.success(
-            "Compraste " + entry.id() + " por " + economy.format(entry.buyPrice()) + ".",
-            purchased,
-            overflowRemoved
-        );
+        return ShopTransactionResult.success("Compraste " + entry.id() + " por " + economy.format(entry.buyPrice()) + ".", purchased, overflowRemoved);
+    }
+
+    /** True only when the provider confirmed the refund; a refused or ambiguous one is logged and never retried. */
+    private boolean refund(Player player, ShopEntry entry) {
+        try {
+            if (economy.deposit(player, entry.buyPrice())) {
+                return true;
+            }
+            logger.log(Level.SEVERE, "Shop refund refused for " + player.getUniqueId() + ": " + entry.buyPrice()
+                + " for " + entry.id() + " was charged without delivery.");
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "Shop refund for " + player.getUniqueId() + " failed with an error; the provider did not"
+                + " confirm whether " + entry.buyPrice() + " for " + entry.id() + " was given back.", failure);
+        }
+        return false;
     }
 
     public ShopTransactionResult sell(Player player, ShopEntry entry) {
@@ -197,19 +282,39 @@ public final class ShopService {
         if (denied != null) {
             return denied;
         }
-        ItemStack[] contents = InventoryCore.storage(player);
+        if (!valid(entry, true)) {
+            return ShopTransactionResult.failure("Esta operación no está disponible.");
+        }
+        if (!resolver.available(entry)) {
+            return ShopTransactionResult.failure("El producto no está disponible.");
+        }
+        ItemStack[] original = InventoryCore.storage(player);
+        ItemStack[] contents = cloneContents(original);
         int total = countMatching(contents, entry);
         if (total < entry.amount()) {
             return ShopTransactionResult.failure("No tenes suficientes items para vender.");
         }
-        if (!economy.deposit(player, entry.sellPrice())) {
-            return ShopTransactionResult.failure("No se pudo pagar la venta.");
-        }
 
+        // Take the items first, so a paid sale never leaves them in the inventory, and put back the exact
+        // stacks only when the economy answers that it did not pay.
         removeMatching(contents, entry);
         InventoryCore.setStorage(player, contents);
-        return ShopTransactionResult.success(
-            "Vendiste " + entry.id() + " por " + economy.format(entry.sellPrice()) + ".", null);
+        boolean paid;
+        try {
+            paid = economy.deposit(player, entry.sellPrice());
+        } catch (RuntimeException failure) {
+            // The provider may have paid before failing: giving the items back could leave the player with both,
+            // so the sale stands and is logged for an administrator to check the balance.
+            logger.log(Level.SEVERE, "Shop sale payment for " + player.getUniqueId() + " failed with an error; the provider"
+                + " did not confirm whether " + entry.sellPrice() + " for " + entry.amount() + " " + entry.id()
+                + " was paid. The items stay removed.", failure);
+            return ShopTransactionResult.failure("No se confirmó el pago de la venta; avisale a un administrador.");
+        }
+        if (!paid) {
+            InventoryCore.setStorage(player, original);
+            return ShopTransactionResult.failure("No se pudo pagar la venta.");
+        }
+        return ShopTransactionResult.success("Vendiste " + entry.id() + " por " + economy.format(entry.sellPrice()) + ".", null);
     }
 
     // --- Synchronous durable WAL state-machine operations ------------------------------------
@@ -443,6 +548,10 @@ public final class ShopService {
     // --- Asynchronous Bukkit flows ------------------------------------------------------------
 
     public void buyAsync(Player player, ShopEntry entry, Consumer<ShopTransactionResult> callback) {
+        if (!valid(entry, false)) {
+            deliverCallback(callback, ShopTransactionResult.failure("Esta operación no está disponible."));
+            return;
+        }
         if (player == null || store == null) {
             deliverCallback(callback, buy(player, entry));
             return;
@@ -469,7 +578,17 @@ public final class ShopService {
             deliverCallback(callback, ShopTransactionResult.failure("Saldo insuficiente."));
             return;
         }
-        ItemStack purchased = resolver.createStack(entry);
+        ItemStack purchased;
+        try {
+            purchased = resolver.createStack(entry);
+        } catch (RuntimeException unavailable) {
+            deliverCallback(callback, ShopTransactionResult.failure("El producto no está disponible."));
+            return;
+        }
+        if (purchased == null || AIR.contains(purchased.getType()) || purchased.getAmount() != entry.amount()) {
+            deliverCallback(callback, ShopTransactionResult.failure("El producto no está disponible."));
+            return;
+        }
         if (!InventoryLimitModule.allowsDelivery(plugin, player, purchased)
             || !InventoryCore.canFit(player, purchased)) {
             deliverCallback(callback, ShopTransactionResult.failure("Liberá espacio en tu inventario antes de comprar."));
@@ -560,6 +679,14 @@ public final class ShopService {
     }
 
     public void sellAsync(Player player, ShopEntry entry, Consumer<ShopTransactionResult> callback) {
+        if (!valid(entry, true)) {
+            deliverCallback(callback, ShopTransactionResult.failure("Esta operación no está disponible."));
+            return;
+        }
+        if (!resolver.available(entry)) {
+            deliverCallback(callback, ShopTransactionResult.failure("El producto no está disponible."));
+            return;
+        }
         if (player == null || store == null) {
             deliverCallback(callback, sell(player, entry));
             return;

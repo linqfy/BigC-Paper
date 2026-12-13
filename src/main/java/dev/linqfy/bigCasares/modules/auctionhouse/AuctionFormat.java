@@ -29,6 +29,12 @@ public final class AuctionFormat {
         return Math.max(1, minutes) + "m";
     }
 
+    /** An enchantment level as the game writes it: I to X, then the number. */
+    public static String roman(int level) {
+        String[] numerals = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return level >= 1 && level <= 10 ? numerals[level] : Integer.toString(level);
+    }
+
     /** Parses a positive whole price such as {@code 1500}, {@code 1,500}, {@code 2k} or {@code 1.5m}. */
     public static long parsePrice(String raw) {
         String text = raw.trim().toLowerCase(Locale.ROOT).replace(",", "").replace("_", "").replace("$", "");

@@ -16,6 +16,8 @@ public final class StagedPackBuilder {
     private final List<JavaPackLayerProvider> javaLayers;
     private final List<Path> extraAssetRoots;
 
+    private final boolean panelsEnabled;
+
     public StagedPackBuilder(Path sourceRoot, Path packsRoot, List<JavaPackLayerProvider> javaLayers) {
         this(sourceRoot, packsRoot, javaLayers, List.of());
     }
@@ -26,6 +28,12 @@ public final class StagedPackBuilder {
         List<JavaPackLayerProvider> javaLayers,
         List<Path> extraAssetRoots
     ) {
+        this(sourceRoot, packsRoot, javaLayers, extraAssetRoots, false);
+    }
+
+    StagedPackBuilder(Path sourceRoot, Path packsRoot, List<JavaPackLayerProvider> javaLayers,
+                      List<Path> extraAssetRoots, boolean panelsEnabled) {
+        this.panelsEnabled = panelsEnabled;
         this.sourceRoot = Objects.requireNonNull(sourceRoot, "sourceRoot").toAbsolutePath().normalize();
         this.packsRoot = Objects.requireNonNull(packsRoot, "packsRoot").toAbsolutePath().normalize();
         this.javaLayers = List.copyOf(javaLayers);
@@ -40,7 +48,7 @@ public final class StagedPackBuilder {
         }
         Files.createDirectories(staging);
         try {
-            ResourcePackBuildResult base = new ResourcePackBuilder(sourceRoot, staging, extraAssetRoots).build();
+            ResourcePackBuildResult base = new ResourcePackBuilder(sourceRoot, staging, extraAssetRoots, panelsEnabled).build();
             Path javaPack = staging.resolve("bigcasares-java.zip");
             for (int index = 0; index < javaLayers.size(); index++) {
                 JavaPackLayerProvider layer = javaLayers.get(index);
