@@ -23,12 +23,13 @@ public final class AuctionHouseService<I> {
 
     public record ListingPreparation(ListResult status, long id) { }
 
-    public enum BuyStatus { BOUGHT, NOT_FOUND, OWN_LISTING, INSUFFICIENT_FUNDS, PAYMENT_FAILED, PAYMENT_PENDING }
+    public enum BuyStatus { BOUGHT, BLOCKED, NOT_FOUND, OWN_LISTING, INSUFFICIENT_FUNDS, PAYMENT_FAILED, PAYMENT_PENDING }
 
     public record BuyResult<I>(BuyStatus status, AuctionListing<I> listing) {
     }
 
-    private static final Comparator<AuctionListing<?>> NEWEST_FIRST =
+    /** The order of {@link #active()}, which the panels' "Recientes" reuses as it comes. */
+    static final Comparator<AuctionListing<?>> NEWEST_FIRST =
         Comparator.comparing((AuctionListing<?> listing) -> listing.createdAt()).reversed()
             .thenComparing(Comparator.comparingLong((AuctionListing<?> listing) -> listing.id()).reversed());
 

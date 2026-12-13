@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.modules.resourcepack;
 
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.module.ModuleManager;
+import dev.linqfy.bigCasares.modules.tideframe.TideframeUiModule;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -31,6 +33,7 @@ import kr.toxicity.model.api.event.PluginEndReloadEvent;
 
 public final class ResourcePackModule implements PluginModule {
     private final BigCasares plugin;
+    private boolean panelsEnabled;
     private final ClientPlatformGateway platformGateway;
     private ResourcePackService service;
     private ResourcePackStatusListener listener;
@@ -75,6 +78,7 @@ public final class ResourcePackModule implements PluginModule {
         }
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         scope.register("module-state", this::clearRuntimeState);
+        this.panelsEnabled = ModuleManager.isEnabledInConfig(plugin.getConfig(), TideframeUiModule.ID);
         this.settings = ResourcePackSettings.load(plugin.getConfig());
         var publicUri = settings.publisher().publicUri();
         if (settings.required() && publicUri != null && loopbackHost(publicUri.getHost())) {
@@ -152,7 +156,7 @@ public final class ResourcePackModule implements PluginModule {
             @Override
             public PackPublication prepare(UUID jobId) throws Exception {
                 try (StagedPackCandidate candidate = new StagedPackBuilder(
-                    contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots()).build(jobId)) {
+                    contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots(), panelsEnabled).build(jobId)) {
                     try {
                         return artifactPublisher.prepare(candidate, ResourcePackModule.this::javaArtifactUri);
                     } catch (Throwable failure) {
@@ -258,7 +262,7 @@ public final class ResourcePackModule implements PluginModule {
 
     private ActivePackManifest buildOrReuseActivePack() {
         try (StagedPackCandidate candidate = new StagedPackBuilder(
-            contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots()).build(UUID.randomUUID())) {
+            contentPackRoot, packsRoot, javaLayers(), datapackAssetRoots(), panelsEnabled).build(UUID.randomUUID())) {
             return artifactPublisher.publish(candidate, this::javaArtifactUri).manifest();
         } catch (IOException exception) {
             throw new IllegalStateException("Could not build or reuse runtime pack", exception);
