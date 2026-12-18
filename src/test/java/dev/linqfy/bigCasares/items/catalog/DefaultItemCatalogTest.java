@@ -62,7 +62,8 @@ class DefaultItemCatalogTest {
             "boss_summoner_arabian.yml",
             "hate_fragment_andean.yml",
             "boss_summoner_andean.yml",
-            "mandinga_guitar.yml"
+            "mandinga_guitar.yml",
+            "wheelchair.yml"
         );
         ItemCatalogSeeder seeder = new ItemCatalogSeeder(names);
         seeder.seed(name -> resource("content/items/" + name), tempDir.resolve("items"));
@@ -70,7 +71,7 @@ class DefaultItemCatalogTest {
         CustomItemCatalog catalog = new ItemCatalogLoader().load(tempDir.resolve("items"));
         new ItemCatalogValidator().validate(catalog, Path.of("resourcepack"));
 
-        assertEquals(43, catalog.size());
+        assertEquals(44, catalog.size());
         assertTrue(catalog.find("copper_apple").isPresent());
         assertTrue(catalog.find("smoke_bomb").isPresent());
         assertTrue(catalog.find("prismarine_arrow").isPresent());
@@ -102,6 +103,12 @@ class DefaultItemCatalogTest {
         assertEquals(null, nukeShot.maxDamage());
         assertEquals(List.of("§cUn disparo. Trescientos cincuenta problemas."),
             nukeShot.display().lore());
+        CustomItemDefinition wheelchair = catalog.require("wheelchair");
+        assertEquals("wheelchair", wheelchair.mechanic());
+        assertEquals(1, wheelchair.maxStackSize());
+        assertEquals(List.of("  I", "III", "S S"), wheelchair.recipeDefinition().orElseThrow().shape());
+        assertEquals(java.util.Map.of('I', "IRON_INGOT", 'S', "SLIME_BALL"),
+            wheelchair.recipeDefinition().orElseThrow().ingredients());
         CustomItemDefinition bat = catalog.require("sahurs_bat");
         assertEquals(6.0, bat.combatDefinition().orElseThrow().attackDamage());
         assertEquals(5.0, bat.combatDefinition().orElseThrow().attackSpeed());

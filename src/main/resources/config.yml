@@ -38,6 +38,8 @@ modules:
     enabled: true
   auction-house:
     enabled: true
+  wheelchair:
+    enabled: true
   grappling-hook:
     enabled: true
   glider:
@@ -2908,6 +2910,13 @@ trim-abilities:
   # Tiers de armadura que cuentan (prefijo del material).
   tiers: [DIAMOND]
   check-interval-ticks: 20
+
+# Silla de ruedas.
+wheelchair:
+  # Velocidad máxima, en bloques por segundo. El caballo vanilla más rápido llega a 14.2.
+  speed: 18.0
+  # Fuerza de salto (un caballo vanilla va de 0.4 a 1.0).
+  jump-strength: 0.8
 
 # Las flechas espectrales atraviesan paredes finas.
 phase-arrows:

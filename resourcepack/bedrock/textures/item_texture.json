@@ -41,6 +41,9 @@
     "bigcasares.keep_inventory_totem": {
       "textures": "textures/items/totem"
     },
+    "bigcasares.wheelchair": {
+      "textures": "textures/item/wheelchair"
+    },
     "bigcasares.crossbow_amethyst_shard": {
       "textures": "textures/item/crossbow_amethyst_shard"
     },

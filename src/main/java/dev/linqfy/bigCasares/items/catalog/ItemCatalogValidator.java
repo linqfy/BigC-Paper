@@ -57,7 +57,8 @@ public final class ItemCatalogValidator {
         Map.entry("boss_summoner_arabian", "mythic-summoner"),
         Map.entry("hate_fragment_andean", "mythic-fragment"),
         Map.entry("boss_summoner_andean", "mythic-summoner"),
-        Map.entry("mandinga_guitar", "mythic-guitar")
+        Map.entry("mandinga_guitar", "mythic-guitar"),
+        Map.entry("wheelchair", "wheelchair")
     );
 
     private final ItemMaterialValidator materials;

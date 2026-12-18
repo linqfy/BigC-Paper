@@ -61,6 +61,9 @@ public final class BetterModelAssetInstaller {
     private static final List<String> FRAGMENT_ASSETS = FRAGMENT_MODEL_KEYS.stream()
         .map(key -> key + ".bbmodel").toList();
 
+    private static final String WHEELCHAIR_MODEL = "bigcasares_wheelchair";
+    private static final String WHEELCHAIR_RIDER = "bigcasares_wheelchair_rider";
+
     private BetterModelAssetInstaller() { }
 
     public static void installSahurModels(JavaPlugin plugin) {
@@ -93,25 +96,18 @@ public final class BetterModelAssetInstaller {
         install(plugin, FRAGMENT_ASSETS, FRAGMENT_MODEL_KEYS, "Brainrot67");
     }
 
-    private static void install(JavaPlugin plugin, List<String> assetNames, List<String> modelKeys, String label) {
-        Path models = BetterModel.platform().dataFolder().toPath().resolve("models");
-        try {
-            Files.createDirectories(models);
-            for (String fileName : assetNames) {
-                String resource = "bettermodel/models/" + fileName;
-                byte[] packaged;
-                try (InputStream stream = plugin.getResource(resource)) {
-                    if (stream == null) throw new IllegalStateException("Missing packaged BetterModel asset: " + resource);
-                    packaged = stream.readAllBytes();
-                }
-                Path target = models.resolve(fileName);
-                if (!Files.isRegularFile(target) || !java.util.Arrays.equals(packaged, Files.readAllBytes(target))) {
-                    Files.write(target, packaged);
-                }
-            }
-        } catch (IOException exception) {
-            throw new IllegalStateException("Could not install " + label + " BetterModel assets", exception);
+    /** Installs the wheelchair and the player rig that flips with it. */
+    public static void installWheelchairModels(JavaPlugin plugin) {
+        copy(plugin, "players", List.of(WHEELCHAIR_RIDER + ".bbmodel"), "Wheelchair");
+        install(plugin, List.of(WHEELCHAIR_MODEL + ".bbmodel"), List.of(WHEELCHAIR_MODEL), "Wheelchair");
+        if (BetterModel.limb(WHEELCHAIR_RIDER).isEmpty()) {
+            // player-animation can be off in BetterModel: the chair still works, only its rider does not flip
+            plugin.getLogger().warning("BetterModel did not load " + WHEELCHAIR_RIDER);
         }
+    }
+
+    private static void install(JavaPlugin plugin, List<String> assetNames, List<String> modelKeys, String label) {
+        copy(plugin, "models", assetNames, label);
         BetterModelPlatform.ReloadResult result = BetterModel.platform().reload();
         if (result instanceof BetterModelPlatform.ReloadResult.Failure failure) {
             throw new IllegalStateException("BetterModel could not reload " + label + " assets", failure.throwable());
@@ -120,6 +116,28 @@ public final class BetterModelAssetInstaller {
             if (BetterModel.model(modelKey).isEmpty()) {
                 throw new IllegalStateException("BetterModel did not load " + modelKey);
             }
+        }
+    }
+
+    /** Copies packaged files into one of BetterModel's folders: {@code models} or {@code players}. */
+    private static void copy(JavaPlugin plugin, String folder, List<String> assetNames, String label) {
+        Path target = BetterModel.platform().dataFolder().toPath().resolve(folder);
+        try {
+            Files.createDirectories(target);
+            for (String fileName : assetNames) {
+                String resource = "bettermodel/" + folder + "/" + fileName;
+                byte[] packaged;
+                try (InputStream stream = plugin.getResource(resource)) {
+                    if (stream == null) throw new IllegalStateException("Missing packaged BetterModel asset: " + resource);
+                    packaged = stream.readAllBytes();
+                }
+                Path file = target.resolve(fileName);
+                if (!Files.isRegularFile(file) || !java.util.Arrays.equals(packaged, Files.readAllBytes(file))) {
+                    Files.write(file, packaged);
+                }
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not install " + label + " BetterModel assets", exception);
         }
     }
 }

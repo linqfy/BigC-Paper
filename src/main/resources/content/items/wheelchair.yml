@@ -1,0 +1,23 @@
+id: wheelchair
+mechanic: wheelchair
+material: RECOVERY_COMPASS
+item-model: bigcasares:wheelchair
+legacy-custom-model-data: 1025
+display:
+  translation-key: item.bigcasares.wheelchair
+  fallback-name: "Silla de Ruedas"
+  lore:
+    - "§7Se coloca en el piso con clic derecho."
+    - "§7Al saltar hace un backflip."
+    - "§7Se rompe a golpes como un bote."
+max-stack-size: 1
+recipe:
+  key: wheelchair_recipe
+  result-amount: 1
+  shape: ["  I", "III", "S S"]
+  ingredients:
+    I: IRON_INGOT
+    S: SLIME_BALL
+appearance:
+  java-item-definition: java/assets/bigcasares/items/wheelchair.json
+  bedrock-texture: bedrock/textures/item/wheelchair.png

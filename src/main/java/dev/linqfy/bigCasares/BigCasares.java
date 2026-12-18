@@ -44,6 +44,7 @@ import dev.linqfy.bigCasares.modules.piranhas.PiranhasModule;
 import dev.linqfy.bigCasares.modules.brainrot67.Brainrot67Module;
 import dev.linqfy.bigCasares.modules.trimabilities.TrimAbilitiesModule;
 import dev.linqfy.bigCasares.modules.warp.WarpModule;
+import dev.linqfy.bigCasares.modules.wheelchair.WheelchairModule;
 import dev.linqfy.bigCasares.modules.worldpacks.WorldPackModule;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.airdrop.AirdropModule;
@@ -574,6 +575,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(airdropModule);
         moduleManager.register(grapplingHookModule);
         moduleManager.register(gliderModule);
+        moduleManager.register(new WheelchairModule(this));
         moduleManager.register(mobScalingModule);
         moduleManager.register(new VillagerMoodModule(this));
 

@@ -175,7 +175,8 @@ public final class GeyserIntegrationModule implements PluginModule {
             item("crossbow", "crossbow_firework_rocket", "Ballesta de Fuegos Artificiales"),
             item("iron_sword", "sahurs_bat", "Bate de Sahur"),
             item("echo_shard", "alma_mutango", "Alma de Mutango"),
-            item("echo_shard", "alma_don_pollo", "Alma de Don Pollo")
+            item("echo_shard", "alma_don_pollo", "Alma de Don Pollo"),
+            item("recovery_compass", "wheelchair", "Silla de Ruedas")
         );
     }
 
