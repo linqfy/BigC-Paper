@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:dia_familiar_parque",
+  "width": 6,
+  "height": 4,
+  "title": {
+    "text": "Día Familiar en el Parque",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

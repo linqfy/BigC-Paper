@@ -45,7 +45,10 @@ final class CaiChetDatapack {
         "data/caichet/painting_variant/creatif.json",
         "data/caichet/painting_variant/forgeron.json",
         "data/caichet/painting_variant/programmeur.json",
-        "data/caichet/painting_variant/chef_de_projet.json");
+        "data/caichet/painting_variant/chef_de_projet.json",
+        "data/caichet/painting_variant/juntada_familiar.json",
+        "data/caichet/painting_variant/dia_familiar_parque.json",
+        "data/caichet/painting_variant/familia_amorosa.json");
 
     private CaiChetDatapack() {
     }

@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:familia_amorosa",
+  "width": 3,
+  "height": 5,
+  "title": {
+    "text": "Familia Amorosa",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

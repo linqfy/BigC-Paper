@@ -1,0 +1,13 @@
+{
+  "asset_id": "caichet:juntada_familiar",
+  "width": 5,
+  "height": 4,
+  "title": {
+    "text": "Juntada Familiar",
+    "color": "yellow"
+  },
+  "author": {
+    "text": "El Sueño",
+    "color": "gray"
+  }
+}

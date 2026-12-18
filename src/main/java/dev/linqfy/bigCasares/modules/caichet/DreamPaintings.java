@@ -56,7 +56,10 @@ public final class DreamPaintings implements Listener {
         new Variant("creatif", 2, 3, "Le grand créatif"),
         new Variant("forgeron", 2, 3, "Le grand forgeron"),
         new Variant("programmeur", 2, 3, "Le grand programmeur"),
-        new Variant("chef_de_projet", 4, 5, "Le grand chef de projet"));
+        new Variant("chef_de_projet", 4, 5, "Le grand chef de projet"),
+        new Variant("juntada_familiar", 5, 4, "Juntada Familiar"),
+        new Variant("dia_familiar_parque", 6, 4, "Día Familiar en el Parque"),
+        new Variant("familia_amorosa", 3, 5, "Familia Amorosa"));
 
     /** Para avisar una sola vez que faltan las variantes. */
     private static final AtomicBoolean WARNED = new AtomicBoolean();
